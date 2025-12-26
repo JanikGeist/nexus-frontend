@@ -1,2 +1,2 @@
 # nexus-frontend
-Nuxt app for Nexus of Constructs
+Frontend for the nexus of constructs

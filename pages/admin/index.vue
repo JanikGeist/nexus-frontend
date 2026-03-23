@@ -1,0 +1,57 @@
+<script setup lang="ts">
+definePageMeta({
+  middleware: ['admin'],
+})
+</script>
+
+<template>
+  <div>
+    <h1 class="text-2xl font-bold mb-6">
+      Admin
+    </h1>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <UCard>
+        <template #header>
+          <h3 class="font-medium">
+            Users
+          </h3>
+        </template>
+        <p class="text-sm text-gray-500 mb-4">
+          Manage user accounts and roles
+        </p>
+        <UButton to="/admin/users" size="sm">
+          Manage Users
+        </UButton>
+      </UCard>
+
+      <UCard>
+        <template #header>
+          <h3 class="font-medium">
+            Service Entries
+          </h3>
+        </template>
+        <p class="text-sm text-gray-500 mb-4">
+          Configure available services
+        </p>
+        <UButton to="/admin/service-entries" size="sm">
+          Manage Services
+        </UButton>
+      </UCard>
+
+      <UCard>
+        <template #header>
+          <h3 class="font-medium">
+            Roles
+          </h3>
+        </template>
+        <p class="text-sm text-gray-500 mb-4">
+          View role definitions
+        </p>
+        <UButton to="/admin/roles" size="sm">
+          View Roles
+        </UButton>
+      </UCard>
+    </div>
+  </div>
+</template>

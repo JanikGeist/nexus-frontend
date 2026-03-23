@@ -1,0 +1,12 @@
+services:
+  frontend:
+    build:
+      context: .
+    ports:
+      - "3000:3000"
+    networks:
+      - nexus-net
+
+networks:
+  nexus-net:
+    external: true

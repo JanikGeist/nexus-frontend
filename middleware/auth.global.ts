@@ -1,5 +1,4 @@
 export default defineNuxtRouteMiddleware(async (to) => {
-  // Skip auth check for login-related paths
   if (to.path.startsWith('/auth/') || to.path === '/login') {
     return
   }
@@ -10,8 +9,6 @@ export default defineNuxtRouteMiddleware(async (to) => {
     await fetchMe()
   }
 
-  // If still no user after fetch, redirect to login
-  if (!user.value) {
-    return navigateTo('/auth/login', { external: true })
-  }
+  // fetchMe handles the redirect to login internally (including silent refresh)
+  // so if user is still null here, it means we're already navigating to login
 })

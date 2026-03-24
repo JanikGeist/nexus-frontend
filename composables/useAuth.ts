@@ -73,7 +73,7 @@ export function useAuth() {
 
         user.value = null
         services.value = []
-        await navigateTo('/auth/login', { external: true })
+        await redirectToLogin()
         return
       }
       error.value = err?.message ?? 'Failed to load profile'
@@ -83,10 +83,23 @@ export function useAuth() {
     }
   }
 
+  function redirectToLogin(): Promise<void> {
+    const returnPath = window.location.pathname + window.location.search
+    const params = new URLSearchParams({
+      frontend_id: 'frontend_test',
+      redirect_uri: returnPath || '/',
+    })
+    return navigateTo(`/auth/login?${params}`, { external: true })
+  }
+
   async function logout(): Promise<void> {
     user.value = null
     services.value = []
-    await navigateTo('/auth/logout', { external: true })
+    const params = new URLSearchParams({
+      frontend_id: 'frontend_test',
+      redirect_uri: '/',
+    })
+    await navigateTo(`/auth/logout?${params}`, { external: true })
   }
 
   return {

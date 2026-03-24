@@ -20,7 +20,12 @@ const user = ref<UserProfile | null>(null)
 const services = ref<ServiceEntry[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
-const refreshAttempted = ref(false)
+const authChecked = ref(false)
+
+function buildAuthUrl(path: string, params: Record<string, string>): string {
+  const qs = new URLSearchParams(params).toString()
+  return `${path}?${qs}`
+}
 
 export function useAuth() {
   const isAuthenticated = computed(() => user.value !== null)
@@ -28,10 +33,6 @@ export function useAuth() {
 
   async function tryRefresh(): Promise<boolean> {
     try {
-      // /auth/refresh reads the nexus_refresh cookie, exchanges it with
-      // Keycloak, and sets a fresh nexus_jwt cookie. On success it returns
-      // a redirect (3xx) which $fetch follows automatically, but we only
-      // care whether the call succeeded.
       await $fetch('/auth/refresh', { redirect: 'manual' })
       return true
     }
@@ -48,32 +49,12 @@ export function useAuth() {
       const data = await $fetch<MeResponse>('/api/user/me')
       user.value = data.user
       services.value = data.services
-      refreshAttempted.value = false
     }
     catch (err: any) {
-      if (err?.status === 401 || err?.statusCode === 401) {
-        // Try silent refresh once before giving up
-        if (!refreshAttempted.value) {
-          refreshAttempted.value = true
-          const refreshed = await tryRefresh()
-          if (refreshed) {
-            // Retry the original request with the new cookie
-            try {
-              const data = await $fetch<MeResponse>('/api/user/me')
-              user.value = data.user
-              services.value = data.services
-              refreshAttempted.value = false
-              return
-            }
-            catch {
-              // Refresh succeeded but /me still failed — fall through to login
-            }
-          }
-        }
-
+      const status = err?.status || err?.statusCode || err?.response?.status
+      if ([401, 403].includes(status)) {
         user.value = null
         services.value = []
-        await redirectToLogin()
         return
       }
       error.value = err?.message ?? 'Failed to load profile'
@@ -83,23 +64,38 @@ export function useAuth() {
     }
   }
 
-  function redirectToLogin(): Promise<void> {
-    const returnPath = window.location.pathname + window.location.search
-    const params = new URLSearchParams({
-      frontend_id: 'frontend_test',
-      redirect_uri: returnPath || '/',
-    })
-    return navigateTo(`/auth/login?${params}`, { external: true })
+  async function ensureAuth(returnPath?: string): Promise<void> {
+    if (authChecked.value && user.value) return
+
+    await fetchMe()
+
+    if (!user.value) {
+      const refreshed = await tryRefresh()
+      if (refreshed) {
+        await fetchMe()
+      }
+    }
+
+    authChecked.value = true
+
+    if (!user.value) {
+      const url = buildAuthUrl('/auth/login', {
+        frontend_id: 'frontend_test',
+        redirect_uri: returnPath || '/',
+      })
+      await navigateTo(url, { external: true })
+    }
   }
 
   async function logout(): Promise<void> {
     user.value = null
     services.value = []
-    const params = new URLSearchParams({
+    authChecked.value = false
+    const url = buildAuthUrl('/auth/logout', {
       frontend_id: 'frontend_test',
       redirect_uri: '/',
     })
-    await navigateTo(`/auth/logout?${params}`, { external: true })
+    await navigateTo(url, { external: true })
   }
 
   return {
@@ -109,7 +105,9 @@ export function useAuth() {
     isAdmin,
     loading: readonly(loading),
     error: readonly(error),
+    authChecked: readonly(authChecked),
     fetchMe,
+    ensureAuth,
     logout,
   }
 }

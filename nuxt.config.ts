@@ -9,12 +9,8 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
 
-  routeRules: {
-    '/api/**': { proxy: 'http://localhost:8080/api/**' },
-    '/auth/**': { proxy: 'http://localhost:8080/auth/**' },
-  },
-
   devServer: {
     port: 3000,
+    host: '0.0.0.0',
   },
 })

@@ -1,11 +1,5 @@
 <script setup lang="ts">
-const { user, services, loading, error, fetchMe } = useAuth()
-
-onMounted(() => {
-  if (!user.value) {
-    fetchMe()
-  }
-})
+const { user, services, loading, error } = useAuth()
 </script>
 
 <template>

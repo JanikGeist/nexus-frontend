@@ -3,6 +3,10 @@ export interface UserProfile {
   idp_id: string
   email: string
   username: string
+  first_name: string | null
+  last_name: string | null
+  age: number | null
+  avatar_url: string | null
   roles: string[]
 }
 

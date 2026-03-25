@@ -68,7 +68,7 @@ export function useAuth() {
     }
   }
 
-  async function ensureAuth(returnPath?: string): Promise<void> {
+  async function ensureAuth(): Promise<void> {
     if (authChecked.value && user.value) return
 
     await fetchMe()
@@ -83,11 +83,7 @@ export function useAuth() {
     authChecked.value = true
 
     if (!user.value) {
-      const url = buildAuthUrl('/auth/login', {
-        frontend_id: 'frontend_test',
-        redirect_uri: returnPath || '/',
-      })
-      await navigateTo(url, { external: true })
+      await navigateTo('/login')
     }
   }
 
@@ -99,7 +95,9 @@ export function useAuth() {
       frontend_id: 'frontend_test',
       redirect_uri: '/',
     })
-    await navigateTo(url, { external: true })
+    if (import.meta.client) {
+      window.location.replace(url)
+    }
   }
 
   return {

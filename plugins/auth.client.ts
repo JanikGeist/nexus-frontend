@@ -6,5 +6,5 @@ export default defineNuxtPlugin(async () => {
   }
 
   const { ensureAuth } = useAuth()
-  await ensureAuth(route.fullPath)
+  await ensureAuth()
 })

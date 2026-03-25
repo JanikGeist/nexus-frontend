@@ -22,12 +22,19 @@ const { user, services, loading, error } = useAuth()
         No services available.
       </div>
       <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <UCard v-for="service in services" :key="service.slug">
-          <template #header>
-            <h2 class="font-medium">{{ service.label }}</h2>
-          </template>
-          <p class="text-sm text-gray-500">{{ service.slug }}</p>
-        </UCard>
+        <NuxtLink
+          v-for="service in services"
+          :key="service.slug"
+          :to="`/services/${service.slug}`"
+          class="block"
+        >
+          <UCard class="hover:ring-2 hover:ring-primary-500 transition-shadow cursor-pointer h-full">
+            <template #header>
+              <h2 class="font-medium">{{ service.label }}</h2>
+            </template>
+            <p class="text-sm text-gray-500">{{ service.slug }}</p>
+          </UCard>
+        </NuxtLink>
       </div>
     </template>
   </div>

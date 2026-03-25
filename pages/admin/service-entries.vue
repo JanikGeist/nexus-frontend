@@ -94,10 +94,10 @@ async function deleteEntry(entry: ServiceEntryFull) {
 }
 
 const columns = [
-  { key: 'slug', label: 'Slug' },
-  { key: 'label', label: 'Label' },
-  { key: 'min_role', label: 'Min Role' },
-  { key: 'actions', label: '' },
+  { accessorKey: 'slug', header: 'Slug' },
+  { accessorKey: 'label', header: 'Label' },
+  { accessorKey: 'min_role', header: 'Min Role' },
+  { id: 'actions', header: '' },
 ]
 
 onMounted(fetchEntries)
@@ -121,11 +121,7 @@ onMounted(fetchEntries)
 
     <UAlert v-if="error" color="error" :title="error" class="mb-4" />
 
-    <div v-if="loading" class="flex justify-center py-12">
-      <UIcon name="i-lucide-loader-circle" class="animate-spin text-2xl" />
-    </div>
-
-    <UTable v-else :data="entries" :columns="columns">
+    <UTable :data="entries" :columns="columns" :loading="loading">
       <template #min_role-cell="{ row }">
         <UBadge size="sm" variant="subtle">
           {{ row.original.min_role }}

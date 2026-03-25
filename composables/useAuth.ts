@@ -59,6 +59,7 @@ export function useAuth() {
       if ([401, 403].includes(status)) {
         user.value = null
         services.value = []
+        authChecked.value = false
         return
       }
       error.value = err?.message ?? 'Failed to load profile'
@@ -95,6 +96,10 @@ export function useAuth() {
     window.location.replace(url)
   }
 
+  function invalidateAuth(): void {
+    authChecked.value = false
+  }
+
   return {
     user: readonly(user),
     services: readonly(services),
@@ -105,6 +110,7 @@ export function useAuth() {
     authChecked: readonly(authChecked),
     fetchMe,
     ensureAuth,
+    invalidateAuth,
     logout,
   }
 }

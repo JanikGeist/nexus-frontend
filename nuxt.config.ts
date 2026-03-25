@@ -13,4 +13,12 @@ export default defineNuxtConfig({
     port: 3000,
     host: '0.0.0.0',
   },
+
+  vite: {
+    // Serve Vite assets (incl. virtual modules with encoded slashes) directly,
+    // bypassing Traefik which rejects %2F in URLs (removed in Traefik v3).
+    server: {
+      origin: 'http://localhost:3000',
+    },
+  },
 })

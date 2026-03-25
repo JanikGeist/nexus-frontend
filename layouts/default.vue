@@ -1,5 +1,10 @@
 <script setup lang="ts">
 const { user, isAdmin, logout } = useAuth()
+
+const userMenuItems = computed(() => [
+  [{ label: 'Profile', icon: 'i-lucide-user', to: '/profile' }],
+  [{ label: 'Logout', icon: 'i-lucide-log-out', onSelect: logout }],
+])
 </script>
 
 <template>
@@ -14,17 +19,23 @@ const { user, isAdmin, logout } = useAuth()
             <UButton to="/" variant="ghost" size="sm">
               Dashboard
             </UButton>
-            <UButton v-if="isAdmin" to="/admin" variant="ghost" size="sm">
-              Admin
-            </UButton>
+            <ClientOnly>
+              <UButton v-if="isAdmin" to="/admin" variant="ghost" size="sm">
+                Admin
+              </UButton>
+            </ClientOnly>
           </nav>
         </div>
-        <div v-if="user" class="flex items-center gap-3">
-          <span class="text-sm text-gray-500">{{ user.username || user.email }}</span>
-          <UButton size="sm" variant="soft" color="neutral" @click="logout">
-            Logout
-          </UButton>
-        </div>
+        <ClientOnly>
+          <UDropdownMenu v-if="user" :items="userMenuItems">
+            <UAvatar
+              :src="user.avatar_url ? `/api/user${user.avatar_url}` : undefined"
+              :alt="[user.first_name, user.last_name].filter(Boolean).join(' ') || user.username"
+              size="sm"
+              class="cursor-pointer"
+            />
+          </UDropdownMenu>
+        </ClientOnly>
       </header>
 
       <main>

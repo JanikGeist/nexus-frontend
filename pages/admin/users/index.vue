@@ -104,10 +104,10 @@ async function deleteUser(user: User) {
 onMounted(fetchUsers)
 
 const columns = [
-  { key: 'name', label: 'Name' },
-  { key: 'email', label: 'Email' },
-  { key: 'roles', label: 'Roles' },
-  { key: 'actions', label: '' },
+  { accessorKey: 'name', header: 'Name' },
+  { accessorKey: 'email', header: 'Email' },
+  { accessorKey: 'roles', header: 'Roles' },
+  { id: 'actions', header: '' },
 ]
 </script>
 
@@ -123,11 +123,7 @@ const columns = [
 
     <UAlert v-if="error" color="error" :title="error" class="mb-4" />
 
-    <div v-if="loading" class="flex justify-center py-12">
-      <UIcon name="i-lucide-loader-circle" class="animate-spin text-2xl" />
-    </div>
-
-    <UTable v-else :data="users" :columns="columns">
+    <UTable :data="users" :columns="columns" :loading="loading">
       <template #name-cell="{ row }">
         <div>
           <p class="font-medium">{{ [row.original.first_name, row.original.last_name].filter(Boolean).join(' ') || row.original.username }}</p>

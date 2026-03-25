@@ -90,7 +90,7 @@ export function useAuth() {
   async function logout(): Promise<void> {
     const url = buildAuthUrl('/auth/logout', {
       frontend_id: 'frontend_test',
-      redirect_uri: '/',
+      redirect_uri: '/login',
     })
     window.location.replace(url)
   }

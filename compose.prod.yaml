@@ -1,0 +1,20 @@
+# Production override for nexus-frontend.
+# Usage: docker compose -f compose.yaml -f compose.prod.yaml up -d
+# In CI/CD the image is pre-built and pulled; the build section is not used.
+services:
+  nexus-frontend:
+    build:
+      context: .
+      target: final
+    image: ${FRONTEND_IMAGE:-nexus-frontend:latest}
+    environment: []
+    volumes: []
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+
+networks:
+  nexus-net:
+    external: true

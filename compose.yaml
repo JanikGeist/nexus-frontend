@@ -13,6 +13,15 @@ services:
       - /app/.nuxt
     networks:
       - nexus-net
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.5"
 
 networks:
   nexus-net:

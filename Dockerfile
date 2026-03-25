@@ -14,7 +14,7 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM node:20-alpine
+FROM node:20-alpine AS final
 WORKDIR /app
 COPY --from=build /app/.output .output
 ENV NUXT_HOST=0.0.0.0

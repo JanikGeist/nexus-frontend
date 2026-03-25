@@ -8,7 +8,7 @@ services:
       target: final
     image: ${FRONTEND_IMAGE:-nexus-frontend:latest}
     environment: []
-    volumes: []
+    volumes: !reset []
     deploy:
       resources:
         limits:

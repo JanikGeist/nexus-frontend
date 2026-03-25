@@ -1,19 +1,13 @@
 export default defineNuxtRouteMiddleware((to) => {
-  // Auth service routes are always public
-  if (to.path.startsWith('/auth/')) return
+  // Auth service and login routes are always public
+  if (to.path === '/login' || to.path.startsWith('/auth/')) return
 
-  const jwt = useCookie('nexus_jwt')
-
-  if (to.path === '/login') {
-    // Bounce authenticated users away from the login page (SSR only — cookie is httpOnly)
-    if (import.meta.server && jwt.value) {
-      return navigateTo('/')
+  // SSR only: cookie is httpOnly so it's only readable server-side.
+  // Redirect to /login before rendering the page to avoid any flash.
+  if (import.meta.server) {
+    const jwt = useCookie('nexus_jwt')
+    if (!jwt.value) {
+      return navigateTo('/login')
     }
-    return
-  }
-
-  // All other routes: redirect unauthenticated users to login (SSR only)
-  if (import.meta.server && !jwt.value) {
-    return navigateTo('/login')
   }
 })

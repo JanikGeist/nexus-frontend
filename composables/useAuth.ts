@@ -83,7 +83,7 @@ export function useAuth() {
     authChecked.value = true
 
     if (!user.value) {
-      await navigateTo('/login')
+      window.location.replace('/login')
     }
   }
 

@@ -88,16 +88,11 @@ export function useAuth() {
   }
 
   async function logout(): Promise<void> {
-    user.value = null
-    services.value = []
-    authChecked.value = false
     const url = buildAuthUrl('/auth/logout', {
       frontend_id: 'frontend_test',
       redirect_uri: '/',
     })
-    if (import.meta.client) {
-      window.location.replace(url)
-    }
+    window.location.replace(url)
   }
 
   return {

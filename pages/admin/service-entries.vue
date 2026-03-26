@@ -33,8 +33,8 @@ async function fetchEntries() {
     const data = await $fetch<{ service_entries: ServiceEntryFull[] }>('/api/user/service-entries')
     entries.value = data.service_entries
   }
-  catch (err: any) {
-    error.value = err?.message ?? 'Failed to load service entries'
+  catch (err: unknown) {
+    error.value = (err as { message?: string })?.message ?? 'Failed to load service entries'
   }
   finally {
     loading.value = false
@@ -73,8 +73,8 @@ async function saveEntry() {
     showCreateModal.value = false
     await fetchEntries()
   }
-  catch (err: any) {
-    error.value = err?.message ?? 'Failed to save'
+  catch (err: unknown) {
+    error.value = (err as { message?: string })?.message ?? 'Failed to save'
   }
   finally {
     saving.value = false
@@ -88,8 +88,8 @@ async function deleteEntry(entry: ServiceEntryFull) {
     toast.add({ title: 'Service entry deleted', color: 'success' })
     await fetchEntries()
   }
-  catch (err: any) {
-    error.value = err?.message ?? 'Failed to delete'
+  catch (err: unknown) {
+    error.value = (err as { message?: string })?.message ?? 'Failed to delete'
   }
 }
 

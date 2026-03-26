@@ -17,8 +17,9 @@ async function sendPing() {
   pingResult.value = null
   try {
     pingResult.value = await $fetch<Record<string, unknown>>(`/api/svc-a/ping`)
-  } catch (err: any) {
-    pingError.value = err?.data?.error ?? err?.message ?? 'Request failed'
+  } catch (err: unknown) {
+    const e = err as { data?: { error?: string }; message?: string }
+    pingError.value = e?.data?.error ?? e?.message ?? 'Request failed'
   } finally {
     pingLoading.value = false
   }

@@ -43,8 +43,9 @@ async function fetchUsers() {
     users.value = usersData.users
     availableRoles.value = rolesData.roles
   }
-  catch (err: any) {
-    error.value = err?.data?.error ?? err?.message ?? 'Failed to load'
+  catch (err: unknown) {
+    const e = err as { data?: { error?: string }; message?: string }
+    error.value = e?.data?.error ?? e?.message ?? 'Failed to load'
   }
   finally {
     loading.value = false
@@ -77,8 +78,9 @@ async function createUser() {
     toast.add({ title: 'User created', color: 'success' })
     await fetchUsers()
   }
-  catch (err: any) {
-    createError.value = err?.data?.error ?? err?.message ?? 'Failed to create user'
+  catch (err: unknown) {
+    const e = err as { data?: { error?: string }; message?: string }
+    createError.value = e?.data?.error ?? e?.message ?? 'Failed to create user'
   }
   finally {
     creating.value = false
@@ -93,8 +95,8 @@ async function deleteUser(user: User) {
     toast.add({ title: 'User deleted', color: 'success' })
     await fetchUsers()
   }
-  catch (err: any) {
-    toast.add({ title: err?.data?.error ?? 'Failed to delete user', color: 'error' })
+  catch (err: unknown) {
+    toast.add({ title: (err as { data?: { error?: string } })?.data?.error ?? 'Failed to delete user', color: 'error' })
   }
   finally {
     deletingId.value = null

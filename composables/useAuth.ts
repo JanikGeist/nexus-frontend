@@ -54,15 +54,16 @@ export function useAuth() {
       user.value = data.user
       services.value = data.services
     }
-    catch (err: any) {
-      const status = err?.status || err?.statusCode || err?.response?.status
-      if ([401, 403].includes(status)) {
+    catch (err: unknown) {
+      const e = err as { status?: number; statusCode?: number; response?: { status?: number }; message?: string }
+      const status = e?.status || e?.statusCode || e?.response?.status
+      if ([401, 403].includes(status ?? 0)) {
         user.value = null
         services.value = []
         authChecked.value = false
         return
       }
-      error.value = err?.message ?? 'Failed to load profile'
+      error.value = e?.message ?? 'Failed to load profile'
     }
     finally {
       loading.value = false

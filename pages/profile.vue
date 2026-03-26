@@ -42,8 +42,9 @@ async function saveProfile() {
     await fetchMe()
     toast.add({ title: 'Profile updated', color: 'success' })
   }
-  catch (err: any) {
-    saveError.value = err?.data?.error ?? err?.message ?? 'Failed to save'
+  catch (err: unknown) {
+    const e = err as { data?: { error?: string }; message?: string }
+    saveError.value = e?.data?.error ?? e?.message ?? 'Failed to save'
   }
   finally {
     saving.value = false
@@ -62,8 +63,9 @@ async function onAvatarSelected(event: Event) {
     await fetchMe()
     toast.add({ title: 'Avatar updated', color: 'success' })
   }
-  catch (err: any) {
-    uploadError.value = err?.data?.error ?? err?.message ?? 'Failed to upload avatar'
+  catch (err: unknown) {
+    const e = err as { data?: { error?: string }; message?: string }
+    uploadError.value = e?.data?.error ?? e?.message ?? 'Failed to upload avatar'
   }
   finally {
     uploading.value = false

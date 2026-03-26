@@ -58,8 +58,9 @@ async function fetchUser() {
       roles: [...data.roles],
     }
   }
-  catch (err: any) {
-    error.value = err?.data?.error ?? err?.message ?? 'Failed to load user'
+  catch (err: unknown) {
+    const e = err as { data?: { error?: string }; message?: string }
+    error.value = e?.data?.error ?? e?.message ?? 'Failed to load user'
   }
   finally {
     loading.value = false
@@ -84,8 +85,9 @@ async function saveUser() {
     toast.add({ title: 'User updated', color: 'success' })
     await navigateTo('/admin/users')
   }
-  catch (err: any) {
-    error.value = err?.data?.error ?? err?.message ?? 'Failed to save user'
+  catch (err: unknown) {
+    const e = err as { data?: { error?: string }; message?: string }
+    error.value = e?.data?.error ?? e?.message ?? 'Failed to save user'
   }
   finally {
     saving.value = false
@@ -101,8 +103,9 @@ async function deleteUser() {
     toast.add({ title: 'User deleted', color: 'success' })
     await navigateTo('/admin/users')
   }
-  catch (err: any) {
-    error.value = err?.data?.error ?? err?.message ?? 'Failed to delete user'
+  catch (err: unknown) {
+    const e = err as { data?: { error?: string }; message?: string }
+    error.value = e?.data?.error ?? e?.message ?? 'Failed to delete user'
   }
   finally {
     deleting.value = false

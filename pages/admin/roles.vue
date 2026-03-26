@@ -29,8 +29,9 @@ async function fetchRoles() {
     const data = await $fetch<{ roles: Role[] }>('/api/user/roles')
     roles.value = data.roles
   }
-  catch (err: any) {
-    error.value = err?.data?.error ?? err?.message ?? 'Failed to load roles'
+  catch (err: unknown) {
+    const e = err as { data?: { error?: string }; message?: string }
+    error.value = e?.data?.error ?? e?.message ?? 'Failed to load roles'
   }
   finally {
     loading.value = false
@@ -61,8 +62,9 @@ async function createRole() {
     showCreateModal.value = false
     await fetchRoles()
   }
-  catch (err: any) {
-    error.value = err?.data?.error ?? err?.message ?? 'Failed to create role'
+  catch (err: unknown) {
+    const e = err as { data?: { error?: string }; message?: string }
+    error.value = e?.data?.error ?? e?.message ?? 'Failed to create role'
   }
   finally {
     saving.value = false
@@ -76,8 +78,8 @@ async function deleteRole(role: Role) {
     toast.add({ title: 'Role deleted', color: 'success' })
     await fetchRoles()
   }
-  catch (err: any) {
-    toast.add({ title: err?.data?.error ?? 'Failed to delete role', color: 'error' })
+  catch (err: unknown) {
+    toast.add({ title: (err as { data?: { error?: string } })?.data?.error ?? 'Failed to delete role', color: 'error' })
   }
 }
 
@@ -99,8 +101,9 @@ async function fetchHierarchy() {
     const data = await $fetch<{ entries: HierarchyEntry[] }>('/api/auth/role-hierarchy')
     hierarchyEntries.value = data.entries
   }
-  catch (err: any) {
-    hierarchyError.value = err?.data?.error ?? err?.message ?? 'Failed to load hierarchy'
+  catch (err: unknown) {
+    const e = err as { data?: { error?: string }; message?: string }
+    hierarchyError.value = e?.data?.error ?? e?.message ?? 'Failed to load hierarchy'
   }
   finally {
     hierarchyLoading.value = false
@@ -133,8 +136,9 @@ async function createHierarchyEntry() {
     showHierarchyModal.value = false
     await fetchHierarchy()
   }
-  catch (err: any) {
-    hierarchyError.value = err?.data?.error ?? err?.message ?? 'Failed to add rule'
+  catch (err: unknown) {
+    const e = err as { data?: { error?: string }; message?: string }
+    hierarchyError.value = e?.data?.error ?? e?.message ?? 'Failed to add rule'
   }
   finally {
     hierarchySaving.value = false
@@ -148,8 +152,8 @@ async function deleteHierarchyEntry(entry: HierarchyEntry) {
     toast.add({ title: 'Rule removed', color: 'success' })
     await fetchHierarchy()
   }
-  catch (err: any) {
-    toast.add({ title: err?.data?.error ?? 'Failed to remove rule', color: 'error' })
+  catch (err: unknown) {
+    toast.add({ title: (err as { data?: { error?: string } })?.data?.error ?? 'Failed to remove rule', color: 'error' })
   }
 }
 

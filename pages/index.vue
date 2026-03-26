@@ -1,5 +1,25 @@
 <script setup lang="ts">
+import type { ServiceEntry } from '~/composables/useAuth'
+
 const { user, services, loading, error } = useAuth()
+
+type HealthStatus = 'unknown' | 'ok' | 'error'
+const healthStatuses = ref<Record<string, HealthStatus>>({})
+
+async function checkHealth(service: ServiceEntry) {
+  if (!service.health_url) return
+  try {
+    await $fetch(service.health_url)
+    healthStatuses.value[service.slug] = 'ok'
+  }
+  catch {
+    healthStatuses.value[service.slug] = 'error'
+  }
+}
+
+watch(services, (list) => {
+  list.forEach(checkHealth)
+}, { immediate: true })
 </script>
 
 <template>
@@ -30,7 +50,19 @@ const { user, services, loading, error } = useAuth()
         >
           <UCard class="hover:ring-2 hover:ring-primary-500 transition-shadow cursor-pointer h-full">
             <template #header>
-              <h2 class="font-medium">{{ service.label }}</h2>
+              <div class="flex items-center justify-between">
+                <h2 class="font-medium">{{ service.label }}</h2>
+                <span
+                  v-if="service.health_url"
+                  class="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                  :class="{
+                    'bg-green-500': healthStatuses[service.slug] === 'ok',
+                    'bg-red-500': healthStatuses[service.slug] === 'error',
+                    'bg-gray-400': !healthStatuses[service.slug] || healthStatuses[service.slug] === 'unknown',
+                  }"
+                  :title="healthStatuses[service.slug] === 'ok' ? 'Online' : healthStatuses[service.slug] === 'error' ? 'Offline' : 'Checking…'"
+                />
+              </div>
             </template>
             <p class="text-sm text-gray-500">{{ service.slug }}</p>
           </UCard>

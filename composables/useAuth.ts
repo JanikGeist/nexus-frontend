@@ -13,6 +13,7 @@ export interface UserProfile {
 export interface ServiceEntry {
   slug: string
   label: string
+  health_url: string | null
 }
 
 interface MeResponse {

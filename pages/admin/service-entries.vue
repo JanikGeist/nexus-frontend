@@ -17,6 +17,20 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const entries = ref<ServiceEntryFull[]>([])
 
+type HealthStatus = 'unknown' | 'ok' | 'error'
+const healthStatuses = ref<Record<string, HealthStatus>>({})
+
+async function checkHealth(entry: ServiceEntryFull) {
+  if (!entry.health_url) return
+  try {
+    await $fetch(entry.health_url)
+    healthStatuses.value[entry.slug] = 'ok'
+  }
+  catch {
+    healthStatuses.value[entry.slug] = 'error'
+  }
+}
+
 const showCreateModal = ref(false)
 const editingEntry = ref<ServiceEntryFull | null>(null)
 const saving = ref(false)
@@ -33,6 +47,7 @@ async function fetchEntries() {
   try {
     const data = await $fetch<{ service_entries: ServiceEntryFull[] }>('/api/user/service-entries')
     entries.value = data.service_entries
+    data.service_entries.forEach(checkHealth)
   }
   catch (err: unknown) {
     error.value = (err as { message?: string })?.message ?? 'Failed to load service entries'
@@ -136,7 +151,18 @@ onMounted(fetchEntries)
         </UBadge>
       </template>
       <template #health_url-cell="{ row }">
-        <code v-if="row.original.health_url" class="text-xs text-gray-500">{{ row.original.health_url }}</code>
+        <div v-if="row.original.health_url" class="flex items-center gap-2">
+          <span
+            class="w-2.5 h-2.5 rounded-full flex-shrink-0"
+            :class="{
+              'bg-green-500': healthStatuses[row.original.slug] === 'ok',
+              'bg-red-500': healthStatuses[row.original.slug] === 'error',
+              'bg-gray-400': !healthStatuses[row.original.slug] || healthStatuses[row.original.slug] === 'unknown',
+            }"
+            :title="healthStatuses[row.original.slug] === 'ok' ? 'Online' : healthStatuses[row.original.slug] === 'error' ? 'Offline' : 'Checking…'"
+          />
+          <code class="text-xs text-gray-500">{{ row.original.health_url }}</code>
+        </div>
         <span v-else class="text-xs text-gray-400">—</span>
       </template>
       <template #actions-cell="{ row }">

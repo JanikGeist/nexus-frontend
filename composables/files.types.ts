@@ -36,8 +36,3 @@ export interface FilePage {
   nextCursor: string | null
 }
 
-export interface UploadSession {
-  uploadId: string
-  signedUploadUrl: string
-  requiredHeaders: Record<string, string>
-}

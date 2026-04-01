@@ -19,8 +19,7 @@ function buildUrls(config: FileBrowserConfig) {
       downloadUrl: (id: string) => `/api/files/files/${id}/download-url`,
       patchFile: (id: string) => `/api/files/files/${id}`,
       deleteFile: (id: string) => `/api/files/files/${id}`,
-      uploadSession: () => '/api/files/uploads/sessions' as string | null,
-      uploadComplete: (id: string) => `/api/files/uploads/${id}/complete` as string | null,
+      upload: () => '/api/files/uploads' as string | null,
       bulkDeleteFolders: () => '/api/files/folders/bulk' as string | null,
       bulkMoveFolders: () => '/api/files/folders/bulk/move' as string | null,
       bulkDeleteFiles: () => '/api/files/files/bulk' as string | null,
@@ -42,8 +41,7 @@ function buildUrls(config: FileBrowserConfig) {
     downloadUrl: (id: string) => `/api/files/admin/files/${id}/download-url`,
     patchFile: (id: string) => `/api/files/admin/files/${id}`,
     deleteFile: (id: string) => `/api/files/admin/files/${id}`,
-    uploadSession: () => null as string | null,
-    uploadComplete: (_id: string) => null as string | null,
+    upload: () => null as string | null,
     bulkDeleteFolders: () => null as string | null,
     bulkMoveFolders: () => null as string | null,
     bulkDeleteFiles: () => null as string | null,
@@ -104,7 +102,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
   const currentFolderId = computed(() => folderStack.value.at(-1)?.id ?? null)
   const hasMoreFolders = computed(() => folderCursor.value !== null)
   const hasMoreFiles = computed(() => fileCursor.value !== null)
-  const canUpload = computed(() => urls.uploadSession() !== null)
+  const canUpload = computed(() => urls.upload() !== null)
 
   // ── Load ───────────────────────────────────────────────────────────────────
   async function loadItems() {
@@ -209,37 +207,26 @@ export function useFileBrowser(config: FileBrowserConfig) {
 
   // ── Upload ─────────────────────────────────────────────────────────────────
   async function uploadFile(file: File) {
-    const sessionUrl = urls.uploadSession()
-    if (!sessionUrl) return
+    const uploadUrl = urls.upload()
+    if (!uploadUrl) return
 
     uploading.value = true
     try {
-      // 1. Request upload session
-      const session = await $fetch<{
-        uploadId: string
-        signedUploadUrl: string
-        requiredHeaders: Record<string, string>
-      }>(sessionUrl, {
-        method: 'POST',
-        body: {
-          filename: file.name,
-          sizeBytes: file.size,
-          contentType: file.type || 'application/octet-stream',
-          ...(currentFolderId.value ? { folderId: currentFolderId.value } : {}),
-        },
-      })
+      const qs = new URLSearchParams({ filename: file.name })
+      if (currentFolderId.value) qs.set('folderId', currentFolderId.value)
 
-      // 2. PUT directly to MinIO via presigned URL
-      await fetch(session.signedUploadUrl, {
-        method: 'PUT',
-        headers: session.requiredHeaders,
+      const response = await fetch(`${uploadUrl}?${qs.toString()}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': file.type || 'application/octet-stream',
+          'Content-Length': String(file.size),
+        },
         body: file,
       })
 
-      // 3. Finalize
-      const completeUrl = urls.uploadComplete(session.uploadId)
-      if (completeUrl) {
-        await $fetch(completeUrl, { method: 'POST', body: {} })
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({})) as { message?: string }
+        throw new Error(body.message ?? `Upload failed with status ${response.status}`)
       }
 
       await loadItems()

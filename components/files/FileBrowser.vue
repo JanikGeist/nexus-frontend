@@ -144,15 +144,6 @@ async function confirmDelete() {
   pendingDelete.value = null
 }
 
-// ── Image preview ──────────────────────────────────────────────────────────
-const previewOpen = ref(false)
-const previewFile = ref<FileItem | null>(null)
-
-function handlePreview(file: FileItem) {
-  previewFile.value = file
-  previewOpen.value = true
-}
-
 // ── File select / download ─────────────────────────────────────────────────
 function handleFileSelect(file: FileItem) {
   if (props.selectable) {
@@ -212,6 +203,7 @@ async function handleDropMove(sourceId: string, sourceType: 'file' | 'folder', t
     const folder = folders.value.find(f => f.id === sourceId)
     if (folder) await moveFolder(folder, targetFolderId)
   }
+  clearSelection()
 }
 
 async function handleMoveUpFile(file: FileItem) {
@@ -384,7 +376,6 @@ function onDrop(e: DragEvent) {
       @drop-move="handleDropMove"
       @toggle-select="toggleSelect"
       @select="handleFileSelect"
-      @preview="handlePreview"
     />
 
     <!-- Load more -->
@@ -418,14 +409,6 @@ function onDrop(e: DragEvent) {
       :message="confirmDeleteMessage"
       @update:open="confirmDeleteOpen = $event"
       @confirm="confirmDelete"
-    />
-
-    <FilesImagePreviewModal
-      :open="previewOpen"
-      :file="previewFile"
-      :download-url-fetcher="getDownloadUrl"
-      @update:open="previewOpen = $event"
-      @download="downloadFile"
     />
 
     <FilesMoveItemModal

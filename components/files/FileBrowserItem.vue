@@ -22,9 +22,8 @@ const emit = defineEmits<{
   rename: [newName: string]
   move: []
   moveUp: []
-  toggleSelect: []
+  toggleSelect: [id: string]
   select: []
-  preview: []
   dropMove: [sourceId: string, sourceType: 'file' | 'folder']
 }>()
 
@@ -204,11 +203,8 @@ function handleClick() {
   if (isFolder.value) {
     emit('enter')
   }
-  else if (isImage.value) {
-    emit('preview')
-  }
   else {
-    emit('select')
+    emit('toggleSelect', props.item.id)
   }
 }
 </script>

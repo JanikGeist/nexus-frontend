@@ -27,7 +27,6 @@ const emit = defineEmits<{
   dropMove: [sourceId: string, sourceType: 'file' | 'folder', targetFolderId: string]
   toggleSelect: [id: string]
   select: [file: FileItem]
-  preview: [file: FileItem]
 }>()
 </script>
 
@@ -89,7 +88,6 @@ const emit = defineEmits<{
           @move-up="emit('moveUpFile', file)"
           @toggle-select="emit('toggleSelect', file.id)"
           @select="emit('select', file)"
-          @preview="emit('preview', file)"
         />
       </ul>
     </UCard>
@@ -147,7 +145,6 @@ const emit = defineEmits<{
           @move-up="emit('moveUpFile', file)"
           @toggle-select="emit('toggleSelect', file.id)"
           @select="emit('select', file)"
-          @preview="emit('preview', file)"
         />
       </ul>
     </div>

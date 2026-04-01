@@ -60,6 +60,10 @@ const {
   moveFile,
   moveFolder,
   fetchFolderChildren,
+  bulkDeleteFolders,
+  bulkDeleteFiles,
+  bulkMoveFolders,
+  bulkMoveFiles,
 } = useFileBrowser(config)
 
 const showUpload = computed(() => !props.readonly && canUpload.value)
@@ -69,6 +73,50 @@ const canMoveUp = computed(() => folderStack.value.length > 0)
 const parentFolderId = computed<string | null>(
   () => folderStack.value.at(-2)?.id ?? null,
 )
+
+// ── Selection ──────────────────────────────────────────────────────────────
+const selectedIds = ref<Set<string>>(new Set())
+const selectedIdsArray = computed(() => [...selectedIds.value])
+
+const selectedFolders = computed(() => folders.value.filter(f => selectedIds.value.has(f.id)))
+const selectedFiles = computed(() => files.value.filter(f => selectedIds.value.has(f.id)))
+const totalVisible = computed(() => folders.value.length + files.value.length)
+
+function toggleSelect(id: string) {
+  const next = new Set(selectedIds.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  selectedIds.value = next
+}
+
+function selectAll() {
+  selectedIds.value = new Set([
+    ...folders.value.map(f => f.id),
+    ...files.value.map(f => f.id),
+  ])
+}
+
+function clearSelection() {
+  selectedIds.value = new Set()
+}
+
+// Clear selection whenever the folder changes
+watch(folderStack, clearSelection)
+
+function wrappedEnterFolder(folder: Folder) {
+  clearSelection()
+  enterFolder(folder)
+}
+
+function wrappedNavigateTo(index: number) {
+  clearSelection()
+  navigateTo(index)
+}
+
+function wrappedGoRoot() {
+  clearSelection()
+  goRoot()
+}
 
 // ── Delete folder confirmation ─────────────────────────────────────────────
 const confirmDeleteOpen = ref(false)
@@ -119,24 +167,32 @@ function handleFileSelect(file: FileItem) {
 const moveOpen = ref(false)
 const pendingMoveItem = ref<Folder | FileItem | null>(null)
 const pendingMoveType = ref<'folder' | 'file'>('file')
+const bulkMoveActive = ref(false)
 
-const moveExcludeId = computed(() =>
-  pendingMoveType.value === 'folder' ? (pendingMoveItem.value as Folder | null)?.id : undefined,
-)
+const moveExcludeId = computed(() => {
+  if (bulkMoveActive.value) return undefined
+  return pendingMoveType.value === 'folder' ? (pendingMoveItem.value as Folder | null)?.id : undefined
+})
 
 function handleMoveFile(file: FileItem) {
   pendingMoveItem.value = file
   pendingMoveType.value = 'file'
+  bulkMoveActive.value = false
   moveOpen.value = true
 }
 
 function handleMoveFolder(folder: Folder) {
   pendingMoveItem.value = folder
   pendingMoveType.value = 'folder'
+  bulkMoveActive.value = false
   moveOpen.value = true
 }
 
 async function confirmMove(targetFolderId: string | null) {
+  if (bulkMoveActive.value) {
+    await handleBulkMoveConfirm(targetFolderId)
+    return
+  }
   if (!pendingMoveItem.value) return
   if (pendingMoveType.value === 'file') {
     await moveFile(pendingMoveItem.value as FileItem, targetFolderId)
@@ -164,6 +220,70 @@ async function handleMoveUpFile(file: FileItem) {
 
 async function handleMoveUpFolder(folder: Folder) {
   await moveFolder(folder, parentFolderId.value)
+}
+
+// ── Bulk actions ───────────────────────────────────────────────────────────
+const bulkWorking = ref(false)
+
+function handleBulkDelete() {
+  const fCount = selectedFolders.value.length
+  const fiCount = selectedFiles.value.length
+  const parts: string[] = []
+  if (fCount) parts.push(`${fCount} folder${fCount !== 1 ? 's' : ''}`)
+  if (fiCount) parts.push(`${fiCount} file${fiCount !== 1 ? 's' : ''}`)
+  confirmDeleteTitle.value = `Delete ${parts.join(' and ')}`
+  confirmDeleteMessage.value = 'All selected items will be permanently deleted, including any subfolders and files inside selected folders. This cannot be undone.'
+  pendingDelete.value = async () => {
+    bulkWorking.value = true
+    try {
+      const folderIds = selectedFolders.value.map(f => f.id)
+      const fileIds = selectedFiles.value.map(f => f.id)
+      if (folderIds.length) await bulkDeleteFolders(folderIds)
+      if (fileIds.length) await bulkDeleteFiles(fileIds)
+      clearSelection()
+    }
+    finally {
+      bulkWorking.value = false
+    }
+  }
+  confirmDeleteOpen.value = true
+}
+
+function handleBulkMove() {
+  bulkMoveActive.value = true
+  pendingMoveItem.value = null
+  moveOpen.value = true
+}
+
+async function handleBulkMoveConfirm(targetFolderId: string | null) {
+  bulkWorking.value = true
+  try {
+    const folderIds = selectedFolders.value.map(f => f.id)
+    const fileIds = selectedFiles.value.map(f => f.id)
+    if (folderIds.length) await bulkMoveFolders(folderIds, targetFolderId)
+    if (fileIds.length) await bulkMoveFiles(fileIds, targetFolderId)
+    clearSelection()
+  }
+  finally {
+    bulkWorking.value = false
+    bulkMoveActive.value = false
+  }
+}
+
+async function handleBulkDownload() {
+  bulkWorking.value = true
+  try {
+    for (const file of selectedFiles.value) {
+      const url = await getDownloadUrl(file.id)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = file.filename
+      a.click()
+    }
+  }
+  finally {
+    bulkWorking.value = false
+  }
 }
 
 // ── Drag & drop upload ─────────────────────────────────────────────────────
@@ -211,8 +331,8 @@ function onDrop(e: DragEvent) {
     <FilesFileBreadcrumb
       :stack="folderStack"
       :root-label="breadcrumbRootLabel"
-      @navigate="navigateTo"
-      @root="goRoot"
+      @navigate="wrappedNavigateTo"
+      @root="wrappedGoRoot"
       @drop-move="handleDropMove"
     />
 
@@ -226,6 +346,21 @@ function onDrop(e: DragEvent) {
       @new-folder="createFolder"
     />
 
+    <!-- Bulk action bar -->
+    <FilesFileBulkActionBar
+      v-if="selectedIds.size > 0"
+      :selected-count="selectedIds.size"
+      :file-count="selectedFiles.length"
+      :folder-count="selectedFolders.length"
+      :total-count="totalVisible"
+      :bulk-working="bulkWorking"
+      @delete="handleBulkDelete"
+      @move="handleBulkMove"
+      @download="handleBulkDownload"
+      @select-all="selectAll"
+      @clear="clearSelection"
+    />
+
     <FilesFileBrowserContent
       :folders="folders"
       :files="files"
@@ -234,8 +369,9 @@ function onDrop(e: DragEvent) {
       :deleting-id="deletingId"
       :readonly="!!readonly"
       :can-move-up="canMoveUp"
+      :selected-ids="selectedIdsArray"
       :download-url-fetcher="getDownloadUrl"
-      @enter-folder="enterFolder"
+      @enter-folder="wrappedEnterFolder"
       @delete-folder="handleDeleteFolder"
       @delete-file="handleDeleteFile"
       @download="downloadFile"
@@ -246,6 +382,7 @@ function onDrop(e: DragEvent) {
       @move-up-file="handleMoveUpFile"
       @move-up-folder="handleMoveUpFolder"
       @drop-move="handleDropMove"
+      @toggle-select="toggleSelect"
       @select="handleFileSelect"
       @preview="handlePreview"
     />

@@ -21,6 +21,10 @@ function buildUrls(config: FileBrowserConfig) {
       deleteFile: (id: string) => `/api/files/files/${id}`,
       uploadSession: () => '/api/files/uploads/sessions' as string | null,
       uploadComplete: (id: string) => `/api/files/uploads/${id}/complete` as string | null,
+      bulkDeleteFolders: () => '/api/files/folders/bulk' as string | null,
+      bulkMoveFolders: () => '/api/files/folders/bulk/move' as string | null,
+      bulkDeleteFiles: () => '/api/files/files/bulk' as string | null,
+      bulkMoveFiles: () => '/api/files/files/bulk/move' as string | null,
     }
   }
 
@@ -40,6 +44,10 @@ function buildUrls(config: FileBrowserConfig) {
     deleteFile: (id: string) => `/api/files/admin/files/${id}`,
     uploadSession: () => null as string | null,
     uploadComplete: (_id: string) => null as string | null,
+    bulkDeleteFolders: () => null as string | null,
+    bulkMoveFolders: () => null as string | null,
+    bulkDeleteFiles: () => null as string | null,
+    bulkMoveFiles: () => null as string | null,
   }
 }
 
@@ -366,6 +374,39 @@ export function useFileBrowser(config: FileBrowserConfig) {
     }
   }
 
+  // ── Bulk operations ────────────────────────────────────────────────────────
+  async function bulkDeleteFolders(ids: string[]): Promise<void> {
+    const url = urls.bulkDeleteFolders()
+    if (!url) return
+    await $fetch(url, { method: 'DELETE', body: { ids } })
+    await loadItems()
+    toast.add({ title: `Deleted ${ids.length} folder${ids.length !== 1 ? 's' : ''}`, color: 'success' })
+  }
+
+  async function bulkDeleteFiles(ids: string[]): Promise<void> {
+    const url = urls.bulkDeleteFiles()
+    if (!url) return
+    await $fetch(url, { method: 'DELETE', body: { ids } })
+    await loadItems()
+    toast.add({ title: `Deleted ${ids.length} file${ids.length !== 1 ? 's' : ''}`, color: 'success' })
+  }
+
+  async function bulkMoveFolders(ids: string[], parentId: string | null): Promise<void> {
+    const url = urls.bulkMoveFolders()
+    if (!url) return
+    await $fetch(url, { method: 'PATCH', body: { ids, parentId } })
+    await loadItems()
+    toast.add({ title: `Moved ${ids.length} folder${ids.length !== 1 ? 's' : ''}`, color: 'success' })
+  }
+
+  async function bulkMoveFiles(ids: string[], folderId: string | null): Promise<void> {
+    const url = urls.bulkMoveFiles()
+    if (!url) return
+    await $fetch(url, { method: 'PATCH', body: { ids, folderId } })
+    await loadItems()
+    toast.add({ title: `Moved ${ids.length} file${ids.length !== 1 ? 's' : ''}`, color: 'success' })
+  }
+
   // ── Init ───────────────────────────────────────────────────────────────────
   onMounted(loadItems)
 
@@ -409,5 +450,9 @@ export function useFileBrowser(config: FileBrowserConfig) {
     moveFile,
     moveFolder,
     fetchFolderChildren,
+    bulkDeleteFolders,
+    bulkDeleteFiles,
+    bulkMoveFolders,
+    bulkMoveFiles,
   }
 }

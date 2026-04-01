@@ -9,6 +9,7 @@ defineProps<{
   deletingId: string | null
   readonly: boolean
   canMoveUp: boolean
+  selectedIds: string[]
   downloadUrlFetcher: (id: string) => Promise<string>
 }>()
 
@@ -24,6 +25,7 @@ const emit = defineEmits<{
   moveUpFile: [file: FileItem]
   moveUpFolder: [folder: Folder]
   dropMove: [sourceId: string, sourceType: 'file' | 'folder', targetFolderId: string]
+  toggleSelect: [id: string]
   select: [file: FileItem]
   preview: [file: FileItem]
 }>()
@@ -58,12 +60,14 @@ const emit = defineEmits<{
           :readonly="readonly"
           :skeleton="false"
           :can-move-up="canMoveUp"
+          :selected="selectedIds.includes(folder.id)"
           :download-url-fetcher="downloadUrlFetcher"
           @enter="emit('enterFolder', folder)"
           @delete="emit('deleteFolder', folder)"
           @rename="emit('renameFolder', folder, $event)"
           @move="emit('moveFolder', folder)"
           @move-up="emit('moveUpFolder', folder)"
+          @toggle-select="emit('toggleSelect', folder.id)"
           @drop-move="(sourceId, sourceType) => emit('dropMove', sourceId, sourceType, folder.id)"
         />
         <FilesFileBrowserItem
@@ -76,12 +80,14 @@ const emit = defineEmits<{
           :readonly="readonly"
           :skeleton="false"
           :can-move-up="canMoveUp"
+          :selected="selectedIds.includes(file.id)"
           :download-url-fetcher="downloadUrlFetcher"
           @download="emit('download', file)"
           @delete="emit('deleteFile', file)"
           @rename="emit('renameFile', file, $event)"
           @move="emit('moveFile', file)"
           @move-up="emit('moveUpFile', file)"
+          @toggle-select="emit('toggleSelect', file.id)"
           @select="emit('select', file)"
           @preview="emit('preview', file)"
         />
@@ -107,12 +113,14 @@ const emit = defineEmits<{
           :readonly="readonly"
           :skeleton="false"
           :can-move-up="canMoveUp"
+          :selected="selectedIds.includes(folder.id)"
           :download-url-fetcher="downloadUrlFetcher"
           @enter="emit('enterFolder', folder)"
           @delete="emit('deleteFolder', folder)"
           @rename="emit('renameFolder', folder, $event)"
           @move="emit('moveFolder', folder)"
           @move-up="emit('moveUpFolder', folder)"
+          @toggle-select="emit('toggleSelect', folder.id)"
           @drop-move="(sourceId, sourceType) => emit('dropMove', sourceId, sourceType, folder.id)"
         />
       </ul>
@@ -130,12 +138,14 @@ const emit = defineEmits<{
           :readonly="readonly"
           :skeleton="false"
           :can-move-up="canMoveUp"
+          :selected="selectedIds.includes(file.id)"
           :download-url-fetcher="downloadUrlFetcher"
           @download="emit('download', file)"
           @delete="emit('deleteFile', file)"
           @rename="emit('renameFile', file, $event)"
           @move="emit('moveFile', file)"
           @move-up="emit('moveUpFile', file)"
+          @toggle-select="emit('toggleSelect', file.id)"
           @select="emit('select', file)"
           @preview="emit('preview', file)"
         />

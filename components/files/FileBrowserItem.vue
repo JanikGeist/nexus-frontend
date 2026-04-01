@@ -11,6 +11,7 @@ const props = defineProps<{
   readonly: boolean
   skeleton: boolean
   canMoveUp: boolean
+  selected: boolean
   downloadUrlFetcher: (id: string) => Promise<string>
 }>()
 
@@ -21,6 +22,7 @@ const emit = defineEmits<{
   rename: [newName: string]
   move: []
   moveUp: []
+  toggleSelect: []
   select: []
   preview: []
   dropMove: [sourceId: string, sourceType: 'file' | 'folder']
@@ -235,8 +237,11 @@ function handleClick() {
     class="cursor-pointer"
     :class="[
       view === 'list'
-        ? 'flex items-center gap-3 py-2.5 px-1 group hover:bg-gray-50 dark:hover:bg-gray-900 rounded transition-colors'
-        : 'flex flex-col items-center gap-2 p-3 rounded-lg border border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900 hover:border-gray-200 dark:hover:border-gray-700 transition-colors group',
+        ? 'flex items-center gap-3 py-2.5 px-1 group rounded transition-colors'
+        : 'relative flex flex-col items-center gap-2 p-3 rounded-lg border transition-colors group',
+      view === 'list' && !selected ? 'hover:bg-gray-50 dark:hover:bg-gray-900' : '',
+      view === 'grid' && !selected ? 'border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900 hover:border-gray-200 dark:hover:border-gray-700' : '',
+      selected ? 'bg-primary-50/60 dark:bg-primary-900/25 border-primary-300 dark:border-primary-700' : '',
       isDragTarget ? 'ring-2 ring-primary-500 bg-primary-50/50 dark:bg-primary-900/20' : '',
     ]"
     @click="handleClick"
@@ -246,6 +251,35 @@ function handleClick() {
     @dragover="onFolderDragOver"
     @drop="onFolderDrop"
   >
+    <!-- Checkbox — grid view (absolute overlay top-left) -->
+    <div
+      v-if="view === 'grid'"
+      class="absolute top-1.5 left-1.5 z-10 transition-opacity"
+      :class="selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'"
+      @click.stop="emit('toggleSelect')"
+    >
+      <input
+        type="checkbox"
+        :checked="selected"
+        class="w-4 h-4 cursor-pointer accent-primary-500"
+        @change.stop
+      >
+    </div>
+    <!-- Checkbox — list view -->
+    <div
+      v-if="view === 'list'"
+      class="flex-shrink-0 flex items-center transition-opacity"
+      :class="selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'"
+      @click.stop="emit('toggleSelect')"
+    >
+      <input
+        type="checkbox"
+        :checked="selected"
+        class="w-4 h-4 cursor-pointer accent-primary-500"
+        @change.stop
+      >
+    </div>
+
     <!-- Icon / Thumbnail -->
     <div
       :class="view === 'list'

@@ -1,0 +1,413 @@
+import { ref, computed, watch } from 'vue'
+import type { Folder, FileItem, FolderStackEntry, FolderPage, FilePage } from './files.types'
+
+export interface FileBrowserConfig {
+  mode: 'user' | 'admin'
+  userId?: string
+}
+
+function buildUrls(config: FileBrowserConfig) {
+  if (config.mode === 'user') {
+    return {
+      rootFolders: () => '/api/files/folders/root',
+      childFolders: (id: string) => `/api/files/folders/${id}/children`,
+      files: (folderId: string | null) =>
+        folderId ? `/api/files/files?folderId=${folderId}` : '/api/files/files',
+      createFolder: () => '/api/files/folders',
+      patchFolder: (id: string) => `/api/files/folders/${id}`,
+      deleteFolder: (id: string) => `/api/files/folders/${id}`,
+      downloadUrl: (id: string) => `/api/files/files/${id}/download-url`,
+      patchFile: (id: string) => `/api/files/files/${id}`,
+      deleteFile: (id: string) => `/api/files/files/${id}`,
+      uploadSession: () => '/api/files/uploads/sessions' as string | null,
+      uploadComplete: (id: string) => `/api/files/uploads/${id}/complete` as string | null,
+    }
+  }
+
+  const uid = config.userId!
+  return {
+    rootFolders: () => `/api/files/admin/users/${uid}/folders/root`,
+    childFolders: (id: string) => `/api/files/admin/users/${uid}/folders/${id}/children`,
+    files: (folderId: string | null) =>
+      folderId
+        ? `/api/files/admin/users/${uid}/files?folderId=${folderId}`
+        : `/api/files/admin/users/${uid}/files`,
+    createFolder: () => `/api/files/admin/users/${uid}/folders`,
+    patchFolder: (id: string) => `/api/files/admin/folders/${id}`,
+    deleteFolder: (id: string) => `/api/files/admin/folders/${id}`,
+    downloadUrl: (id: string) => `/api/files/admin/files/${id}/download-url`,
+    patchFile: (id: string) => `/api/files/admin/files/${id}`,
+    deleteFile: (id: string) => `/api/files/admin/files/${id}`,
+    uploadSession: () => null as string | null,
+    uploadComplete: (_id: string) => null as string | null,
+  }
+}
+
+function errorMessage(err: unknown): string {
+  const e = err as { data?: { message?: string }; message?: string }
+  return e?.data?.message ?? e?.message ?? 'Unknown error'
+}
+
+export function formatBytes(bytes: string | number): string {
+  const n = Number(bytes)
+  if (n < 1024) return `${n} B`
+  if (n < 1024 ** 2) return `${(n / 1024).toFixed(1)} KB`
+  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`
+  return `${(n / 1024 ** 3).toFixed(1)} GB`
+}
+
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
+export function useFileBrowser(config: FileBrowserConfig) {
+  const urls = buildUrls(config)
+  const toast = useToast()
+
+  // ── State ──────────────────────────────────────────────────────────────────
+  const folders = ref<Folder[]>([])
+  const files = ref<FileItem[]>([])
+  const folderStack = ref<FolderStackEntry[]>([])
+  const loading = ref(false)
+  const loadingMore = ref(false)
+  const uploading = ref(false)
+  const creatingFolder = ref(false)
+  const deletingId = ref<string | null>(null)
+
+  // Internal pagination cursors
+  const folderCursor = ref<string | null>(null)
+  const fileCursor = ref<string | null>(null)
+
+  // View preference — persisted to localStorage
+  const view = ref<'list' | 'grid'>(
+    import.meta.client
+      ? ((localStorage.getItem('files:view') as 'list' | 'grid') ?? 'list')
+      : 'list',
+  )
+  watch(view, v => {
+    if (import.meta.client) localStorage.setItem('files:view', v)
+  })
+
+  // ── Computed ───────────────────────────────────────────────────────────────
+  const currentFolderId = computed(() => folderStack.value.at(-1)?.id ?? null)
+  const hasMoreFolders = computed(() => folderCursor.value !== null)
+  const hasMoreFiles = computed(() => fileCursor.value !== null)
+  const canUpload = computed(() => urls.uploadSession() !== null)
+
+  // ── Load ───────────────────────────────────────────────────────────────────
+  async function loadItems() {
+    loading.value = true
+    folderCursor.value = null
+    fileCursor.value = null
+    try {
+      const folderId = currentFolderId.value
+      const [fp, filep] = await Promise.all([
+        $fetch<FolderPage>(
+          folderId ? urls.childFolders(folderId) : urls.rootFolders(),
+        ),
+        $fetch<FilePage>(urls.files(folderId)),
+      ])
+      folders.value = fp.items
+      folderCursor.value = fp.nextCursor
+      files.value = filep.items
+      fileCursor.value = filep.nextCursor
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Failed to load', description: errorMessage(err), color: 'error' })
+    }
+    finally {
+      loading.value = false
+    }
+  }
+
+  async function loadMoreFolders() {
+    if (!folderCursor.value) return
+    loadingMore.value = true
+    try {
+      const folderId = currentFolderId.value
+      const url = folderId ? urls.childFolders(folderId) : urls.rootFolders()
+      const fp = await $fetch<FolderPage>(`${url}?cursor=${folderCursor.value}`)
+      folders.value.push(...fp.items)
+      folderCursor.value = fp.nextCursor
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Failed to load more folders', description: errorMessage(err), color: 'error' })
+    }
+    finally {
+      loadingMore.value = false
+    }
+  }
+
+  async function loadMoreFiles() {
+    if (!fileCursor.value) return
+    loadingMore.value = true
+    try {
+      const folderId = currentFolderId.value
+      const base = urls.files(folderId)
+      const sep = base.includes('?') ? '&' : '?'
+      const filep = await $fetch<FilePage>(`${base}${sep}cursor=${fileCursor.value}`)
+      files.value.push(...filep.items)
+      fileCursor.value = filep.nextCursor
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Failed to load more files', description: errorMessage(err), color: 'error' })
+    }
+    finally {
+      loadingMore.value = false
+    }
+  }
+
+  // ── Navigation ─────────────────────────────────────────────────────────────
+  function enterFolder(folder: Folder) {
+    folderStack.value.push({ id: folder.id, name: folder.name })
+    loadItems()
+  }
+
+  function navigateTo(index: number) {
+    folderStack.value = folderStack.value.slice(0, index + 1)
+    loadItems()
+  }
+
+  function goRoot() {
+    folderStack.value = []
+    loadItems()
+  }
+
+  // ── Create folder ──────────────────────────────────────────────────────────
+  async function createFolder(name: string) {
+    creatingFolder.value = true
+    try {
+      await $fetch(urls.createFolder(), {
+        method: 'POST',
+        body: {
+          name: name.trim(),
+          ...(currentFolderId.value ? { parentId: currentFolderId.value } : {}),
+        },
+      })
+      await loadItems()
+      toast.add({ title: 'Folder created', color: 'success' })
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Create failed', description: errorMessage(err), color: 'error' })
+    }
+    finally {
+      creatingFolder.value = false
+    }
+  }
+
+  // ── Upload ─────────────────────────────────────────────────────────────────
+  async function uploadFile(file: File) {
+    const sessionUrl = urls.uploadSession()
+    if (!sessionUrl) return
+
+    uploading.value = true
+    try {
+      // 1. Request upload session
+      const session = await $fetch<{
+        uploadId: string
+        signedUploadUrl: string
+        requiredHeaders: Record<string, string>
+      }>(sessionUrl, {
+        method: 'POST',
+        body: {
+          filename: file.name,
+          sizeBytes: file.size,
+          contentType: file.type || 'application/octet-stream',
+          ...(currentFolderId.value ? { folderId: currentFolderId.value } : {}),
+        },
+      })
+
+      // 2. PUT directly to MinIO via presigned URL
+      await fetch(session.signedUploadUrl, {
+        method: 'PUT',
+        headers: session.requiredHeaders,
+        body: file,
+      })
+
+      // 3. Finalize
+      const completeUrl = urls.uploadComplete(session.uploadId)
+      if (completeUrl) {
+        await $fetch(completeUrl, { method: 'POST', body: {} })
+      }
+
+      await loadItems()
+      toast.add({ title: `Uploaded ${file.name}`, color: 'success' })
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Upload failed', description: errorMessage(err), color: 'error' })
+    }
+    finally {
+      uploading.value = false
+    }
+  }
+
+  // ── Download ───────────────────────────────────────────────────────────────
+  async function downloadFile(file: FileItem) {
+    try {
+      const { downloadUrl } = await $fetch<{ downloadUrl: string }>(
+        urls.downloadUrl(file.id),
+      )
+      window.open(downloadUrl, '_blank')
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Download failed', description: errorMessage(err), color: 'error' })
+    }
+  }
+
+  async function getDownloadUrl(id: string): Promise<string> {
+    const { downloadUrl } = await $fetch<{ downloadUrl: string }>(urls.downloadUrl(id))
+    return downloadUrl
+  }
+
+  // ── Delete ─────────────────────────────────────────────────────────────────
+  async function deleteFile(file: FileItem) {
+    deletingId.value = file.id
+    try {
+      await $fetch(urls.deleteFile(file.id), { method: 'DELETE' })
+      await loadItems()
+      toast.add({ title: `Deleted "${file.filename}"`, color: 'success' })
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Delete failed', description: errorMessage(err), color: 'error' })
+    }
+    finally {
+      deletingId.value = null
+    }
+  }
+
+  async function deleteFolder(folder: Folder, recursive = false) {
+    deletingId.value = folder.id
+    try {
+      const url = recursive
+        ? `${urls.deleteFolder(folder.id)}?recursive=true`
+        : urls.deleteFolder(folder.id)
+      await $fetch(url, { method: 'DELETE' })
+      await loadItems()
+      toast.add({ title: `Deleted "${folder.name}"`, color: 'success' })
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Delete failed', description: errorMessage(err), color: 'error' })
+    }
+    finally {
+      deletingId.value = null
+    }
+  }
+
+  // ── Move ───────────────────────────────────────────────────────────────────
+  async function moveFile(file: FileItem, targetFolderId: string | null) {
+    try {
+      await $fetch(urls.patchFile(file.id), {
+        method: 'PATCH',
+        body: { folderId: targetFolderId },
+      })
+      await loadItems()
+      toast.add({ title: 'File moved', color: 'success' })
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Move failed', description: errorMessage(err), color: 'error' })
+    }
+  }
+
+  async function moveFolder(folder: Folder, targetParentId: string | null) {
+    try {
+      await $fetch(urls.patchFolder(folder.id), {
+        method: 'PATCH',
+        body: { parentId: targetParentId },
+      })
+      await loadItems()
+      toast.add({ title: 'Folder moved', color: 'success' })
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Move failed', description: errorMessage(err), color: 'error' })
+    }
+  }
+
+  async function fetchFolderChildren(parentId: string | null): Promise<Folder[]> {
+    try {
+      const url = parentId ? urls.childFolders(parentId) : urls.rootFolders()
+      const page = await $fetch<FolderPage>(url)
+      return page.items
+    }
+    catch {
+      return []
+    }
+  }
+
+  // ── Rename ─────────────────────────────────────────────────────────────────
+  async function renameFile(file: FileItem, newName: string) {
+    try {
+      await $fetch(urls.patchFile(file.id), {
+        method: 'PATCH',
+        body: { filename: newName.trim() },
+      })
+      await loadItems()
+      toast.add({ title: 'File renamed', color: 'success' })
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Rename failed', description: errorMessage(err), color: 'error' })
+    }
+  }
+
+  async function renameFolder(folder: Folder, newName: string) {
+    try {
+      await $fetch(urls.patchFolder(folder.id), {
+        method: 'PATCH',
+        body: { name: newName.trim() },
+      })
+      await loadItems()
+      toast.add({ title: 'Folder renamed', color: 'success' })
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Rename failed', description: errorMessage(err), color: 'error' })
+    }
+  }
+
+  // ── Init ───────────────────────────────────────────────────────────────────
+  onMounted(loadItems)
+
+  return {
+    // State
+    folders,
+    files,
+    folderStack,
+    loading,
+    loadingMore,
+    uploading,
+    creatingFolder,
+    deletingId,
+    view,
+    canUpload,
+
+    // Computed
+    currentFolderId,
+    hasMoreFolders,
+    hasMoreFiles,
+
+    // Navigation
+    enterFolder,
+    navigateTo,
+    goRoot,
+
+    // Load
+    loadItems,
+    loadMoreFolders,
+    loadMoreFiles,
+
+    // Mutations
+    createFolder,
+    uploadFile,
+    downloadFile,
+    getDownloadUrl,
+    deleteFile,
+    deleteFolder,
+    renameFile,
+    renameFolder,
+    moveFile,
+    moveFolder,
+    fetchFolderChildren,
+  }
+}

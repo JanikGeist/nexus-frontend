@@ -19,6 +19,9 @@ const userMenuItems = computed(() => [
             <UButton to="/" variant="ghost" size="sm">
               Dashboard
             </UButton>
+            <UButton to="/files" variant="ghost" size="sm">
+              Files
+            </UButton>
             <ClientOnly>
               <UButton v-if="isAdmin" to="/admin" variant="ghost" size="sm">
                 Admin

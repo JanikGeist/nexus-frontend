@@ -52,6 +52,20 @@ definePageMeta({
           View Roles
         </UButton>
       </UCard>
+
+      <UCard>
+        <template #header>
+          <h3 class="font-medium">
+            Files
+          </h3>
+        </template>
+        <p class="text-sm text-gray-500 mb-4">
+          Browse and manage user files
+        </p>
+        <UButton to="/admin/files" size="sm">
+          Browse Files
+        </UButton>
+      </UCard>
     </div>
   </div>
 </template>

@@ -38,6 +38,24 @@ watch(services, (list) => {
         Here are your available services.
       </p>
 
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+        <NuxtLink to="/files" class="block">
+          <UCard class="hover:ring-2 hover:ring-primary-500 transition-shadow cursor-pointer h-full">
+            <template #header>
+              <div class="flex items-center gap-2">
+                <UIcon name="i-lucide-folder-open" class="text-yellow-400 w-5 h-5" />
+                <h2 class="font-medium">
+                  Files
+                </h2>
+              </div>
+            </template>
+            <p class="text-sm text-gray-500">
+              Browse and manage your files.
+            </p>
+          </UCard>
+        </NuxtLink>
+      </div>
+
       <div v-if="services.length === 0" class="text-gray-500 text-sm">
         No services available.
       </div>

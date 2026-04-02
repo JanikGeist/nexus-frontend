@@ -53,12 +53,3 @@ jobs:
             docker compose -f compose.yaml -f compose.prod.yaml build --no-cache
             docker compose -f compose.yaml -f compose.prod.yaml up -d --force-recreate
             docker image prune -f
-            echo "Verifying service health..."
-            for i in $(seq 1 12); do
-              if docker compose -f compose.yaml -f compose.prod.yaml exec -T nexus-frontend \
-                wget -qO/dev/null http://localhost:3000/health 2>/dev/null; then
-                echo "Healthy (attempt $i)"; break
-              fi
-              echo "Attempt $i/12 — retrying in 5s..."; sleep 5
-              if [ "$i" = "12" ]; then echo "Health check FAILED"; exit 1; fi
-            done

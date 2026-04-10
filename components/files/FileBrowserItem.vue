@@ -13,6 +13,11 @@ const props = defineProps<{
   canMoveUp: boolean
   selected: boolean
   downloadUrlFetcher: (id: string) => Promise<string>
+  /** Fine-grained permission overrides — each defaults to !readonly when omitted */
+  canRename?: boolean
+  canMove?: boolean
+  canDelete?: boolean
+  showShare?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -22,6 +27,7 @@ const emit = defineEmits<{
   rename: [newName: string]
   move: []
   moveUp: []
+  share: []
   toggleSelect: [id: string]
   select: []
   dropMove: [sourceId: string, sourceType: 'file' | 'folder']
@@ -133,6 +139,13 @@ function cancelRename() {
   renaming.value = false
 }
 
+// ── Resolved permissions ───────────────────────────────────────────────────
+
+const resolvedCanRename = computed(() => props.canRename ?? !props.readonly)
+const resolvedCanMove = computed(() => props.canMove ?? !props.readonly)
+const resolvedCanDelete = computed(() => props.canDelete ?? !props.readonly)
+const resolvedShowShare = computed(() => props.showShare ?? !props.readonly)
+
 // ── Dropdown actions (grid view) ──────────────────────────────────────────────
 
 const dropdownItems = computed(() => {
@@ -141,12 +154,19 @@ const dropdownItems = computed(() => {
   if (!isFolder.value) {
     items.push({ label: 'Download', icon: 'i-lucide-download', onSelect: () => emit('download') })
   }
-  if (!props.readonly) {
-    if (props.canMoveUp) {
-      items.push({ label: 'Move to parent', icon: 'i-lucide-folder-up', onSelect: () => emit('moveUp') })
-    }
+  if (resolvedCanMove.value && props.canMoveUp) {
+    items.push({ label: 'Move to parent', icon: 'i-lucide-folder-up', onSelect: () => emit('moveUp') })
+  }
+  if (resolvedCanMove.value) {
     items.push({ label: 'Move to', icon: 'i-lucide-folder-input', onSelect: () => emit('move') })
+  }
+  if (resolvedCanRename.value) {
     items.push({ label: 'Rename', icon: 'i-lucide-pencil', onSelect: startRename })
+  }
+  if (resolvedShowShare.value) {
+    items.push({ label: 'Share', icon: 'i-lucide-share-2', onSelect: () => emit('share') })
+  }
+  if (resolvedCanDelete.value) {
     items.push({ label: 'Delete', icon: 'i-lucide-trash-2', onSelect: () => emit('delete') })
   }
   return [items]
@@ -347,7 +367,7 @@ function handleClick() {
           @click.stop="emit('download')"
         />
         <UButton
-          v-if="!readonly && canMoveUp"
+          v-if="resolvedCanMove && canMoveUp"
           size="xs"
           variant="ghost"
           icon="i-lucide-folder-up"
@@ -355,7 +375,7 @@ function handleClick() {
           @click.stop="emit('moveUp')"
         />
         <UButton
-          v-if="!readonly"
+          v-if="resolvedCanMove"
           size="xs"
           variant="ghost"
           icon="i-lucide-folder-input"
@@ -363,7 +383,7 @@ function handleClick() {
           @click.stop="emit('move')"
         />
         <UButton
-          v-if="!readonly"
+          v-if="resolvedCanRename"
           size="xs"
           variant="ghost"
           icon="i-lucide-pencil"
@@ -371,7 +391,15 @@ function handleClick() {
           @click.stop="startRename"
         />
         <UButton
-          v-if="!readonly"
+          v-if="resolvedShowShare"
+          size="xs"
+          variant="ghost"
+          icon="i-lucide-share-2"
+          title="Share"
+          @click.stop="emit('share')"
+        />
+        <UButton
+          v-if="resolvedCanDelete"
           size="xs"
           variant="ghost"
           color="error"

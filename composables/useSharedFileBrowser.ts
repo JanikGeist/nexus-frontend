@@ -1,0 +1,444 @@
+import { ref, computed } from 'vue'
+import type { Folder, FileItem, FolderStackEntry, FolderPage, FilePage } from './files.types'
+import { formatBytes, formatDate } from './useFileBrowser'
+
+export interface SharedFileBrowserConfig {
+  rootFolderId: string
+  accessToken: string
+  /** Called when a request fails with 401 — should return a fresh access token. */
+  refreshAccessToken?: () => Promise<string>
+}
+
+function errorMessage(err: unknown): string {
+  const e = err as { data?: { message?: string }; message?: string }
+  return e?.data?.message ?? e?.message ?? 'Unknown error'
+}
+
+function isUnauthorized(err: unknown): boolean {
+  const e = err as { status?: number; statusCode?: number; response?: { status?: number } }
+  const status = e?.status ?? e?.statusCode ?? e?.response?.status
+  return status === 401
+}
+
+export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
+  const toast = useToast()
+
+  // Mutable token — updated by refresh logic
+  let currentToken = config.accessToken
+
+  // ── State ──────────────────────────────────────────────────────────────────
+  const folders = ref<Folder[]>([])
+  const files = ref<FileItem[]>([])
+  const folderStack = ref<FolderStackEntry[]>([])
+  const loading = ref(false)
+  const loadingMore = ref(false)
+  const uploading = ref(false)
+  const deletingId = ref<string | null>(null)
+  const folderCursor = ref<string | null>(null)
+  const fileCursor = ref<string | null>(null)
+
+  // ── Computed ───────────────────────────────────────────────────────────────
+  const currentFolderId = computed(() => folderStack.value.at(-1)?.id ?? config.rootFolderId)
+  const hasMoreFolders = computed(() => folderCursor.value !== null)
+  const hasMoreFiles = computed(() => fileCursor.value !== null)
+
+  // ── Fetch helpers ──────────────────────────────────────────────────────────
+
+  async function refreshToken(): Promise<boolean> {
+    if (!config.refreshAccessToken) return false
+    try {
+      currentToken = await config.refreshAccessToken()
+      return true
+    }
+    catch {
+      return false
+    }
+  }
+
+  async function sharedFetch<T>(url: string): Promise<T> {
+    try {
+      return await $fetch<T>(url, {
+        headers: { 'X-Share-Access-Token': currentToken },
+      })
+    }
+    catch (err: unknown) {
+      if (isUnauthorized(err) && await refreshToken()) {
+        return $fetch<T>(url, {
+          headers: { 'X-Share-Access-Token': currentToken },
+        })
+      }
+      throw err
+    }
+  }
+
+  async function sharedNativeFetch(url: string, init?: RequestInit): Promise<Response> {
+    const headers = { ...(init?.headers as Record<string, string> ?? {}), 'X-Share-Access-Token': currentToken }
+    let res = await fetch(url, { ...init, headers })
+    if (res.status === 401 && await refreshToken()) {
+      headers['X-Share-Access-Token'] = currentToken
+      res = await fetch(url, { ...init, headers })
+    }
+    return res
+  }
+
+  // ── Load ───────────────────────────────────────────────────────────────────
+  async function loadItems() {
+    loading.value = true
+    folders.value = []
+    files.value = []
+    folderCursor.value = null
+    fileCursor.value = null
+    try {
+      const folderId = currentFolderId.value
+      const baseUrl = `/api/files/shared/folders/${folderId}`
+      const [foldersResult, filesResult] = await Promise.allSettled([
+        sharedFetch<FolderPage>(`${baseUrl}/children`),
+        sharedFetch<FilePage>(`${baseUrl}/files`),
+      ])
+      if (foldersResult.status === 'fulfilled') {
+        folders.value = foldersResult.value.items
+        folderCursor.value = foldersResult.value.nextCursor
+      }
+      else {
+        toast.add({ title: 'Failed to load folders', description: errorMessage(foldersResult.reason), color: 'error' })
+      }
+      if (filesResult.status === 'fulfilled') {
+        files.value = filesResult.value.items
+        fileCursor.value = filesResult.value.nextCursor
+      }
+      else {
+        toast.add({ title: 'Failed to load files', description: errorMessage(filesResult.reason), color: 'error' })
+      }
+    }
+    finally {
+      loading.value = false
+    }
+  }
+
+  async function loadMoreFolders() {
+    if (!folderCursor.value) return
+    loadingMore.value = true
+    try {
+      const folderId = currentFolderId.value
+      const fp = await sharedFetch<FolderPage>(
+        `/api/files/shared/folders/${folderId}/children?cursor=${folderCursor.value}`,
+      )
+      folders.value.push(...fp.items)
+      folderCursor.value = fp.nextCursor
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Failed to load more', description: errorMessage(err), color: 'error' })
+    }
+    finally {
+      loadingMore.value = false
+    }
+  }
+
+  async function loadMoreFiles() {
+    if (!fileCursor.value) return
+    loadingMore.value = true
+    try {
+      const folderId = currentFolderId.value
+      const filep = await sharedFetch<FilePage>(
+        `/api/files/shared/folders/${folderId}/files?cursor=${fileCursor.value}`,
+      )
+      files.value.push(...filep.items)
+      fileCursor.value = filep.nextCursor
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Failed to load more', description: errorMessage(err), color: 'error' })
+    }
+    finally {
+      loadingMore.value = false
+    }
+  }
+
+  // ── Navigation ─────────────────────────────────────────────────────────────
+  function enterFolder(folder: Folder) {
+    folderStack.value.push({ id: folder.id, name: folder.name })
+    loadItems()
+  }
+
+  function navigateTo(index: number) {
+    folderStack.value = folderStack.value.slice(0, index + 1)
+    loadItems()
+  }
+
+  function goRoot() {
+    folderStack.value = []
+    loadItems()
+  }
+
+  // ── Upload ─────────────────────────────────────────────────────────────────
+  async function uploadFile(file: File) {
+    const folderId = currentFolderId.value
+    uploading.value = true
+    try {
+      const qs = new URLSearchParams({ filename: file.name, sizeBytes: String(file.size) })
+      const response = await sharedNativeFetch(
+        `/api/files/shared/folders/${folderId}/files?${qs.toString()}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': file.type || 'application/octet-stream',
+          },
+          body: file,
+        },
+      )
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({})) as { message?: string }
+        throw new Error(body.message ?? `Upload failed with status ${response.status}`)
+      }
+      await loadItems()
+      toast.add({ title: `Uploaded ${file.name}`, color: 'success' })
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Upload failed', description: errorMessage(err), color: 'error' })
+    }
+    finally {
+      uploading.value = false
+    }
+  }
+
+  // ── Download ───────────────────────────────────────────────────────────────
+  async function downloadFile(file: FileItem) {
+    const folderId = currentFolderId.value
+    try {
+      const res = await sharedNativeFetch(
+        `/api/files/shared/folders/${folderId}/files/${file.id}/content`,
+      )
+      if (!res.ok) throw new Error(`Download failed: ${res.status}`)
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = file.filename
+      a.click()
+      URL.revokeObjectURL(url)
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Download failed', description: errorMessage(err), color: 'error' })
+    }
+  }
+
+  async function getDownloadUrl(fileId: string): Promise<string> {
+    const folderId = currentFolderId.value
+    const res = await sharedNativeFetch(
+      `/api/files/shared/folders/${folderId}/files/${fileId}/content`,
+    )
+    if (!res.ok) throw new Error(`Fetch failed: ${res.status}`)
+    const blob = await res.blob()
+    return URL.createObjectURL(blob)
+  }
+
+  // ── Move files / subfolders ────────────────────────────────────────────────
+
+  async function moveFile(file: FileItem, targetFolderId: string) {
+    const folderId = currentFolderId.value
+    try {
+      await $fetch<FileItem>(`/api/files/shared/folders/${folderId}/files/${file.id}`, {
+        method: 'PATCH',
+        headers: { 'X-Share-Access-Token': currentToken },
+        body: { folderId: targetFolderId },
+      })
+      files.value = files.value.filter(f => f.id !== file.id)
+      toast.add({ title: `Moved ${file.filename}`, color: 'success' })
+    }
+    catch (err: unknown) {
+      if (isUnauthorized(err) && await refreshToken()) {
+        try {
+          await $fetch<FileItem>(`/api/files/shared/folders/${folderId}/files/${file.id}`, {
+            method: 'PATCH',
+            headers: { 'X-Share-Access-Token': currentToken },
+            body: { folderId: targetFolderId },
+          })
+          files.value = files.value.filter(f => f.id !== file.id)
+          toast.add({ title: `Moved ${file.filename}`, color: 'success' })
+          return
+        }
+        catch { /* fall through to toast */ }
+      }
+      toast.add({ title: 'Move failed', description: errorMessage(err), color: 'error' })
+    }
+  }
+
+  async function moveSubfolder(folder: Folder, targetParentId: string) {
+    try {
+      await $fetch<Folder>(`/api/files/shared/folders/${folder.id}`, {
+        method: 'PATCH',
+        headers: { 'X-Share-Access-Token': currentToken },
+        body: { parentId: targetParentId },
+      })
+      folders.value = folders.value.filter(f => f.id !== folder.id)
+      toast.add({ title: `Moved "${folder.name}"`, color: 'success' })
+    }
+    catch (err: unknown) {
+      if (isUnauthorized(err) && await refreshToken()) {
+        try {
+          await $fetch<Folder>(`/api/files/shared/folders/${folder.id}`, {
+            method: 'PATCH',
+            headers: { 'X-Share-Access-Token': currentToken },
+            body: { parentId: targetParentId },
+          })
+          folders.value = folders.value.filter(f => f.id !== folder.id)
+          toast.add({ title: `Moved "${folder.name}"`, color: 'success' })
+          return
+        }
+        catch { /* fall through to toast */ }
+      }
+      toast.add({ title: 'Move failed', description: errorMessage(err), color: 'error' })
+    }
+  }
+
+  /** Fetch subfolders for the move picker. parentId=null means share root. */
+  async function fetchSharedChildren(parentId: string | null): Promise<Folder[]> {
+    const id = parentId ?? config.rootFolderId
+    try {
+      const page = await sharedFetch<FolderPage>(`/api/files/shared/folders/${id}/children`)
+      return page.items
+    }
+    catch {
+      return []
+    }
+  }
+
+  // ── Delete / Rename files ──────────────────────────────────────────────────
+
+  async function deleteFile(file: FileItem) {
+    const folderId = currentFolderId.value
+    deletingId.value = file.id
+    try {
+      const res = await sharedNativeFetch(
+        `/api/files/shared/folders/${folderId}/files/${file.id}`,
+        { method: 'DELETE' },
+      )
+      if (!res.ok && res.status !== 204) {
+        const body = await res.json().catch(() => ({})) as { message?: string }
+        throw new Error(body.message ?? `Delete failed with status ${res.status}`)
+      }
+      files.value = files.value.filter(f => f.id !== file.id)
+      toast.add({ title: `Deleted ${file.filename}`, color: 'success' })
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Delete failed', description: errorMessage(err), color: 'error' })
+    }
+    finally {
+      deletingId.value = null
+    }
+  }
+
+  async function renameFile(file: FileItem, newName: string) {
+    const folderId = currentFolderId.value
+    try {
+      const updated = await $fetch<FileItem>(`/api/files/shared/folders/${folderId}/files/${file.id}`, {
+        method: 'PATCH',
+        headers: { 'X-Share-Access-Token': currentToken },
+        body: { filename: newName },
+      })
+      const idx = files.value.findIndex(f => f.id === file.id)
+      if (idx !== -1) files.value[idx] = updated
+    }
+    catch (err: unknown) {
+      if (isUnauthorized(err) && await refreshToken()) {
+        try {
+          const updated = await $fetch<FileItem>(`/api/files/shared/folders/${folderId}/files/${file.id}`, {
+            method: 'PATCH',
+            headers: { 'X-Share-Access-Token': currentToken },
+            body: { filename: newName },
+          })
+          const idx = files.value.findIndex(f => f.id === file.id)
+          if (idx !== -1) files.value[idx] = updated
+          return
+        }
+        catch { /* fall through to toast */ }
+      }
+      toast.add({ title: 'Rename failed', description: errorMessage(err), color: 'error' })
+    }
+  }
+
+  // ── Delete / Rename subfolders ─────────────────────────────────────────────
+
+  async function deleteSubfolder(folder: Folder) {
+    deletingId.value = folder.id
+    try {
+      const res = await sharedNativeFetch(
+        `/api/files/shared/folders/${folder.id}`,
+        { method: 'DELETE' },
+      )
+      if (!res.ok && res.status !== 204) {
+        const body = await res.json().catch(() => ({})) as { message?: string }
+        throw new Error(body.message ?? `Delete failed with status ${res.status}`)
+      }
+      folders.value = folders.value.filter(f => f.id !== folder.id)
+      toast.add({ title: `Deleted "${folder.name}"`, color: 'success' })
+    }
+    catch (err: unknown) {
+      toast.add({ title: 'Delete failed', description: errorMessage(err), color: 'error' })
+    }
+    finally {
+      deletingId.value = null
+    }
+  }
+
+  async function renameSubfolder(folder: Folder, newName: string) {
+    try {
+      const updated = await $fetch<Folder>(`/api/files/shared/folders/${folder.id}`, {
+        method: 'PATCH',
+        headers: { 'X-Share-Access-Token': currentToken },
+        body: { name: newName },
+      })
+      const idx = folders.value.findIndex(f => f.id === folder.id)
+      if (idx !== -1) folders.value[idx] = updated
+    }
+    catch (err: unknown) {
+      if (isUnauthorized(err) && await refreshToken()) {
+        try {
+          const updated = await $fetch<Folder>(`/api/files/shared/folders/${folder.id}`, {
+            method: 'PATCH',
+            headers: { 'X-Share-Access-Token': currentToken },
+            body: { name: newName },
+          })
+          const idx = folders.value.findIndex(f => f.id === folder.id)
+          if (idx !== -1) folders.value[idx] = updated
+          return
+        }
+        catch { /* fall through to toast */ }
+      }
+      toast.add({ title: 'Rename failed', description: errorMessage(err), color: 'error' })
+    }
+  }
+
+  // ── Init ───────────────────────────────────────────────────────────────────
+  onMounted(loadItems)
+
+  return {
+    folders,
+    files,
+    folderStack,
+    loading,
+    loadingMore,
+    deletingId,
+    currentFolderId,
+    hasMoreFolders,
+    hasMoreFiles,
+    enterFolder,
+    navigateTo,
+    goRoot,
+    loadItems,
+    loadMoreFolders,
+    loadMoreFiles,
+    uploadFile,
+    uploading,
+    downloadFile,
+    getDownloadUrl,
+    deleteFile,
+    renameFile,
+    moveFile,
+    deleteSubfolder,
+    renameSubfolder,
+    moveSubfolder,
+    fetchSharedChildren,
+    formatBytes,
+    formatDate,
+  }
+}

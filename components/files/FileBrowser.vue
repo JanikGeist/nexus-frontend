@@ -278,6 +278,26 @@ async function handleBulkDownload() {
   }
 }
 
+// ── Share modal ────────────────────────────────────────────────────────────
+const shareOpen = ref(false)
+const shareResourceType = ref<'file' | 'folder'>('file')
+const shareResourceId = ref('')
+const shareResourceName = ref('')
+
+function handleShareFile(file: FileItem) {
+  shareResourceType.value = 'file'
+  shareResourceId.value = file.id
+  shareResourceName.value = file.filename
+  shareOpen.value = true
+}
+
+function handleShareFolder(folder: Folder) {
+  shareResourceType.value = 'folder'
+  shareResourceId.value = folder.id
+  shareResourceName.value = folder.name
+  shareOpen.value = true
+}
+
 // ── Drag & drop upload ─────────────────────────────────────────────────────
 const dragCounter = ref(0)
 const isDragOver = computed(() => dragCounter.value > 0 && showUpload.value)
@@ -349,6 +369,7 @@ function onDrop(e: DragEvent) {
       @delete="handleBulkDelete"
       @move="handleBulkMove"
       @download="handleBulkDownload"
+      @share="selectedFolders.length === 1 && handleShareFolder(selectedFolders[0]!)"
       @select-all="selectAll"
       @clear="clearSelection"
     />
@@ -373,6 +394,8 @@ function onDrop(e: DragEvent) {
       @move-folder="handleMoveFolder"
       @move-up-file="handleMoveUpFile"
       @move-up-folder="handleMoveUpFolder"
+      @share-file="handleShareFile"
+      @share-folder="handleShareFolder"
       @drop-move="handleDropMove"
       @toggle-select="toggleSelect"
       @select="handleFileSelect"
@@ -417,6 +440,15 @@ function onDrop(e: DragEvent) {
       :fetch-children="fetchFolderChildren"
       @update:open="moveOpen = $event"
       @confirm="confirmMove"
+    />
+
+    <FilesShareModal
+      v-if="!readonly"
+      :open="shareOpen"
+      :resource-type="shareResourceType"
+      :resource-id="shareResourceId"
+      :resource-name="shareResourceName"
+      @update:open="shareOpen = $event"
     />
   </div>
 </template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Folder, FileItem } from '~/composables/files.types'
 
-defineProps<{
+withDefaults(defineProps<{
   folders: Folder[]
   files: FileItem[]
   loading: boolean
@@ -11,7 +11,16 @@ defineProps<{
   canMoveUp: boolean
   selectedIds: string[]
   downloadUrlFetcher: (id: string) => Promise<string>
-}>()
+  canRename?: boolean
+  canMove?: boolean
+  canDelete?: boolean
+  showShare?: boolean
+}>(), {
+  canRename: true,
+  canMove: true,
+  canDelete: true,
+  showShare: true,
+})
 
 const emit = defineEmits<{
   enterFolder: [folder: Folder]
@@ -24,6 +33,8 @@ const emit = defineEmits<{
   moveFolder: [folder: Folder]
   moveUpFile: [file: FileItem]
   moveUpFolder: [folder: Folder]
+  shareFile: [file: FileItem]
+  shareFolder: [folder: Folder]
   dropMove: [sourceId: string, sourceType: 'file' | 'folder', targetFolderId: string]
   toggleSelect: [id: string]
   select: [file: FileItem]
@@ -57,6 +68,10 @@ const emit = defineEmits<{
           view="list"
           :deleting="deletingId === folder.id"
           :readonly="readonly"
+          :can-rename="canRename"
+          :can-move="canMove"
+          :can-delete="canDelete"
+          :show-share="showShare"
           :skeleton="false"
           :can-move-up="canMoveUp"
           :selected="selectedIds.includes(folder.id)"
@@ -66,6 +81,7 @@ const emit = defineEmits<{
           @rename="emit('renameFolder', folder, $event)"
           @move="emit('moveFolder', folder)"
           @move-up="emit('moveUpFolder', folder)"
+          @share="emit('shareFolder', folder)"
           @toggle-select="emit('toggleSelect', folder.id)"
           @drop-move="(sourceId, sourceType) => emit('dropMove', sourceId, sourceType, folder.id)"
         />
@@ -77,6 +93,10 @@ const emit = defineEmits<{
           view="list"
           :deleting="deletingId === file.id"
           :readonly="readonly"
+          :can-rename="canRename"
+          :can-move="canMove"
+          :can-delete="canDelete"
+          :show-share="showShare"
           :skeleton="false"
           :can-move-up="canMoveUp"
           :selected="selectedIds.includes(file.id)"
@@ -86,6 +106,7 @@ const emit = defineEmits<{
           @rename="emit('renameFile', file, $event)"
           @move="emit('moveFile', file)"
           @move-up="emit('moveUpFile', file)"
+          @share="emit('shareFile', file)"
           @toggle-select="emit('toggleSelect', file.id)"
           @select="emit('select', file)"
         />
@@ -109,6 +130,10 @@ const emit = defineEmits<{
           view="grid"
           :deleting="deletingId === folder.id"
           :readonly="readonly"
+          :can-rename="canRename"
+          :can-move="canMove"
+          :can-delete="canDelete"
+          :show-share="showShare"
           :skeleton="false"
           :can-move-up="canMoveUp"
           :selected="selectedIds.includes(folder.id)"
@@ -118,6 +143,7 @@ const emit = defineEmits<{
           @rename="emit('renameFolder', folder, $event)"
           @move="emit('moveFolder', folder)"
           @move-up="emit('moveUpFolder', folder)"
+          @share="emit('shareFolder', folder)"
           @toggle-select="emit('toggleSelect', folder.id)"
           @drop-move="(sourceId, sourceType) => emit('dropMove', sourceId, sourceType, folder.id)"
         />
@@ -134,6 +160,10 @@ const emit = defineEmits<{
           view="grid"
           :deleting="deletingId === file.id"
           :readonly="readonly"
+          :can-rename="canRename"
+          :can-move="canMove"
+          :can-delete="canDelete"
+          :show-share="showShare"
           :skeleton="false"
           :can-move-up="canMoveUp"
           :selected="selectedIds.includes(file.id)"
@@ -143,6 +173,7 @@ const emit = defineEmits<{
           @rename="emit('renameFile', file, $event)"
           @move="emit('moveFile', file)"
           @move-up="emit('moveUpFile', file)"
+          @share="emit('shareFile', file)"
           @toggle-select="emit('toggleSelect', file.id)"
           @select="emit('select', file)"
         />

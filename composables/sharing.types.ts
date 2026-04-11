@@ -1,0 +1,47 @@
+export interface SharePermissions {
+  read: boolean
+  write: boolean
+  delete: boolean
+  modify: boolean
+}
+
+export interface Share {
+  id: string
+  resourceType: string
+  resourceId: string
+  ownerUserId: string
+  granteeUserId: string
+  granteeUsername: string
+  permRead: boolean
+  permWrite: boolean
+  permDelete: boolean
+  permModify: boolean
+  expiresAt: string | null
+  createdAt: string
+  updatedAt: string
+  revokedAt: string | null
+}
+
+export interface PublicLink {
+  id: string
+  token: string
+  resourceType: string
+  resourceId: string
+  ownerUserId: string
+  permRead: boolean
+  permWrite: boolean
+  permDelete: boolean
+  permModify: boolean
+  expiresAt: string | null
+  createdAt: string
+  updatedAt: string
+  revokedAt: string | null
+}
+
+export interface AccessTokenResponse {
+  accessToken: string
+  expiresIn: number
+  resourceType: string
+  resourceId: string
+  permissions: SharePermissions
+}

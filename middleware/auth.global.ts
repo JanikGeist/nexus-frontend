@@ -1,4 +1,4 @@
-const PUBLIC_PATHS = ['/login']
+const PUBLIC_PATHS = ['/login', '/share/']
 
 export default defineNuxtRouteMiddleware(async (to) => {
   if (!import.meta.client) return

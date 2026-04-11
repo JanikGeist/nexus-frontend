@@ -1,16 +1,24 @@
 <script setup lang="ts">
-defineProps<{
+withDefaults(defineProps<{
   selectedCount: number
   fileCount: number
   folderCount: number
   totalCount: number
   bulkWorking: boolean
-}>()
+  showShare?: boolean
+  showMove?: boolean
+  showDelete?: boolean
+}>(), {
+  showShare: true,
+  showMove: true,
+  showDelete: true,
+})
 
 const emit = defineEmits<{
   delete: []
   move: []
   download: []
+  share: []
   selectAll: []
   clear: []
 }>()
@@ -60,8 +68,21 @@ const emit = defineEmits<{
         Download
       </UButton>
 
+      <!-- Share (only when exactly one folder is selected) -->
+      <UButton
+        v-if="showShare && folderCount === 1 && fileCount === 0"
+        size="xs"
+        variant="ghost"
+        icon="i-lucide-share-2"
+        :disabled="bulkWorking"
+        @click="emit('share')"
+      >
+        Share
+      </UButton>
+
       <!-- Move -->
       <UButton
+        v-if="showMove"
         size="xs"
         variant="ghost"
         icon="i-lucide-folder-input"
@@ -73,6 +94,7 @@ const emit = defineEmits<{
 
       <!-- Delete -->
       <UButton
+        v-if="showDelete"
         size="xs"
         variant="ghost"
         color="error"

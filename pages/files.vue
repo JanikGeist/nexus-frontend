@@ -318,6 +318,30 @@ async function copyLink(link: PublicLink) {
   setTimeout(() => { copiedLinkId.value = null }, 2000)
 }
 
+const canNativeShare = import.meta.client && !!navigator.share
+
+interface SharingLink { id: string, message: string }
+const sharingLink = ref<SharingLink | null>(null)
+
+function openShareCompose(link: PublicLink, name: string | null) {
+  const label = name ?? 'a file'
+  const url = publicLinkUrl(link)
+  sharingLink.value = {
+    id: link.id,
+    message: `Check out "${label}" on NexusOfConstructs: ${url}`,
+  }
+}
+
+function confirmNativeShare(link: PublicLink, name: string | null) {
+  if (!sharingLink.value) return
+  navigator.share({
+    title: name ?? undefined,
+    text: sharingLink.value.message,
+    url: publicLinkUrl(link),
+  }).catch(() => {})
+  sharingLink.value = null
+}
+
 // ── Expiry helpers ─────────────────────────────────────────────────────────────
 
 function isExpired(expiresAt: string | null): boolean {
@@ -633,6 +657,14 @@ function isExpired(expiresAt: string | null): boolean {
                     @click="copyLink(link)"
                   />
                   <UButton
+                    v-if="canNativeShare && sharingLink?.id !== link.id"
+                    size="xs"
+                    variant="outline"
+                    icon="i-lucide-send"
+                    title="Share via..."
+                    @click="openShareCompose(link, group.name)"
+                  />
+                  <UButton
                     size="xs"
                     variant="ghost"
                     color="error"
@@ -641,6 +673,25 @@ function isExpired(expiresAt: string | null): boolean {
                     @click="revokingLinkId = link.id"
                   />
                 </div>
+
+                <!-- Share compose row -->
+                <div v-if="canNativeShare && sharingLink?.id === link.id" class="flex gap-2 mb-2">
+                  <UTextarea
+                    v-model="sharingLink.message"
+                    class="flex-1 text-xs"
+                    :rows="2"
+                    placeholder="Message"
+                  />
+                  <div class="flex flex-col gap-1">
+                    <UButton size="xs" icon="i-lucide-send" @click="confirmNativeShare(link, group.name)">
+                      Send
+                    </UButton>
+                    <UButton size="xs" variant="ghost" @click="sharingLink = null">
+                      Cancel
+                    </UButton>
+                  </div>
+                </div>
+
                 <div class="space-y-1.5 pl-1">
                   <div class="flex items-center justify-between">
                     <span class="text-xs text-gray-500">Read</span>

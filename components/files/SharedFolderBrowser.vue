@@ -50,7 +50,7 @@ const canModify = computed(() => props.permissions?.modify ?? false)
 const readonly = computed(() => !canWrite.value && !canDelete.value && !canModify.value)
 
 // ── View ───────────────────────────────────────────────────────────────────
-const view = ref<'list' | 'grid' | 'gallery'>('list')
+const view = ref<'list' | 'grid' | 'gallery'>('gallery')
 
 // ── Navigation ─────────────────────────────────────────────────────────────
 const canMoveUp = computed(() => folderStack.value.length > 0)

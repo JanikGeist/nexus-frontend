@@ -89,9 +89,9 @@ export function useFileBrowser(config: FileBrowserConfig) {
   const fileCursor = ref<string | null>(null)
 
   // View preference — persisted to localStorage
-  const view = ref<'list' | 'grid'>(
+  const view = ref<'list' | 'grid' | 'gallery'>(
     import.meta.client
-      ? ((localStorage.getItem('files:view') as 'list' | 'grid') ?? 'list')
+      ? ((localStorage.getItem('files:view') as 'list' | 'grid' | 'gallery') ?? 'list')
       : 'list',
   )
   watch(view, v => {

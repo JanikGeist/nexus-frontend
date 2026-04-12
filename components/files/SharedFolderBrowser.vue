@@ -50,7 +50,7 @@ const canModify = computed(() => props.permissions?.modify ?? false)
 const readonly = computed(() => !canWrite.value && !canDelete.value && !canModify.value)
 
 // ── View ───────────────────────────────────────────────────────────────────
-const view = ref<'list' | 'grid'>('list')
+const view = ref<'list' | 'grid' | 'gallery'>('list')
 
 // ── Navigation ─────────────────────────────────────────────────────────────
 const canMoveUp = computed(() => folderStack.value.length > 0)
@@ -219,6 +219,26 @@ async function handleBulkDownload() {
   finally { bulkWorking.value = false }
 }
 
+// ── Gallery preview ────────────────────────────────────────────────────────
+const previewOpen = ref(false)
+const previewFile = ref<FileItem | null>(null)
+const galleryImages = computed(() => files.value.filter(f => f.contentType.startsWith('image/')))
+
+function handlePreview(file: FileItem) {
+  previewFile.value = file
+  previewOpen.value = true
+}
+
+function handlePreviewDelete(file: FileItem) {
+  previewOpen.value = false
+  handleDeleteFile(file)
+}
+
+function handlePreviewMove(file: FileItem) {
+  previewOpen.value = false
+  handleMoveFile(file)
+}
+
 // ── Upload (drop zone) ─────────────────────────────────────────────────────
 const uploadInput = ref<HTMLInputElement | null>(null)
 const dragCounter = ref(0)
@@ -303,12 +323,20 @@ function onDrop(e: DragEvent) {
           title="Grid view"
           @click="view = 'grid'"
         />
+        <UButton
+          size="sm"
+          :variant="view === 'gallery' ? 'solid' : 'ghost'"
+          icon="i-lucide-images"
+          class="rounded-none"
+          title="Gallery view"
+          @click="view = 'gallery'"
+        />
       </div>
     </div>
 
     <!-- Bulk action bar -->
     <FilesFileBulkActionBar
-      v-if="selectedIds.size > 0"
+      v-if="selectedIds.size > 0 && view !== 'gallery'"
       :selected-count="selectedIds.size"
       :file-count="selectedFiles.length"
       :folder-count="selectedFolders.length"
@@ -354,6 +382,7 @@ function onDrop(e: DragEvent) {
       @drop-move="handleDropMove"
       @toggle-select="toggleSelect"
       @select="downloadFile"
+      @preview="handlePreview"
     />
 
     <!-- Load more -->
@@ -381,6 +410,22 @@ function onDrop(e: DragEvent) {
       :fetch-children="fetchSharedChildren"
       @update:open="moveOpen = $event"
       @confirm="confirmMove"
+    />
+
+    <FilesImagePreviewModal
+      :open="previewOpen"
+      :file="previewFile"
+      :files="galleryImages"
+      :download-url-fetcher="getDownloadUrl"
+      :can-rename="canModify"
+      :can-move="canModify"
+      :can-delete="canDelete"
+      :show-share="false"
+      @update:open="previewOpen = $event"
+      @download="downloadFile"
+      @rename="renameFile"
+      @move="handlePreviewMove"
+      @delete="handlePreviewDelete"
     />
   </div>
 </template>

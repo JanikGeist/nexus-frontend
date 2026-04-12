@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { Folder, FileItem } from '~/composables/files.types'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   folders: Folder[]
   files: FileItem[]
   loading: boolean
-  view: 'list' | 'grid'
+  view: 'list' | 'grid' | 'gallery'
   deletingId: string | null
   readonly: boolean
   canMoveUp: boolean
@@ -38,7 +38,12 @@ const emit = defineEmits<{
   dropMove: [sourceId: string, sourceType: 'file' | 'folder', targetFolderId: string]
   toggleSelect: [id: string]
   select: [file: FileItem]
+  preview: [file: FileItem]
 }>()
+
+const imageFiles = computed(() =>
+  props.files.filter(f => f.contentType.startsWith('image/')),
+)
 </script>
 
 <template>
@@ -115,7 +120,7 @@ const emit = defineEmits<{
 
     <!-- Grid layout -->
     <div
-      v-else
+      v-else-if="view === 'grid'"
       class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3"
     >
       <ul
@@ -179,5 +184,34 @@ const emit = defineEmits<{
         />
       </ul>
     </div>
+    <!-- Gallery layout — images only -->
+    <template v-else>
+      <div
+        v-if="imageFiles.length === 0"
+        class="text-center text-gray-400 text-sm py-16 border border-dashed rounded-lg"
+      >
+        No images in this folder.
+      </div>
+      <ul v-else class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-1.5">
+        <FilesGalleryItem
+          v-for="file in imageFiles"
+          :key="file.id"
+          :file="file"
+          :deleting="deletingId === file.id"
+          :readonly="readonly"
+          :can-rename="canRename"
+          :can-move="canMove"
+          :can-delete="canDelete"
+          :show-share="showShare"
+          :download-url-fetcher="downloadUrlFetcher"
+          @preview="emit('preview', file)"
+          @download="emit('download', file)"
+          @delete="emit('deleteFile', file)"
+          @rename="emit('renameFile', file, $event)"
+          @move="emit('moveFile', file)"
+          @share="emit('shareFile', file)"
+        />
+      </ul>
+    </template>
   </template>
 </template>

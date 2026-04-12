@@ -1,13 +1,13 @@
 <script setup lang="ts">
 defineProps<{
-  view: 'list' | 'grid'
+  view: 'list' | 'grid' | 'gallery'
   readonly: boolean
   uploading: boolean
   canUpload: boolean
 }>()
 
 const emit = defineEmits<{
-  'view-change': ['list' | 'grid']
+  'view-change': ['list' | 'grid' | 'gallery']
   upload: [file: File]
   'new-folder': [name: string]
 }>()
@@ -60,6 +60,14 @@ function handleNewFolder(name: string) {
           class="rounded-none"
           title="Grid view"
           @click="emit('view-change', 'grid')"
+        />
+        <UButton
+          size="sm"
+          :variant="view === 'gallery' ? 'solid' : 'ghost'"
+          icon="i-lucide-images"
+          class="rounded-none"
+          title="Gallery view"
+          @click="emit('view-change', 'gallery')"
         />
       </div>
     </div>

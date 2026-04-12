@@ -278,6 +278,34 @@ async function handleBulkDownload() {
   }
 }
 
+// ── Gallery preview ────────────────────────────────────────────────────────
+const previewOpen = ref(false)
+const previewFile = ref<FileItem | null>(null)
+const galleryImages = computed(() => files.value.filter(f => f.contentType.startsWith('image/')))
+const previewCanModify = computed(() => !props.readonly)
+
+function handlePreview(file: FileItem) {
+  previewFile.value = file
+  previewOpen.value = true
+}
+
+// Delete/move/share from inside the preview: close the fullscreen preview first
+// so its overlay doesn't sit above the confirmation/picker modals.
+function handlePreviewDelete(file: FileItem) {
+  previewOpen.value = false
+  handleDeleteFile(file)
+}
+
+function handlePreviewMove(file: FileItem) {
+  previewOpen.value = false
+  handleMoveFile(file)
+}
+
+function handlePreviewShare(file: FileItem) {
+  previewOpen.value = false
+  handleShareFile(file)
+}
+
 // ── Share modal ────────────────────────────────────────────────────────────
 const shareOpen = ref(false)
 const shareResourceType = ref<'file' | 'folder'>('file')
@@ -360,7 +388,7 @@ function onDrop(e: DragEvent) {
 
     <!-- Bulk action bar -->
     <FilesFileBulkActionBar
-      v-if="selectedIds.size > 0"
+      v-if="selectedIds.size > 0 && view !== 'gallery'"
       :selected-count="selectedIds.size"
       :file-count="selectedFiles.length"
       :folder-count="selectedFolders.length"
@@ -399,6 +427,7 @@ function onDrop(e: DragEvent) {
       @drop-move="handleDropMove"
       @toggle-select="toggleSelect"
       @select="handleFileSelect"
+      @preview="handlePreview"
     />
 
     <!-- Load more -->
@@ -449,6 +478,23 @@ function onDrop(e: DragEvent) {
       :resource-id="shareResourceId"
       :resource-name="shareResourceName"
       @update:open="shareOpen = $event"
+    />
+
+    <FilesImagePreviewModal
+      :open="previewOpen"
+      :file="previewFile"
+      :files="galleryImages"
+      :download-url-fetcher="getDownloadUrl"
+      :can-rename="previewCanModify"
+      :can-move="previewCanModify"
+      :can-delete="previewCanModify"
+      :show-share="previewCanModify"
+      @update:open="previewOpen = $event"
+      @download="downloadFile"
+      @rename="renameFile"
+      @move="handlePreviewMove"
+      @share="handlePreviewShare"
+      @delete="handlePreviewDelete"
     />
   </div>
 </template>

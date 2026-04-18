@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { notifications, total, unreadCount, fetchInbox, connectStream, disconnectStream, markRead, markAllRead, deleteNotification } = useNotifications()
+const { notifications, total, unreadCount, fetchInbox, connectStream, markRead, markAllRead, deleteNotification } = useNotifications()
 
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -27,8 +27,6 @@ onMounted(() => {
   load()
   connectStream()
 })
-
-onUnmounted(() => disconnectStream())
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString()

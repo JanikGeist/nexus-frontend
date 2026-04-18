@@ -1,10 +1,19 @@
 <script setup lang="ts">
 const { user, isAdmin, logout } = useAuth()
-const { notifications, unreadCount, connectStream, disconnectStream } = useNotifications()
+const { notifications, unreadCount, connectStream, disconnectStream, markAllRead } = useNotifications()
 
 const unreadPreview = computed(() =>
   notifications.value.filter((n) => !n.readAt).slice(0, 3),
 )
+
+const bellSnapshot = ref<typeof notifications.value>([])
+
+function onBellOpen(open: boolean) {
+  if (open) {
+    bellSnapshot.value = [...unreadPreview.value]
+    if (unreadCount.value > 0) markAllRead()
+  }
+}
 
 const userMenuItems = computed(() => [
   [
@@ -45,7 +54,7 @@ onUnmounted(() => disconnectStream())
         </div>
         <ClientOnly>
           <div class="flex items-center gap-5">
-            <UPopover>
+            <UPopover @update:open="onBellOpen">
               <div class="relative">
                 <UButton icon="i-lucide-bell" variant="ghost" size="sm" />
                 <UBadge
@@ -59,9 +68,9 @@ onUnmounted(() => disconnectStream())
 
               <template #content>
                 <div class="w-80">
-                  <template v-if="unreadPreview.length > 0">
+                  <template v-if="bellSnapshot.length > 0">
                     <NuxtLink
-                      v-for="n in unreadPreview"
+                      v-for="n in bellSnapshot"
                       :key="n.id"
                       to="/notifications"
                       class="flex flex-col gap-0.5 px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800 rounded cursor-pointer transition-colors"

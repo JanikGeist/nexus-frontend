@@ -13,14 +13,14 @@ interface Notification {
 interface NotificationsState {
   notifications: Notification[]
   total: number
-  unreadCount: number
 }
 
 const state = reactive<NotificationsState>({
   notifications: [],
   total: 0,
-  unreadCount: 0,
 })
+
+const unreadCount = computed(() => state.notifications.filter((n) => !n.readAt).length)
 
 let eventSource: EventSource | null = null
 
@@ -34,18 +34,27 @@ export function useNotifications() {
     )
     state.notifications = data.notifications
     state.total = data.total
-    state.unreadCount = data.notifications.filter((n) => !n.readAt).length
   }
 
-  function connectStream() {
+  async function connectStream() {
     if (eventSource) return
+
+    $fetch<{ notifications: Notification[]; total: number }>('/api/notifications', {
+      query: { filter: 'unread', limit: 20 },
+    }).then((data) => {
+      data.notifications.forEach((n) => {
+        if (!state.notifications.find((s) => s.id === n.id)) state.notifications.unshift(n)
+      })
+    }).catch((err) => console.error('[notifications] initial fetch failed:', err))
+
     eventSource = new EventSource('/api/notifications/stream')
 
     eventSource.onmessage = (event: MessageEvent) => {
       const notification = JSON.parse(event.data as string) as Notification
-      state.notifications.unshift(notification)
-      state.total++
-      state.unreadCount++
+      if (!state.notifications.find((n) => n.id === notification.id)) {
+        state.notifications.unshift(notification)
+        state.total++
+      }
       toast.add({ title: notification.title, description: notification.body, color: 'info' })
     }
 
@@ -66,10 +75,7 @@ export function useNotifications() {
       method: 'PATCH',
     })
     const idx = state.notifications.findIndex((n) => n.id === id)
-    if (idx !== -1) {
-      state.notifications[idx] = updated
-      state.unreadCount = state.notifications.filter((n) => !n.readAt).length
-    }
+    if (idx !== -1) state.notifications[idx] = updated
   }
 
   async function markAllRead() {
@@ -77,20 +83,18 @@ export function useNotifications() {
     state.notifications.forEach((n) => {
       if (!n.readAt) n.readAt = new Date().toISOString()
     })
-    state.unreadCount = 0
   }
 
   async function deleteNotification(id: string) {
     await $fetch(`/api/notifications/${id}`, { method: 'DELETE' })
     state.notifications = state.notifications.filter((n) => n.id !== id)
     state.total--
-    state.unreadCount = state.notifications.filter((n) => !n.readAt).length
   }
 
   return {
     notifications: computed(() => state.notifications),
     total: computed(() => state.total),
-    unreadCount: computed(() => state.unreadCount),
+    unreadCount,
     fetchInbox,
     connectStream,
     disconnectStream,

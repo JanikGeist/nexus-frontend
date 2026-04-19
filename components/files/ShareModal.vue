@@ -41,10 +41,11 @@ const notifyActive = computed(() =>
   newNotify.value.notifyOnUpload || newNotify.value.notifyOnDelete || newNotify.value.notifyOnModify,
 )
 
-const channelOptions = [
-  { label: 'Browser push', value: 'browser' },
-  { label: 'Email', value: 'email' },
-]
+const { data: channelOptions } = await useAsyncData(
+  'notification-channels',
+  () => $fetch<{ channel: string; label: string }[]>('/api/notifications/channels'),
+  { default: () => [] },
+)
 
 async function addShare() {
   const username = usernameInput.value.trim()
@@ -226,10 +227,10 @@ watch(() => props.open, (open) => {
             <div class="flex flex-wrap gap-3 text-sm">
               <UCheckbox
                 v-for="ch in channelOptions"
-                :key="ch.value"
-                :model-value="newNotifyChannels.includes(ch.value)"
+                :key="ch.channel"
+                :model-value="newNotifyChannels.includes(ch.channel)"
                 :label="ch.label"
-                @update:model-value="(v) => v ? newNotifyChannels.push(ch.value) : newNotifyChannels.splice(newNotifyChannels.indexOf(ch.value), 1)"
+                @update:model-value="(v) => v ? newNotifyChannels.push(ch.channel) : newNotifyChannels.splice(newNotifyChannels.indexOf(ch.channel), 1)"
               />
             </div>
           </div>

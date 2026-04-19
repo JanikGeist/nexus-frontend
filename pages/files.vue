@@ -609,6 +609,7 @@ function isExpired(expiresAt: string | null): boolean {
                 <div class="flex-1 min-w-0">
                   <p class="text-sm truncate">{{ share.granteeUsername || share.granteeUserId }}</p>
                   <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
+                    <UBadge size="xs" variant="subtle" color="success">Read</UBadge>
                     <UBadge v-if="share.permWrite" size="xs" variant="subtle" color="info">Write</UBadge>
                     <UBadge v-if="share.permModify" size="xs" variant="subtle" color="info">Modify</UBadge>
                     <UBadge v-if="share.permDelete" size="xs" variant="subtle" color="error">Delete</UBadge>

@@ -10,20 +10,35 @@ interface ChannelSetting {
   config: Record<string, unknown> | null
 }
 
+interface ChannelInfo {
+  channel: string
+  label: string
+  defaultRateLimitMinutes?: number
+}
+
 const channelSettings = ref<ChannelSetting[]>([])
+const channelInfos = ref<ChannelInfo[]>([])
 const vapidPublicKey = ref('')
 const pushSupported = ref(false)
 const pushSubscribed = ref(false)
 const savingChannel = ref<string | null>(null)
+const rateLimitInputs = ref<Record<string, string>>({})
 
 onMounted(async () => {
   pushSupported.value = 'serviceWorker' in navigator && 'PushManager' in window
-  const [settingsData, vapidData] = await Promise.all([
+  const [settingsData, vapidData, infosData] = await Promise.all([
     $fetch<ChannelSetting[]>('/api/notifications/settings'),
     $fetch<{ publicKey: string }>('/api/notifications/vapid-public-key'),
+    $fetch<ChannelInfo[]>('/api/notifications/channels'),
   ])
   channelSettings.value = settingsData
+  channelInfos.value = infosData
   vapidPublicKey.value = vapidData.publicKey
+
+  for (const info of infosData) {
+    const saved = settingsData.find(s => s.channel === info.channel)?.config?.['rateLimitMinutes']
+    rateLimitInputs.value[info.channel] = saved != null ? String(saved) : ''
+  }
 
   if (pushSupported.value) {
     const reg = await navigator.serviceWorker.ready
@@ -64,13 +79,45 @@ async function saveChannelToggle(channel: string, enabled: boolean) {
   }
 }
 
+async function saveChannelConfig(channel: string, patch: Record<string, unknown>) {
+  savingChannel.value = channel
+  const current = getChannelSetting(channel)
+  const merged = { ...(current?.config ?? {}), ...patch }
+  try {
+    const updated = await $fetch<ChannelSetting>(`/api/notifications/settings/${channel}`, {
+      method: 'PUT',
+      body: { enabled: current?.enabled ?? true, config: merged },
+    })
+    const idx = channelSettings.value.findIndex(s => s.channel === channel)
+    if (idx !== -1) channelSettings.value[idx] = updated
+    else channelSettings.value.push(updated)
+  }
+  catch {
+    toast.add({ title: 'Failed to save setting', color: 'error' })
+  }
+  finally {
+    savingChannel.value = null
+  }
+}
+
+async function saveRateLimit(channel: string) {
+  const raw = rateLimitInputs.value[channel] ?? ''
+  const minutes = raw.trim() === '' ? null : Number(raw)
+  if (minutes !== null && (isNaN(minutes) || minutes < 0)) {
+    toast.add({ title: 'Invalid rate limit value', color: 'error' })
+    return
+  }
+  await saveChannelConfig(channel, minutes && minutes > 0 ? { rateLimitMinutes: minutes } : { rateLimitMinutes: null })
+  toast.add({ title: 'Rate limit saved', color: 'success' })
+}
+
 async function saveDiscordWebhook(url: string) {
   savingChannel.value = 'discord'
   const current = getChannelSetting('discord')
   try {
     const updated = await $fetch<ChannelSetting>('/api/notifications/settings/discord', {
       method: 'PUT',
-      body: { enabled: current?.enabled ?? true, config: { webhookUrl: url } },
+      body: { enabled: current?.enabled ?? true, config: { ...(current?.config ?? {}), webhookUrl: url } },
     })
     const idx = channelSettings.value.findIndex((s) => s.channel === 'discord')
     if (idx !== -1) channelSettings.value[idx] = updated
@@ -187,20 +234,36 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
       </template>
 
       <div class="space-y-4">
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="font-medium text-sm">
-              Email notifications
-            </p>
-            <p class="text-xs text-gray-500">
-              Receive notifications via email
-            </p>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="font-medium text-sm">
+                Email notifications
+              </p>
+              <p class="text-xs text-gray-500">
+                Receive notifications via email
+              </p>
+            </div>
+            <USwitch
+              :model-value="isChannelEnabled('email')"
+              :loading="savingChannel === 'email'"
+              @update:model-value="(v: boolean) => saveChannelToggle('email', v)"
+            />
           </div>
-          <USwitch
-            :model-value="isChannelEnabled('email')"
-            :loading="savingChannel === 'email'"
-            @update:model-value="(v: boolean) => saveChannelToggle('email', v)"
-          />
+          <div class="flex items-center gap-2">
+            <label class="text-xs text-gray-500 w-28 flex-shrink-0">Rate limit (min)</label>
+            <UInput
+              v-model="rateLimitInputs['email']"
+              type="number"
+              min="0"
+              size="xs"
+              class="w-24"
+              :placeholder="String(channelInfos.find(c => c.channel === 'email')?.defaultRateLimitMinutes ?? '')"
+            />
+            <UButton size="xs" variant="soft" :loading="savingChannel === 'email'" @click="saveRateLimit('email')">
+              Save
+            </UButton>
+          </div>
         </div>
 
         <USeparator />
@@ -236,6 +299,20 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
               :disabled="!isChannelEnabled('discord')"
               @click="saveDiscordWebhook(discordWebhookInput)"
             >
+              Save
+            </UButton>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs text-gray-500 w-28 flex-shrink-0">Rate limit (min)</label>
+            <UInput
+              v-model="rateLimitInputs['discord']"
+              type="number"
+              min="0"
+              size="xs"
+              class="w-24"
+              :placeholder="String(channelInfos.find(c => c.channel === 'discord')?.defaultRateLimitMinutes ?? '')"
+            />
+            <UButton size="xs" variant="soft" :loading="savingChannel === 'discord'" @click="saveRateLimit('discord')">
               Save
             </UButton>
           </div>

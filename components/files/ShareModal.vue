@@ -36,18 +36,28 @@ const newExpiry = ref('')
 const sharing = ref(false)
 const newNotify = ref({ notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false })
 const newNotifyChannels = ref<string[]>([])
-const newNotifyRateLimits = ref<Record<string, number | null>>({})
+const newNotifyRateLimitInputs = ref<Record<string, { count: string; period: 'hour' | 'day' }>>({})
 
 const notifyActive = computed(() =>
   newNotify.value.notifyOnUpload || newNotify.value.notifyOnDelete || newNotify.value.notifyOnModify,
 )
 
-const rateLimitOptions = [
-  { label: 'No limit', value: null },
-  { label: 'Once per hour', value: 60 },
-  { label: 'Once per 12 hours', value: 720 },
-  { label: 'Once per day', value: 1440 },
+const periodOptions = [
+  { label: 'per hour', value: 'hour' as const },
+  { label: 'per day', value: 'day' as const },
 ]
+
+function toMinutes(count: string, period: 'hour' | 'day'): number | null {
+  const n = parseInt(count)
+  if (isNaN(n) || n <= 0) return null
+  return Math.max(1, Math.round((period === 'hour' ? 60 : 1440) / n))
+}
+
+function rateLimitsFromInputs(inputs: Record<string, { count: string; period: 'hour' | 'day' }>): Record<string, number | null> {
+  return Object.fromEntries(
+    Object.entries(inputs).map(([ch, { count, period }]) => [ch, toMinutes(count, period)]),
+  )
+}
 
 const { data: channelOptions } = await useAsyncData(
   'notification-channels',
@@ -66,7 +76,7 @@ async function addShare() {
       username,
       newPerms.value,
       newExpiry.value || null,
-      { ...newNotify.value, notifyChannels: newNotifyChannels.value, notifyRateLimits: newNotifyRateLimits.value },
+      { ...newNotify.value, notifyChannels: newNotifyChannels.value, notifyRateLimits: rateLimitsFromInputs(newNotifyRateLimitInputs.value) },
     )
     toast.add({ title: `Shared with ${username}`, color: 'success' })
     usernameInput.value = ''
@@ -74,7 +84,7 @@ async function addShare() {
     newExpiry.value = ''
     newNotify.value = { notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false }
     newNotifyChannels.value = []
-    newNotifyRateLimits.value = {}
+    newNotifyRateLimitInputs.value = {}
   }
   catch (err: unknown) {
     toast.add({ title: 'Share failed', description: errorMessage(err), color: 'error' })
@@ -173,7 +183,7 @@ watch(() => props.open, (open) => {
     shareMessage.value = ''
     newNotify.value = { notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false }
     newNotifyChannels.value = []
-    newNotifyRateLimits.value = {}
+    newNotifyRateLimitInputs.value = {}
   }
 })
 </script>
@@ -240,7 +250,7 @@ watch(() => props.open, (open) => {
                 :key="ch.channel"
                 :model-value="newNotifyChannels.includes(ch.channel)"
                 :label="ch.label"
-                @update:model-value="(v) => { if (v) { newNotifyChannels.push(ch.channel) } else { newNotifyChannels.splice(newNotifyChannels.indexOf(ch.channel), 1); delete newNotifyRateLimits[ch.channel] } }"
+                @update:model-value="(v) => { if (v) { newNotifyChannels.push(ch.channel) } else { newNotifyChannels.splice(newNotifyChannels.indexOf(ch.channel), 1); delete newNotifyRateLimitInputs[ch.channel] } }"
               />
             </div>
             <div v-if="newNotifyChannels.length" class="space-y-1">
@@ -250,15 +260,25 @@ watch(() => props.open, (open) => {
                 :key="ch.channel"
                 class="flex items-center gap-2"
               >
-                <span class="w-20 text-xs text-gray-600 dark:text-gray-400">{{ ch.label }}</span>
+                <span class="w-20 text-xs text-gray-600 dark:text-gray-400 flex-shrink-0">{{ ch.label }}</span>
+                <span class="text-xs text-gray-500">Max</span>
+                <UInput
+                  :model-value="newNotifyRateLimitInputs[ch.channel]?.count ?? ''"
+                  type="number"
+                  min="1"
+                  placeholder="∞"
+                  size="sm"
+                  class="w-16"
+                  @update:model-value="(v) => { newNotifyRateLimitInputs[ch.channel] = { count: String(v), period: newNotifyRateLimitInputs[ch.channel]?.period ?? 'day' } }"
+                />
                 <USelect
-                  :model-value="newNotifyRateLimits[ch.channel] ?? null"
-                  :options="rateLimitOptions"
+                  :model-value="newNotifyRateLimitInputs[ch.channel]?.period ?? 'day'"
+                  :options="periodOptions"
                   option-attribute="label"
                   value-attribute="value"
                   size="sm"
-                  class="w-40"
-                  @update:model-value="(v: number | null) => { newNotifyRateLimits[ch.channel] = v }"
+                  class="w-28"
+                  @update:model-value="(v: 'hour' | 'day') => { newNotifyRateLimitInputs[ch.channel] = { count: newNotifyRateLimitInputs[ch.channel]?.count ?? '', period: v } }"
                 />
               </div>
             </div>

@@ -163,12 +163,40 @@ function permissionLabels(item: PermHolder): string[] {
 
 // ── Notification channels (for My Shares rate limit inputs) ──────────────────
 
-const rateLimitOptions = [
-  { label: 'No limit', value: null },
-  { label: 'Once per hour', value: 60 },
-  { label: 'Once per 12 hours', value: 720 },
-  { label: 'Once per day', value: 1440 },
+const periodOptions = [
+  { label: 'per hour', value: 'hour' as const },
+  { label: 'per day', value: 'day' as const },
 ]
+
+function toMinutes(count: string, period: 'hour' | 'day'): number | null {
+  const n = parseInt(count)
+  if (isNaN(n) || n <= 0) return null
+  return Math.max(1, Math.round((period === 'hour' ? 60 : 1440) / n))
+}
+
+function fromMinutes(minutes: number | null | undefined): { count: string; period: 'hour' | 'day' } {
+  if (!minutes) return { count: '', period: 'day' }
+  if (minutes <= 60 && 60 % minutes === 0) return { count: String(60 / minutes), period: 'hour' }
+  return { count: String(Math.round(1440 / minutes)), period: 'day' }
+}
+
+// Buffered rate limit inputs per share+channel, keyed by `${shareId}:${channel}`
+const shareLimitInputs = ref<Record<string, { count: string; period: 'hour' | 'day' }>>({})
+
+function getLimitInput(share: Share, channel: string): { count: string; period: 'hour' | 'day' } {
+  const key = `${share.id}:${channel}`
+  if (!shareLimitInputs.value[key]) {
+    shareLimitInputs.value[key] = fromMinutes(share.notifyRateLimits[channel])
+  }
+  return shareLimitInputs.value[key]!
+}
+
+function applyLimitChange(share: Share, channel: string) {
+  const input = shareLimitInputs.value[`${share.id}:${channel}`]
+  if (!input) return
+  const minutes = toMinutes(input.count, input.period)
+  handleUpdateShare(share, { notifyRateLimits: { ...share.notifyRateLimits, [channel]: minutes } })
+}
 
 const { data: channelOptions } = await useAsyncData(
   'notification-channels',
@@ -656,14 +684,25 @@ function isExpired(expiresAt: string | null): boolean {
                         class="flex items-center gap-1"
                       >
                         <span class="text-xs text-gray-500 w-14 flex-shrink-0">{{ ch.label }}</span>
+                        <span class="text-xs text-gray-400">Max</span>
+                        <UInput
+                          :model-value="getLimitInput(share, ch.channel).count"
+                          type="number"
+                          min="1"
+                          placeholder="∞"
+                          size="xs"
+                          class="w-14"
+                          @update:model-value="(v) => { getLimitInput(share, ch.channel).count = String(v) }"
+                          @blur="applyLimitChange(share, ch.channel)"
+                        />
                         <USelect
-                          :model-value="share.notifyRateLimits[ch.channel] ?? null"
-                          :options="rateLimitOptions"
+                          :model-value="getLimitInput(share, ch.channel).period"
+                          :options="periodOptions"
                           option-attribute="label"
                           value-attribute="value"
                           size="xs"
-                          class="w-36"
-                          @update:model-value="(v: number | null) => handleUpdateShare(share, { notifyRateLimits: { ...share.notifyRateLimits, [ch.channel]: v } })"
+                          class="w-24"
+                          @update:model-value="(v: 'hour' | 'day') => { getLimitInput(share, ch.channel).period = v; applyLimitChange(share, ch.channel) }"
                         />
                       </div>
                     </div>

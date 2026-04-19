@@ -697,9 +697,7 @@ function isExpired(expiresAt: string | null): boolean {
                         />
                         <USelect
                           :model-value="getLimitInput(share, ch.channel).period"
-                          :options="periodOptions"
-                          option-attribute="label"
-                          value-attribute="value"
+                          :items="periodOptions"
                           size="xs"
                           class="w-24"
                           @update:model-value="(v: 'hour' | 'day') => { getLimitInput(share, ch.channel).period = v; applyLimitChange(share, ch.channel) }"

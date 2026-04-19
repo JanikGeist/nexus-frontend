@@ -273,9 +273,7 @@ watch(() => props.open, (open) => {
                 />
                 <USelect
                   :model-value="newNotifyRateLimitInputs[ch.channel]?.period ?? 'day'"
-                  :options="periodOptions"
-                  option-attribute="label"
-                  value-attribute="value"
+                  :items="periodOptions"
                   size="sm"
                   class="w-28"
                   @update:model-value="(v: 'hour' | 'day') => { newNotifyRateLimitInputs[ch.channel] = { count: newNotifyRateLimitInputs[ch.channel]?.count ?? '', period: v } }"

@@ -42,6 +42,13 @@ const notifyActive = computed(() =>
   newNotify.value.notifyOnUpload || newNotify.value.notifyOnDelete || newNotify.value.notifyOnModify,
 )
 
+const rateLimitOptions = [
+  { label: 'No limit', value: null },
+  { label: 'Once per hour', value: 60 },
+  { label: 'Once per 12 hours', value: 720 },
+  { label: 'Once per day', value: 1440 },
+]
+
 const { data: channelOptions } = await useAsyncData(
   'notification-channels',
   () => $fetch<{ channel: string; label: string }[]>('/api/notifications/channels'),
@@ -237,23 +244,22 @@ watch(() => props.open, (open) => {
               />
             </div>
             <div v-if="newNotifyChannels.length" class="space-y-1">
-              <p class="text-xs text-gray-500">Rate limits per channel (minutes, empty = no limit)</p>
+              <p class="text-xs text-gray-500">Rate limit per channel</p>
               <div
                 v-for="ch in channelOptions.filter(c => newNotifyChannels.includes(c.channel))"
                 :key="ch.channel"
-                class="flex items-center gap-2 text-sm"
+                class="flex items-center gap-2"
               >
                 <span class="w-20 text-xs text-gray-600 dark:text-gray-400">{{ ch.label }}</span>
-                <UInput
-                  :model-value="newNotifyRateLimits[ch.channel] ?? ''"
-                  type="number"
-                  min="1"
-                  placeholder="no limit"
+                <USelect
+                  :model-value="newNotifyRateLimits[ch.channel] ?? null"
+                  :options="rateLimitOptions"
+                  option-attribute="label"
+                  value-attribute="value"
                   size="sm"
-                  class="w-28"
-                  @update:model-value="(v) => { const n = parseInt(String(v)); newNotifyRateLimits[ch.channel] = isNaN(n) || n <= 0 ? null : n }"
+                  class="w-40"
+                  @update:model-value="(v: number | null) => { newNotifyRateLimits[ch.channel] = v }"
                 />
-                <span class="text-xs text-gray-400">min</span>
               </div>
             </div>
           </div>

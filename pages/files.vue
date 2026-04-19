@@ -163,6 +163,13 @@ function permissionLabels(item: PermHolder): string[] {
 
 // ── Notification channels (for My Shares rate limit inputs) ──────────────────
 
+const rateLimitOptions = [
+  { label: 'No limit', value: null },
+  { label: 'Once per hour', value: 60 },
+  { label: 'Once per 12 hours', value: 720 },
+  { label: 'Once per day', value: 1440 },
+]
+
 const { data: channelOptions } = await useAsyncData(
   'notification-channels',
   () => $fetch<{ channel: string; label: string }[]>('/api/notifications/channels'),
@@ -642,23 +649,22 @@ function isExpired(expiresAt: string | null): boolean {
                       <USwitch :model-value="share.notifyOnModify" size="xs" @update:model-value="handleUpdateShare(share, { notifyOnModify: $event })" />
                     </div>
                     <div v-if="share.notifyChannels.length" class="pt-1 space-y-1">
-                      <p class="text-xs text-gray-400">Rate limits (min, empty = no limit)</p>
+                      <p class="text-xs text-gray-400">Rate limit per channel</p>
                       <div
                         v-for="ch in channelOptions.filter(c => share.notifyChannels.includes(c.channel))"
                         :key="ch.channel"
                         class="flex items-center gap-1"
                       >
                         <span class="text-xs text-gray-500 w-14 flex-shrink-0">{{ ch.label }}</span>
-                        <UInput
-                          :model-value="share.notifyRateLimits[ch.channel] ?? ''"
-                          type="number"
-                          min="1"
-                          placeholder="∞"
+                        <USelect
+                          :model-value="share.notifyRateLimits[ch.channel] ?? null"
+                          :options="rateLimitOptions"
+                          option-attribute="label"
+                          value-attribute="value"
                           size="xs"
-                          class="w-20"
-                          @change="(e: Event) => { const n = parseInt((e.target as HTMLInputElement).value); handleUpdateShare(share, { notifyRateLimits: { ...share.notifyRateLimits, [ch.channel]: isNaN(n) || n <= 0 ? null : n } }) }"
+                          class="w-36"
+                          @update:model-value="(v: number | null) => handleUpdateShare(share, { notifyRateLimits: { ...share.notifyRateLimits, [ch.channel]: v } })"
                         />
-                        <span class="text-xs text-gray-400">min</span>
                       </div>
                     </div>
                   </div>

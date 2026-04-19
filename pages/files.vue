@@ -305,6 +305,9 @@ function onShareUpdated(updated: Share) {
     const idx = group.shares.findIndex(s => s.id === updated.id)
     if (idx !== -1) { group.shares[idx] = updated; break }
   }
+  if (editingShare.value?.id === updated.id) {
+    editingShare.value = updated
+  }
 }
 
 async function handleRevokeShare(share: Share) {

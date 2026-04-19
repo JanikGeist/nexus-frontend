@@ -93,6 +93,10 @@ const roleOptions = computed(() =>
 )
 
 async function send() {
+  if (!form.value.title.trim() || !form.value.body.trim()) {
+    error.value = 'Title and body are required'
+    return
+  }
   sending.value = true
   error.value = null
   success.value = false
@@ -230,12 +234,12 @@ async function send() {
 
         <USeparator />
 
-        <UFormField label="Title" class="w-full">
-          <UInput v-model="form.title" placeholder="Notification title" class="w-full" />
+        <UFormField label="Title" required class="w-full">
+          <UInput v-model="form.title" placeholder="Notification title" class="w-full" required />
         </UFormField>
 
-        <UFormField label="Body" class="w-full">
-          <UTextarea v-model="form.body" placeholder="Notification body" :rows="4" class="w-full" />
+        <UFormField label="Body" required class="w-full">
+          <UTextarea v-model="form.body" placeholder="Notification body" :rows="4" class="w-full" required />
         </UFormField>
 
         <USeparator />

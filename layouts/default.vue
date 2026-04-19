@@ -76,9 +76,9 @@ onUnmounted(() => disconnectStream())
                       class="flex flex-col gap-0.5 px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800 rounded cursor-pointer transition-colors"
                     >
                       <p class="text-sm font-medium truncate">
-                        {{ n.title }}
+                        {{ n.title || '(no title)' }}
                       </p>
-                      <p class="text-xs text-gray-500 line-clamp-2">
+                      <p v-if="n.body" class="text-xs text-gray-500 line-clamp-2">
                         {{ n.body }}
                       </p>
                     </NuxtLink>

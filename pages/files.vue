@@ -251,7 +251,7 @@ async function fetchGroupName(index: number) {
   }
 }
 
-async function handleUpdateShare(share: Share, patch: Partial<{ write: boolean; delete: boolean; modify: boolean }>) {
+async function handleUpdateShare(share: Share, patch: Partial<{ write: boolean; delete: boolean; modify: boolean; notifyOnUpload: boolean; notifyOnDelete: boolean; notifyOnModify: boolean; notifyChannels: string[] }>) {
   try {
     const updated = await updateShare(share.id, patch)
     for (const group of resourceGroups.value) {
@@ -618,6 +618,21 @@ function isExpired(expiresAt: string | null): boolean {
                   <div class="flex items-center justify-between">
                     <span class="text-xs text-gray-600 dark:text-gray-400">Delete</span>
                     <USwitch :model-value="share.permDelete" size="xs" @update:model-value="handleUpdateShare(share, { delete: $event })" />
+                  </div>
+                  <div class="pt-1.5 mt-1 border-t border-gray-100 dark:border-gray-800 space-y-1">
+                    <p class="text-xs text-gray-400">Notify me when…</p>
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs text-gray-600 dark:text-gray-400">Upload</span>
+                      <USwitch :model-value="share.notifyOnUpload" size="xs" @update:model-value="handleUpdateShare(share, { notifyOnUpload: $event })" />
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs text-gray-600 dark:text-gray-400">Delete</span>
+                      <USwitch :model-value="share.notifyOnDelete" size="xs" @update:model-value="handleUpdateShare(share, { notifyOnDelete: $event })" />
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs text-gray-600 dark:text-gray-400">Modify</span>
+                      <USwitch :model-value="share.notifyOnModify" size="xs" @update:model-value="handleUpdateShare(share, { notifyOnModify: $event })" />
+                    </div>
                   </div>
                 </div>
               </div>

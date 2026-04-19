@@ -34,6 +34,17 @@ const usernameInput = ref('')
 const newPerms = ref({ write: false, delete: false, modify: false })
 const newExpiry = ref('')
 const sharing = ref(false)
+const newNotify = ref({ notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false })
+const newNotifyChannels = ref<string[]>([])
+
+const notifyActive = computed(() =>
+  newNotify.value.notifyOnUpload || newNotify.value.notifyOnDelete || newNotify.value.notifyOnModify,
+)
+
+const channelOptions = [
+  { label: 'Browser push', value: 'browser' },
+  { label: 'Email', value: 'email' },
+]
 
 async function addShare() {
   const username = usernameInput.value.trim()
@@ -46,11 +57,14 @@ async function addShare() {
       username,
       newPerms.value,
       newExpiry.value || null,
+      { ...newNotify.value, notifyChannels: newNotifyChannels.value },
     )
     toast.add({ title: `Shared with ${username}`, color: 'success' })
     usernameInput.value = ''
     newPerms.value = { write: false, delete: false, modify: false }
     newExpiry.value = ''
+    newNotify.value = { notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false }
+    newNotifyChannels.value = []
   }
   catch (err: unknown) {
     toast.add({ title: 'Share failed', description: errorMessage(err), color: 'error' })
@@ -147,6 +161,8 @@ watch(() => props.open, (open) => {
     showUrl.value = false
     qrSvg.value = ''
     shareMessage.value = ''
+    newNotify.value = { notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false }
+    newNotifyChannels.value = []
   }
 })
 </script>
@@ -197,6 +213,26 @@ watch(() => props.open, (open) => {
         <div>
           <label class="block text-xs text-gray-500 mb-1">Expiry (optional)</label>
           <UInput v-model="newExpiry" type="datetime-local" size="sm" />
+        </div>
+        <div class="pt-2 border-t border-gray-200 dark:border-gray-700 space-y-2">
+          <p class="text-xs font-medium text-gray-600 dark:text-gray-300">Notify me when…</p>
+          <div class="space-y-1 text-sm">
+            <UCheckbox v-model="newNotify.notifyOnUpload" label="Files are uploaded" />
+            <UCheckbox v-model="newNotify.notifyOnDelete" label="Files or folders are deleted" />
+            <UCheckbox v-model="newNotify.notifyOnModify" label="Files or folders are renamed or moved" />
+          </div>
+          <div v-if="notifyActive" class="space-y-1">
+            <p class="text-xs text-gray-500">Additional channels (inbox is always included)</p>
+            <div class="flex flex-wrap gap-3 text-sm">
+              <UCheckbox
+                v-for="ch in channelOptions"
+                :key="ch.value"
+                :model-value="newNotifyChannels.includes(ch.value)"
+                :label="ch.label"
+                @update:model-value="(v) => v ? newNotifyChannels.push(ch.value) : newNotifyChannels.splice(newNotifyChannels.indexOf(ch.value), 1)"
+              />
+            </div>
+          </div>
         </div>
         <p class="text-xs text-gray-400">
           Manage existing shares under <strong>My Shares</strong>.

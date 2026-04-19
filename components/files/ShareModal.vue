@@ -36,6 +36,7 @@ const newExpiry = ref('')
 const sharing = ref(false)
 const newNotify = ref({ notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false })
 const newNotifyChannels = ref<string[]>([])
+const newNotifyRateLimits = ref<Record<string, number | null>>({})
 
 const notifyActive = computed(() =>
   newNotify.value.notifyOnUpload || newNotify.value.notifyOnDelete || newNotify.value.notifyOnModify,
@@ -58,7 +59,7 @@ async function addShare() {
       username,
       newPerms.value,
       newExpiry.value || null,
-      { ...newNotify.value, notifyChannels: newNotifyChannels.value },
+      { ...newNotify.value, notifyChannels: newNotifyChannels.value, notifyRateLimits: newNotifyRateLimits.value },
     )
     toast.add({ title: `Shared with ${username}`, color: 'success' })
     usernameInput.value = ''
@@ -66,6 +67,7 @@ async function addShare() {
     newExpiry.value = ''
     newNotify.value = { notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false }
     newNotifyChannels.value = []
+    newNotifyRateLimits.value = {}
   }
   catch (err: unknown) {
     toast.add({ title: 'Share failed', description: errorMessage(err), color: 'error' })
@@ -164,6 +166,7 @@ watch(() => props.open, (open) => {
     shareMessage.value = ''
     newNotify.value = { notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false }
     newNotifyChannels.value = []
+    newNotifyRateLimits.value = {}
   }
 })
 </script>
@@ -222,7 +225,7 @@ watch(() => props.open, (open) => {
             <UCheckbox v-model="newNotify.notifyOnDelete" label="Files or folders are deleted" />
             <UCheckbox v-model="newNotify.notifyOnModify" label="Files or folders are renamed or moved" />
           </div>
-          <div v-if="notifyActive" class="space-y-1">
+          <div v-if="notifyActive" class="space-y-2">
             <p class="text-xs text-gray-500">Additional channels (inbox is always included)</p>
             <div class="flex flex-wrap gap-3 text-sm">
               <UCheckbox
@@ -230,8 +233,28 @@ watch(() => props.open, (open) => {
                 :key="ch.channel"
                 :model-value="newNotifyChannels.includes(ch.channel)"
                 :label="ch.label"
-                @update:model-value="(v) => v ? newNotifyChannels.push(ch.channel) : newNotifyChannels.splice(newNotifyChannels.indexOf(ch.channel), 1)"
+                @update:model-value="(v) => { if (v) { newNotifyChannels.push(ch.channel) } else { newNotifyChannels.splice(newNotifyChannels.indexOf(ch.channel), 1); delete newNotifyRateLimits[ch.channel] } }"
               />
+            </div>
+            <div v-if="newNotifyChannels.length" class="space-y-1">
+              <p class="text-xs text-gray-500">Rate limits per channel (minutes, empty = no limit)</p>
+              <div
+                v-for="ch in channelOptions.filter(c => newNotifyChannels.includes(c.channel))"
+                :key="ch.channel"
+                class="flex items-center gap-2 text-sm"
+              >
+                <span class="w-20 text-xs text-gray-600 dark:text-gray-400">{{ ch.label }}</span>
+                <UInput
+                  :model-value="newNotifyRateLimits[ch.channel] ?? ''"
+                  type="number"
+                  min="1"
+                  placeholder="no limit"
+                  size="sm"
+                  class="w-28"
+                  @update:model-value="(v) => { const n = parseInt(String(v)); newNotifyRateLimits[ch.channel] = isNaN(n) || n <= 0 ? null : n }"
+                />
+                <span class="text-xs text-gray-400">min</span>
+              </div>
             </div>
           </div>
         </div>

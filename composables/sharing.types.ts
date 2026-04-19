@@ -20,6 +20,7 @@ export interface Share {
   notifyOnDelete: boolean
   notifyOnModify: boolean
   notifyChannels: string[]
+  notifyRateLimits: Record<string, number | null>
   expiresAt: string | null
   createdAt: string
   updatedAt: string

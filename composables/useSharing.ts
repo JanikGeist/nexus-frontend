@@ -17,6 +17,7 @@ export interface NotificationPrefs {
   notifyOnDelete?: boolean
   notifyOnModify?: boolean
   notifyChannels?: string[]
+  notifyRateLimits?: Record<string, number | null>
 }
 
 export async function createShare(

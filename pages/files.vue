@@ -56,11 +56,11 @@ async function loadGrantName(index: number) {
     const headers = { 'X-Share-Access-Token': tokenResp.accessToken }
     let name: string | null = null
     if (entry.share.resourceType === 'file') {
-      const file = await $fetch<{ filename: string }>(`/api/files/shared/files/${entry.share.resourceId}`, { headers })
+      const file = await $fetch<{ filename: string }>(`/api/files/shared/user/files/${entry.share.resourceId}`, { headers })
       name = file.filename
     }
     else {
-      const folder = await $fetch<{ name: string }>(`/api/files/shared/folders/${entry.share.resourceId}`, { headers })
+      const folder = await $fetch<{ name: string }>(`/api/files/shared/user/folders/${entry.share.resourceId}`, { headers })
       name = folder.name
     }
     // Fetch owner username (best-effort, uses session JWT)
@@ -109,7 +109,7 @@ async function openShare(entry: GrantEntry) {
     openSharePermissions.value = tokenResp.permissions
     openFileInfo.value = null
     if (entry.share.resourceType === 'file') {
-      openFileInfo.value = await $fetch(`/api/files/shared/files/${entry.share.resourceId}`, {
+      openFileInfo.value = await $fetch(`/api/files/shared/user/files/${entry.share.resourceId}`, {
         headers: { 'X-Share-Access-Token': tokenResp.accessToken },
       })
     }
@@ -131,7 +131,7 @@ function closeSharedView() {
 async function downloadSharedFile(resourceId: string, filename: string, accessToken: string) {
   openFileDownloading.value = true
   try {
-    const res = await fetch(`/api/files/shared/files/${resourceId}/content`, {
+    const res = await fetch(`/api/files/shared/user/files/${resourceId}/content`, {
       headers: { 'X-Share-Access-Token': accessToken },
     })
     if (!res.ok) throw new Error(`Download failed: ${res.status}`)

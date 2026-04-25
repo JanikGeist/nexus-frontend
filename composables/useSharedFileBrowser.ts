@@ -173,6 +173,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
   async function uploadFile(file: File) {
     const folderId = currentFolderId.value
     uploading.value = true
+    await refreshToken()
     try {
       const qs = new URLSearchParams({ filename: file.name, sizeBytes: String(file.size) })
       const response = await sharedNativeFetch(
@@ -235,6 +236,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
 
   async function moveFile(file: FileItem, targetFolderId: string) {
     const folderId = currentFolderId.value
+    await refreshToken()
     try {
       await $fetch<FileItem>(`/api/files/shared/folders/${folderId}/files/${file.id}`, {
         method: 'PATCH',
@@ -263,6 +265,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
   }
 
   async function moveSubfolder(folder: Folder, targetParentId: string) {
+    await refreshToken()
     try {
       await $fetch<Folder>(`/api/files/shared/folders/${folder.id}`, {
         method: 'PATCH',
@@ -307,6 +310,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
   async function deleteFile(file: FileItem) {
     const folderId = currentFolderId.value
     deletingId.value = file.id
+    await refreshToken()
     try {
       const res = await sharedNativeFetch(
         `/api/files/shared/folders/${folderId}/files/${file.id}`,
@@ -329,6 +333,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
 
   async function renameFile(file: FileItem, newName: string) {
     const folderId = currentFolderId.value
+    await refreshToken()
     try {
       const updated = await $fetch<FileItem>(`/api/files/shared/folders/${folderId}/files/${file.id}`, {
         method: 'PATCH',
@@ -360,6 +365,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
 
   async function deleteSubfolder(folder: Folder) {
     deletingId.value = folder.id
+    await refreshToken()
     try {
       const res = await sharedNativeFetch(
         `/api/files/shared/folders/${folder.id}`,
@@ -381,6 +387,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
   }
 
   async function renameSubfolder(folder: Folder, newName: string) {
+    await refreshToken()
     try {
       const updated = await $fetch<Folder>(`/api/files/shared/folders/${folder.id}`, {
         method: 'PATCH',

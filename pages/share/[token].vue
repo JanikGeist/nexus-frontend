@@ -36,13 +36,13 @@ onMounted(async () => {
     accessData.value = await getPublicLinkAccessToken(token)
 
     if (accessData.value.resourceType === 'file') {
-      fileInfo.value = await $fetch(`/api/files/shared/files/${accessData.value.resourceId}`, {
+      fileInfo.value = await $fetch(`/api/files/shared/public/files/${accessData.value.resourceId}`, {
         headers: { 'X-Share-Access-Token': accessData.value.accessToken },
       })
       // Load image preview for image files
       if (fileInfo.value?.contentType.startsWith('image/')) {
         try {
-          const res = await fetch(`/api/files/shared/files/${accessData.value.resourceId}/content`, {
+          const res = await fetch(`/api/files/shared/public/files/${accessData.value.resourceId}/content`, {
             headers: { 'X-Share-Access-Token': accessData.value.accessToken },
           })
           if (res.ok) {
@@ -57,7 +57,7 @@ onMounted(async () => {
     else if (accessData.value.resourceType === 'folder') {
       // Fetch folder name for the breadcrumb root
       try {
-        const folder = await $fetch<{ name: string }>(`/api/files/shared/folders/${accessData.value.resourceId}`, {
+        const folder = await $fetch<{ name: string }>(`/api/files/shared/public/folders/${accessData.value.resourceId}`, {
           headers: { 'X-Share-Access-Token': accessData.value.accessToken },
         })
         sharedFolderName.value = folder.name
@@ -92,7 +92,7 @@ async function downloadFile() {
   if (!accessData.value || !fileInfo.value) return
   fileDownloading.value = true
   try {
-    const res = await fetch(`/api/files/shared/files/${accessData.value.resourceId}/content`, {
+    const res = await fetch(`/api/files/shared/public/files/${accessData.value.resourceId}/content`, {
       headers: { 'X-Share-Access-Token': accessData.value.accessToken },
     })
     if (!res.ok) throw new Error(`Download failed: ${res.status}`)
@@ -250,6 +250,7 @@ function isExpired(expiresAt: string | null): boolean {
           <FilesSharedFolderBrowser
             :root-folder-id="accessData.resourceId"
             :access-token="accessData.accessToken"
+            mode="public"
             :permissions="accessData.permissions"
             :root-folder-name="sharedFolderName"
             :refresh-access-token="() => getPublicLinkAccessToken(token).then(r => r.accessToken)"

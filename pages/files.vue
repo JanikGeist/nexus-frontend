@@ -436,6 +436,7 @@ function isExpired(expiresAt: string | null): boolean {
         <FilesSharedFolderBrowser
           :root-folder-id="openShareId"
           :access-token="openShareToken"
+          mode="user"
           :permissions="openSharePermissions"
           :refresh-access-token="() => getShareAccessToken(openShareType, openShareId!).then(r => r.accessToken)"
         />

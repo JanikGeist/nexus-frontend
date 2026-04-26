@@ -71,18 +71,37 @@ export function useNotifications() {
   }
 
   async function markRead(id: string) {
-    const updated = await $fetch<Notification>(`/api/notifications/${id}/read`, {
-      method: 'PATCH',
-    })
+    const updated = await $fetch<Notification>(`/api/notifications/${id}/read`, { method: 'PATCH' })
+    const idx = state.notifications.findIndex((n) => n.id === id)
+    if (idx !== -1) state.notifications[idx] = updated
+  }
+
+  async function markUnread(id: string) {
+    const updated = await $fetch<Notification>(`/api/notifications/${id}/unread`, { method: 'PATCH' })
     const idx = state.notifications.findIndex((n) => n.id === id)
     if (idx !== -1) state.notifications[idx] = updated
   }
 
   async function markAllRead() {
     await $fetch('/api/notifications/read-all', { method: 'POST' })
-    state.notifications.forEach((n) => {
-      if (!n.readAt) n.readAt = new Date().toISOString()
-    })
+    state.notifications.forEach((n) => { if (!n.readAt) n.readAt = new Date().toISOString() })
+  }
+
+  async function bulkMarkRead(ids: string[]) {
+    await $fetch('/api/notifications/bulk-read', { method: 'POST', body: { ids } })
+    const now = new Date().toISOString()
+    state.notifications.forEach((n) => { if (ids.includes(n.id)) n.readAt = now })
+  }
+
+  async function bulkMarkUnread(ids: string[]) {
+    await $fetch('/api/notifications/bulk-unread', { method: 'POST', body: { ids } })
+    state.notifications.forEach((n) => { if (ids.includes(n.id)) n.readAt = null })
+  }
+
+  async function bulkDelete(ids: string[]) {
+    await $fetch('/api/notifications/bulk-delete', { method: 'POST', body: { ids } })
+    state.notifications = state.notifications.filter((n) => !ids.includes(n.id))
+    state.total -= ids.length
   }
 
   async function deleteNotification(id: string) {
@@ -99,7 +118,11 @@ export function useNotifications() {
     connectStream,
     disconnectStream,
     markRead,
+    markUnread,
     markAllRead,
+    bulkMarkRead,
+    bulkMarkUnread,
+    bulkDelete,
     deleteNotification,
   }
 }

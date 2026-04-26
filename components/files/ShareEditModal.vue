@@ -90,7 +90,7 @@ function toggleChannel(channel: string, enabled: boolean) {
   if (!local.value) return
   if (enabled) {
     local.value.notifyChannels.push(channel)
-    rateLimitInputs.value[channel] = { count: '', period: 'day' }
+    rateLimitInputs.value[channel] = channel === 'email' ? { count: '1', period: 'day' } : { count: '', period: 'day' }
   }
   else {
     local.value.notifyChannels = local.value.notifyChannels.filter(c => c !== channel)

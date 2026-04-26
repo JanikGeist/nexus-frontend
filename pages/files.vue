@@ -273,7 +273,7 @@ async function handleUpdateShare(share: Share, patch: Parameters<typeof updateSh
   }
 }
 
-async function handleUpdateLink(link: PublicLink, patch: Partial<{ write: boolean; delete: boolean; modify: boolean }>) {
+async function handleUpdateLink(link: PublicLink, patch: Partial<{ write: boolean; delete: boolean; modify: boolean; notifyOnUpload: boolean; notifyOnDelete: boolean; notifyOnModify: boolean }>) {
   try {
     const updated = await updateLink(link.id, patch)
     for (const group of resourceGroups.value) {
@@ -672,6 +672,12 @@ function isExpired(expiresAt: string | null): boolean {
               <div v-else>
                 <div class="flex items-center gap-2 mb-2">
                   <UIcon name="i-lucide-link" class="w-4 h-4 text-gray-400 flex-shrink-0" />
+                  <UIcon
+                    v-if="link.notifyOnUpload || link.notifyOnDelete || link.notifyOnModify"
+                    name="i-lucide-bell"
+                    class="w-3 h-3 text-gray-400 flex-shrink-0"
+                    title="Notifications enabled"
+                  />
                   <input
                     :value="publicLinkUrl(link)"
                     readonly
@@ -736,6 +742,21 @@ function isExpired(expiresAt: string | null): boolean {
                   <div class="flex items-center justify-between">
                     <span class="text-xs text-gray-600 dark:text-gray-400">Delete</span>
                     <USwitch :model-value="link.permDelete" size="xs" @update:model-value="handleUpdateLink(link, { delete: $event })" />
+                  </div>
+                  <div class="pt-1 border-t border-gray-100 dark:border-gray-800 mt-1 space-y-1.5">
+                    <p class="text-xs text-gray-400 font-medium">Notify me when…</p>
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs text-gray-600 dark:text-gray-400">Files uploaded</span>
+                      <USwitch :model-value="link.notifyOnUpload" size="xs" @update:model-value="handleUpdateLink(link, { notifyOnUpload: $event })" />
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs text-gray-600 dark:text-gray-400">Items deleted</span>
+                      <USwitch :model-value="link.notifyOnDelete" size="xs" @update:model-value="handleUpdateLink(link, { notifyOnDelete: $event })" />
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs text-gray-600 dark:text-gray-400">Items renamed/moved</span>
+                      <USwitch :model-value="link.notifyOnModify" size="xs" @update:model-value="handleUpdateLink(link, { notifyOnModify: $event })" />
+                    </div>
                   </div>
                   <div v-if="link.expiresAt" class="flex items-center gap-0.5 text-xs pt-0.5" :class="isExpired(link.expiresAt) ? 'text-red-500 font-medium' : 'text-amber-500'">
                     <UIcon name="i-lucide-clock" class="w-3 h-3" />

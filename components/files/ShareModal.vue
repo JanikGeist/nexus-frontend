@@ -98,6 +98,12 @@ async function addShare() {
 
 const linkPerms = ref({ write: false, delete: false, modify: false })
 const linkExpiry = ref('')
+const linkNotify = ref({ notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false })
+const linkNotifyChannels = ref<string[]>([])
+const linkNotifyRateLimitInputs = ref<Record<string, { count: string; period: 'hour' | 'day' }>>({})
+const linkNotifyActive = computed(() =>
+  linkNotify.value.notifyOnUpload || linkNotify.value.notifyOnDelete || linkNotify.value.notifyOnModify,
+)
 const creating = ref(false)
 const generatedUrl = ref<string | null>(null)
 const showUrl = ref(false)
@@ -113,9 +119,13 @@ async function handleCreateLink() {
       props.resourceId,
       linkPerms.value,
       linkExpiry.value || null,
+      { ...linkNotify.value, notifyChannels: linkNotifyChannels.value, notifyRateLimits: rateLimitsFromInputs(linkNotifyRateLimitInputs.value) },
     )
     linkPerms.value = { write: false, delete: false, modify: false }
     linkExpiry.value = ''
+    linkNotify.value = { notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false }
+    linkNotifyChannels.value = []
+    linkNotifyRateLimitInputs.value = {}
     const base = import.meta.client ? window.location.origin : ''
     const url = `${base}/share/${newLink.token}`
     generatedUrl.value = url
@@ -177,6 +187,9 @@ watch(() => props.open, (open) => {
     newExpiry.value = ''
     linkPerms.value = { write: false, delete: false, modify: false }
     linkExpiry.value = ''
+    linkNotify.value = { notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false }
+    linkNotifyChannels.value = []
+    linkNotifyRateLimitInputs.value = {}
     generatedUrl.value = null
     showUrl.value = false
     qrSvg.value = ''
@@ -250,7 +263,7 @@ watch(() => props.open, (open) => {
                 :key="ch.channel"
                 :model-value="newNotifyChannels.includes(ch.channel)"
                 :label="ch.label"
-                @update:model-value="(v) => { if (v) { newNotifyChannels.push(ch.channel) } else { newNotifyChannels.splice(newNotifyChannels.indexOf(ch.channel), 1); delete newNotifyRateLimitInputs[ch.channel] } }"
+                @update:model-value="(v) => { if (v) { newNotifyChannels.push(ch.channel); if (!newNotifyRateLimitInputs[ch.channel]) newNotifyRateLimitInputs[ch.channel] = ch.channel === 'email' ? { count: '1', period: 'day' } : { count: '', period: 'day' } } else { newNotifyChannels.splice(newNotifyChannels.indexOf(ch.channel), 1); delete newNotifyRateLimitInputs[ch.channel] } }"
               />
             </div>
             <div v-if="newNotifyChannels.length" class="space-y-1">
@@ -298,6 +311,53 @@ watch(() => props.open, (open) => {
         <div>
           <label class="block text-xs text-gray-500 mb-1">Expiry (optional)</label>
           <UInput v-model="linkExpiry" type="datetime-local" size="sm" />
+        </div>
+        <div class="pt-2 border-t border-gray-200 dark:border-gray-700 space-y-2">
+          <p class="text-xs font-medium text-gray-600 dark:text-gray-300">Notify me when…</p>
+          <div class="space-y-1 text-sm">
+            <UCheckbox v-model="linkNotify.notifyOnUpload" label="Files are uploaded" />
+            <UCheckbox v-model="linkNotify.notifyOnDelete" label="Files or folders are deleted" />
+            <UCheckbox v-model="linkNotify.notifyOnModify" label="Files or folders are renamed or moved" />
+          </div>
+          <div v-if="linkNotifyActive" class="space-y-2">
+            <p class="text-xs text-gray-500">Additional channels (inbox is always included)</p>
+            <div class="flex flex-wrap gap-3 text-sm">
+              <UCheckbox
+                v-for="ch in channelOptions"
+                :key="ch.channel"
+                :model-value="linkNotifyChannels.includes(ch.channel)"
+                :label="ch.label"
+                @update:model-value="(v) => { if (v) { linkNotifyChannels.push(ch.channel); if (!linkNotifyRateLimitInputs[ch.channel]) linkNotifyRateLimitInputs[ch.channel] = ch.channel === 'email' ? { count: '1', period: 'day' } : { count: '', period: 'day' } } else { linkNotifyChannels.splice(linkNotifyChannels.indexOf(ch.channel), 1); delete linkNotifyRateLimitInputs[ch.channel] } }"
+              />
+            </div>
+            <div v-if="linkNotifyChannels.length" class="space-y-1">
+              <p class="text-xs text-gray-500">Rate limit per channel</p>
+              <div
+                v-for="ch in channelOptions.filter(c => linkNotifyChannels.includes(c.channel))"
+                :key="ch.channel"
+                class="flex items-center gap-2"
+              >
+                <span class="w-20 text-xs text-gray-600 dark:text-gray-400 flex-shrink-0">{{ ch.label }}</span>
+                <span class="text-xs text-gray-500">Max</span>
+                <UInput
+                  :model-value="linkNotifyRateLimitInputs[ch.channel]?.count ?? ''"
+                  type="number"
+                  min="1"
+                  placeholder="∞"
+                  size="sm"
+                  class="w-16"
+                  @update:model-value="(v) => { linkNotifyRateLimitInputs[ch.channel] = { count: String(v), period: linkNotifyRateLimitInputs[ch.channel]?.period ?? 'day' } }"
+                />
+                <USelect
+                  :model-value="linkNotifyRateLimitInputs[ch.channel]?.period ?? 'day'"
+                  :items="periodOptions"
+                  size="sm"
+                  class="w-28"
+                  @update:model-value="(v: 'hour' | 'day') => { linkNotifyRateLimitInputs[ch.channel] = { count: linkNotifyRateLimitInputs[ch.channel]?.count ?? '', period: v } }"
+                />
+              </div>
+            </div>
+          </div>
         </div>
         <UButton
           size="sm"

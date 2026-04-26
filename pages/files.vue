@@ -4,7 +4,6 @@ import {
   listOwnedShares,
   listOwnedLinks,
   getShareAccessToken,
-  updateShare,
   revokeShare,
   updateLink,
   revokeLink,
@@ -256,20 +255,6 @@ async function fetchGroupName(index: number) {
   }
   catch {
     resourceGroups.value[index] = { ...resourceGroups.value[index]!, name: null, nameLoading: false }
-  }
-}
-
-async function handleUpdateShare(share: Share, patch: Parameters<typeof updateShare>[1]) {
-  try {
-    const updated = await updateShare(share.id, patch)
-    for (const group of resourceGroups.value) {
-      const idx = group.shares.findIndex(s => s.id === share.id)
-      if (idx !== -1) { group.shares[idx] = updated; break }
-    }
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Update failed', description: errorMessage(err), color: 'error' })
-    await loadOwnedShares()
   }
 }
 
@@ -782,12 +767,11 @@ function isExpired(expiresAt: string | null): boolean {
       </div>
     </div>
 
+    <FilesShareEditModal
+      v-model:open="editModalOpen"
+      :share="editingShare"
+      :channel-options="channelOptions ?? []"
+      @updated="onShareUpdated"
+    />
   </div>
-
-  <FilesShareEditModal
-    v-model:open="editModalOpen"
-    :share="editingShare"
-    :channel-options="channelOptions ?? []"
-    @updated="onShareUpdated"
-  />
 </template>

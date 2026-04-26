@@ -64,27 +64,6 @@ async function saveChannelToggle(channel: string, enabled: boolean) {
   }
 }
 
-async function saveChannelConfig(channel: string, patch: Record<string, unknown>) {
-  savingChannel.value = channel
-  const current = getChannelSetting(channel)
-  const merged = { ...(current?.config ?? {}), ...patch }
-  try {
-    const updated = await $fetch<ChannelSetting>(`/api/notifications/settings/${channel}`, {
-      method: 'PUT',
-      body: { enabled: current?.enabled ?? true, config: merged },
-    })
-    const idx = channelSettings.value.findIndex(s => s.channel === channel)
-    if (idx !== -1) channelSettings.value[idx] = updated
-    else channelSettings.value.push(updated)
-  }
-  catch {
-    toast.add({ title: 'Failed to save setting', color: 'error' })
-  }
-  finally {
-    savingChannel.value = null
-  }
-}
-
 async function saveDiscordWebhook(url: string) {
   savingChannel.value = 'discord'
   const current = getChannelSetting('discord')

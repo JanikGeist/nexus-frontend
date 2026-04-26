@@ -94,12 +94,13 @@ function toggleChannel(channel: string, enabled: boolean) {
   }
   else {
     local.value.notifyChannels = local.value.notifyChannels.filter(c => c !== channel)
-    delete rateLimitInputs.value[channel]
+    const { [channel]: _removed, ...rest } = rateLimitInputs.value
+    rateLimitInputs.value = rest
   }
   patch({ notifyChannels: local.value.notifyChannels, notifyRateLimits: currentRateLimits() })
 }
 
-function applyRateLimit(channel: string) {
+function applyRateLimit(_channel: string) {
   patch({ notifyRateLimits: currentRateLimits() })
 }
 

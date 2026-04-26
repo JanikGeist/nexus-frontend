@@ -6,6 +6,7 @@ import type { Folder, FileItem } from '~/composables/files.types'
 const props = defineProps<{
   rootFolderId: string
   accessToken: string
+  mode: 'public' | 'user'
   permissions?: SharePermissions | null
   rootFolderName?: string
   refreshAccessToken?: () => Promise<string>
@@ -39,6 +40,7 @@ const {
 } = useSharedFileBrowser({
   rootFolderId: props.rootFolderId,
   accessToken: props.accessToken,
+  mode: props.mode,
   refreshAccessToken: props.refreshAccessToken,
 })
 

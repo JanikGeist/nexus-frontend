@@ -5,6 +5,8 @@ import { formatBytes, formatDate } from './useFileBrowser'
 export interface SharedFileBrowserConfig {
   rootFolderId: string
   accessToken: string
+  /** 'public' for unauthenticated share links, 'user' for user-to-user shares (requires session). */
+  mode: 'public' | 'user'
   /** Called when a request fails with 401 — should return a fresh access token. */
   refreshAccessToken?: () => Promise<string>
 }
@@ -25,6 +27,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
 
   // Mutable token — updated by refresh logic
   let currentToken = config.accessToken
+  const folderBase = `/api/files/shared/${config.mode}/folders`
 
   // ── State ──────────────────────────────────────────────────────────────────
   const folders = ref<Folder[]>([])
@@ -90,7 +93,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     fileCursor.value = null
     try {
       const folderId = currentFolderId.value
-      const baseUrl = `/api/files/shared/folders/${folderId}`
+      const baseUrl = `${folderBase}/${folderId}`
       const [foldersResult, filesResult] = await Promise.allSettled([
         sharedFetch<FolderPage>(`${baseUrl}/children`),
         sharedFetch<FilePage>(`${baseUrl}/files`),
@@ -121,7 +124,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     try {
       const folderId = currentFolderId.value
       const fp = await sharedFetch<FolderPage>(
-        `/api/files/shared/folders/${folderId}/children?cursor=${folderCursor.value}`,
+        `${folderBase}/${folderId}/children?cursor=${folderCursor.value}`,
       )
       folders.value.push(...fp.items)
       folderCursor.value = fp.nextCursor
@@ -140,7 +143,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     try {
       const folderId = currentFolderId.value
       const filep = await sharedFetch<FilePage>(
-        `/api/files/shared/folders/${folderId}/files?cursor=${fileCursor.value}`,
+        `${folderBase}/${folderId}/files?cursor=${fileCursor.value}`,
       )
       files.value.push(...filep.items)
       fileCursor.value = filep.nextCursor
@@ -173,10 +176,11 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
   async function uploadFile(file: File) {
     const folderId = currentFolderId.value
     uploading.value = true
+    await refreshToken()
     try {
       const qs = new URLSearchParams({ filename: file.name, sizeBytes: String(file.size) })
       const response = await sharedNativeFetch(
-        `/api/files/shared/folders/${folderId}/files?${qs.toString()}`,
+        `${folderBase}/${folderId}/files?${qs.toString()}`,
         {
           method: 'POST',
           headers: {
@@ -205,7 +209,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     const folderId = currentFolderId.value
     try {
       const res = await sharedNativeFetch(
-        `/api/files/shared/folders/${folderId}/files/${file.id}/content`,
+        `${folderBase}/${folderId}/files/${file.id}/content`,
       )
       if (!res.ok) throw new Error(`Download failed: ${res.status}`)
       const blob = await res.blob()
@@ -224,7 +228,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
   async function getDownloadUrl(fileId: string): Promise<string> {
     const folderId = currentFolderId.value
     const res = await sharedNativeFetch(
-      `/api/files/shared/folders/${folderId}/files/${fileId}/content`,
+      `${folderBase}/${folderId}/files/${fileId}/content`,
     )
     if (!res.ok) throw new Error(`Fetch failed: ${res.status}`)
     const blob = await res.blob()
@@ -235,8 +239,9 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
 
   async function moveFile(file: FileItem, targetFolderId: string) {
     const folderId = currentFolderId.value
+    await refreshToken()
     try {
-      await $fetch<FileItem>(`/api/files/shared/folders/${folderId}/files/${file.id}`, {
+      await $fetch<FileItem>(`${folderBase}/${folderId}/files/${file.id}`, {
         method: 'PATCH',
         headers: { 'X-Share-Access-Token': currentToken },
         body: { folderId: targetFolderId },
@@ -247,7 +252,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     catch (err: unknown) {
       if (isUnauthorized(err) && await refreshToken()) {
         try {
-          await $fetch<FileItem>(`/api/files/shared/folders/${folderId}/files/${file.id}`, {
+          await $fetch<FileItem>(`${folderBase}/${folderId}/files/${file.id}`, {
             method: 'PATCH',
             headers: { 'X-Share-Access-Token': currentToken },
             body: { folderId: targetFolderId },
@@ -263,8 +268,9 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
   }
 
   async function moveSubfolder(folder: Folder, targetParentId: string) {
+    await refreshToken()
     try {
-      await $fetch<Folder>(`/api/files/shared/folders/${folder.id}`, {
+      await $fetch<Folder>(`${folderBase}/${folder.id}`, {
         method: 'PATCH',
         headers: { 'X-Share-Access-Token': currentToken },
         body: { parentId: targetParentId },
@@ -275,7 +281,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     catch (err: unknown) {
       if (isUnauthorized(err) && await refreshToken()) {
         try {
-          await $fetch<Folder>(`/api/files/shared/folders/${folder.id}`, {
+          await $fetch<Folder>(`${folderBase}/${folder.id}`, {
             method: 'PATCH',
             headers: { 'X-Share-Access-Token': currentToken },
             body: { parentId: targetParentId },
@@ -294,7 +300,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
   async function fetchSharedChildren(parentId: string | null): Promise<Folder[]> {
     const id = parentId ?? config.rootFolderId
     try {
-      const page = await sharedFetch<FolderPage>(`/api/files/shared/folders/${id}/children`)
+      const page = await sharedFetch<FolderPage>(`${folderBase}/${id}/children`)
       return page.items
     }
     catch {
@@ -307,9 +313,10 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
   async function deleteFile(file: FileItem) {
     const folderId = currentFolderId.value
     deletingId.value = file.id
+    await refreshToken()
     try {
       const res = await sharedNativeFetch(
-        `/api/files/shared/folders/${folderId}/files/${file.id}`,
+        `${folderBase}/${folderId}/files/${file.id}`,
         { method: 'DELETE' },
       )
       if (!res.ok && res.status !== 204) {
@@ -329,8 +336,9 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
 
   async function renameFile(file: FileItem, newName: string) {
     const folderId = currentFolderId.value
+    await refreshToken()
     try {
-      const updated = await $fetch<FileItem>(`/api/files/shared/folders/${folderId}/files/${file.id}`, {
+      const updated = await $fetch<FileItem>(`${folderBase}/${folderId}/files/${file.id}`, {
         method: 'PATCH',
         headers: { 'X-Share-Access-Token': currentToken },
         body: { filename: newName },
@@ -341,7 +349,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     catch (err: unknown) {
       if (isUnauthorized(err) && await refreshToken()) {
         try {
-          const updated = await $fetch<FileItem>(`/api/files/shared/folders/${folderId}/files/${file.id}`, {
+          const updated = await $fetch<FileItem>(`${folderBase}/${folderId}/files/${file.id}`, {
             method: 'PATCH',
             headers: { 'X-Share-Access-Token': currentToken },
             body: { filename: newName },
@@ -360,9 +368,10 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
 
   async function deleteSubfolder(folder: Folder) {
     deletingId.value = folder.id
+    await refreshToken()
     try {
       const res = await sharedNativeFetch(
-        `/api/files/shared/folders/${folder.id}`,
+        `${folderBase}/${folder.id}`,
         { method: 'DELETE' },
       )
       if (!res.ok && res.status !== 204) {
@@ -381,8 +390,9 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
   }
 
   async function renameSubfolder(folder: Folder, newName: string) {
+    await refreshToken()
     try {
-      const updated = await $fetch<Folder>(`/api/files/shared/folders/${folder.id}`, {
+      const updated = await $fetch<Folder>(`${folderBase}/${folder.id}`, {
         method: 'PATCH',
         headers: { 'X-Share-Access-Token': currentToken },
         body: { name: newName },
@@ -393,7 +403,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     catch (err: unknown) {
       if (isUnauthorized(err) && await refreshToken()) {
         try {
-          const updated = await $fetch<Folder>(`/api/files/shared/folders/${folder.id}`, {
+          const updated = await $fetch<Folder>(`${folderBase}/${folder.id}`, {
             method: 'PATCH',
             headers: { 'X-Share-Access-Token': currentToken },
             body: { name: newName },

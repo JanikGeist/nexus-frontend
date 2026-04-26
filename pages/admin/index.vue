@@ -66,6 +66,20 @@ definePageMeta({
           Browse Files
         </UButton>
       </UCard>
+
+      <UCard>
+        <template #header>
+          <h3 class="font-medium">
+            Notifications
+          </h3>
+        </template>
+        <p class="text-sm text-gray-500 mb-4">
+          Send notifications to users or roles
+        </p>
+        <UButton to="/admin/notifications" size="sm">
+          Send Notification
+        </UButton>
+      </UCard>
     </div>
   </div>
 </template>

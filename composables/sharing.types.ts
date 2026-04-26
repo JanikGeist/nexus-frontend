@@ -16,6 +16,11 @@ export interface Share {
   permWrite: boolean
   permDelete: boolean
   permModify: boolean
+  notifyOnUpload: boolean
+  notifyOnDelete: boolean
+  notifyOnModify: boolean
+  notifyChannels: string[]
+  notifyRateLimits: Record<string, number | null>
   expiresAt: string | null
   createdAt: string
   updatedAt: string
@@ -32,6 +37,11 @@ export interface PublicLink {
   permWrite: boolean
   permDelete: boolean
   permModify: boolean
+  notifyOnUpload: boolean
+  notifyOnDelete: boolean
+  notifyOnModify: boolean
+  notifyChannels: string[]
+  notifyRateLimits: Record<string, number | null>
   expiresAt: string | null
   createdAt: string
   updatedAt: string

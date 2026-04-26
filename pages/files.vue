@@ -4,7 +4,6 @@ import {
   listOwnedShares,
   listOwnedLinks,
   getShareAccessToken,
-  updateShare,
   revokeShare,
   updateLink,
   revokeLink,
@@ -56,11 +55,11 @@ async function loadGrantName(index: number) {
     const headers = { 'X-Share-Access-Token': tokenResp.accessToken }
     let name: string | null = null
     if (entry.share.resourceType === 'file') {
-      const file = await $fetch<{ filename: string }>(`/api/files/shared/files/${entry.share.resourceId}`, { headers })
+      const file = await $fetch<{ filename: string }>(`/api/files/shared/user/files/${entry.share.resourceId}`, { headers })
       name = file.filename
     }
     else {
-      const folder = await $fetch<{ name: string }>(`/api/files/shared/folders/${entry.share.resourceId}`, { headers })
+      const folder = await $fetch<{ name: string }>(`/api/files/shared/user/folders/${entry.share.resourceId}`, { headers })
       name = folder.name
     }
     // Fetch owner username (best-effort, uses session JWT)
@@ -109,7 +108,7 @@ async function openShare(entry: GrantEntry) {
     openSharePermissions.value = tokenResp.permissions
     openFileInfo.value = null
     if (entry.share.resourceType === 'file') {
-      openFileInfo.value = await $fetch(`/api/files/shared/files/${entry.share.resourceId}`, {
+      openFileInfo.value = await $fetch(`/api/files/shared/user/files/${entry.share.resourceId}`, {
         headers: { 'X-Share-Access-Token': tokenResp.accessToken },
       })
     }
@@ -131,7 +130,7 @@ function closeSharedView() {
 async function downloadSharedFile(resourceId: string, filename: string, accessToken: string) {
   openFileDownloading.value = true
   try {
-    const res = await fetch(`/api/files/shared/files/${resourceId}/content`, {
+    const res = await fetch(`/api/files/shared/user/files/${resourceId}/content`, {
       headers: { 'X-Share-Access-Token': accessToken },
     })
     if (!res.ok) throw new Error(`Download failed: ${res.status}`)
@@ -160,6 +159,14 @@ function permissionLabels(item: PermHolder): string[] {
   if (item.permDelete) labels.push('Delete')
   return labels
 }
+
+// ── Notification channels ─────────────────────────────────────────────────────
+
+const { data: channelOptions } = await useAsyncData(
+  'notification-channels',
+  () => $fetch<{ channel: string; label: string }[]>('/api/notifications/channels'),
+  { default: () => [] },
+)
 
 // ── My Shares — grouped by resource ──────────────────────────────────────────
 
@@ -251,21 +258,7 @@ async function fetchGroupName(index: number) {
   }
 }
 
-async function handleUpdateShare(share: Share, patch: Partial<{ write: boolean; delete: boolean; modify: boolean }>) {
-  try {
-    const updated = await updateShare(share.id, patch)
-    for (const group of resourceGroups.value) {
-      const idx = group.shares.findIndex(s => s.id === share.id)
-      if (idx !== -1) { group.shares[idx] = updated; break }
-    }
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Update failed', description: errorMessage(err), color: 'error' })
-    await loadOwnedShares()
-  }
-}
-
-async function handleUpdateLink(link: PublicLink, patch: Partial<{ write: boolean; delete: boolean; modify: boolean }>) {
+async function handleUpdateLink(link: PublicLink, patch: Partial<{ write: boolean; delete: boolean; modify: boolean; notifyOnUpload: boolean; notifyOnDelete: boolean; notifyOnModify: boolean }>) {
   try {
     const updated = await updateLink(link.id, patch)
     for (const group of resourceGroups.value) {
@@ -281,6 +274,26 @@ async function handleUpdateLink(link: PublicLink, patch: Partial<{ write: boolea
 
 const revokingShareId = ref<string | null>(null)
 const revokingLinkId = ref<string | null>(null)
+
+// ── Share edit modal ──────────────────────────────────────────────────────────
+
+const editingShare = ref<Share | null>(null)
+const editModalOpen = ref(false)
+
+function openEditModal(share: Share) {
+  editingShare.value = share
+  editModalOpen.value = true
+}
+
+function onShareUpdated(updated: Share) {
+  for (const group of resourceGroups.value) {
+    const idx = group.shares.findIndex(s => s.id === updated.id)
+    if (idx !== -1) { group.shares[idx] = updated; break }
+  }
+  if (editingShare.value?.id === updated.id) {
+    editingShare.value = updated
+  }
+}
 
 async function handleRevokeShare(share: Share) {
   revokingShareId.value = null
@@ -408,6 +421,7 @@ function isExpired(expiresAt: string | null): boolean {
         <FilesSharedFolderBrowser
           :root-folder-id="openShareId"
           :access-token="openShareToken"
+          mode="user"
           :permissions="openSharePermissions"
           :refresh-access-token="() => getShareAccessToken(openShareType, openShareId!).then(r => r.accessToken)"
         />
@@ -565,7 +579,7 @@ function isExpired(expiresAt: string | null): boolean {
             <li
               v-for="share in group.shares"
               :key="share.id"
-              class="py-3"
+              class="py-2.5"
             >
               <!-- Revoke confirmation -->
               <div v-if="revokingShareId === share.id" class="flex items-center justify-between gap-2">
@@ -578,48 +592,47 @@ function isExpired(expiresAt: string | null): boolean {
                 </div>
               </div>
 
-              <!-- Normal state -->
-              <div v-else>
-                <div class="flex items-center gap-3 mb-2">
-                  <UAvatar size="xs" :alt="share.granteeUsername || share.granteeUserId" />
-                  <div class="flex-1 min-w-0">
-                    <p class="text-sm truncate">{{ share.granteeUsername || share.granteeUserId }}</p>
+              <!-- Compact row -->
+              <div v-else class="flex items-center gap-3">
+                <UAvatar size="xs" :alt="share.granteeUsername || share.granteeUserId" />
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm truncate">{{ share.granteeUsername || share.granteeUserId }}</p>
+                  <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
+                    <UBadge size="xs" variant="subtle" color="success">Read</UBadge>
+                    <UBadge v-if="share.permWrite" size="xs" variant="subtle" color="info">Write</UBadge>
+                    <UBadge v-if="share.permModify" size="xs" variant="subtle" color="info">Modify</UBadge>
+                    <UBadge v-if="share.permDelete" size="xs" variant="subtle" color="error">Delete</UBadge>
                     <span
                       v-if="share.expiresAt"
                       class="text-xs flex items-center gap-0.5"
                       :class="isExpired(share.expiresAt) ? 'text-red-500 font-medium' : 'text-amber-500'"
                     >
                       <UIcon name="i-lucide-clock" class="w-3 h-3" />
-                      {{ isExpired(share.expiresAt) ? 'Expired' : `Expires ${new Date(share.expiresAt).toLocaleDateString()}` }}
+                      {{ isExpired(share.expiresAt) ? 'Expired' : new Date(share.expiresAt).toLocaleDateString() }}
                     </span>
-                  </div>
-                  <UButton
-                    size="xs"
-                    variant="ghost"
-                    color="error"
-                    icon="i-lucide-x"
-                    title="Revoke share"
-                    @click="revokingShareId = share.id"
-                  />
-                </div>
-                <div class="space-y-1.5 pl-1">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs text-gray-500">Read</span>
-                    <span class="text-xs text-gray-400 italic">always</span>
-                  </div>
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs text-gray-600 dark:text-gray-400">Write</span>
-                    <USwitch :model-value="share.permWrite" size="xs" @update:model-value="handleUpdateShare(share, { write: $event })" />
-                  </div>
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs text-gray-600 dark:text-gray-400">Modify</span>
-                    <USwitch :model-value="share.permModify" size="xs" @update:model-value="handleUpdateShare(share, { modify: $event })" />
-                  </div>
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs text-gray-600 dark:text-gray-400">Delete</span>
-                    <USwitch :model-value="share.permDelete" size="xs" @update:model-value="handleUpdateShare(share, { delete: $event })" />
+                    <UIcon
+                      v-if="share.notifyOnUpload || share.notifyOnDelete || share.notifyOnModify"
+                      name="i-lucide-bell"
+                      class="w-3 h-3 text-gray-400"
+                      title="Notifications enabled"
+                    />
                   </div>
                 </div>
+                <UButton
+                  size="xs"
+                  variant="ghost"
+                  icon="i-lucide-settings-2"
+                  title="Edit share"
+                  @click="openEditModal(share)"
+                />
+                <UButton
+                  size="xs"
+                  variant="ghost"
+                  color="error"
+                  icon="i-lucide-x"
+                  title="Revoke share"
+                  @click="revokingShareId = share.id"
+                />
               </div>
             </li>
 
@@ -644,6 +657,12 @@ function isExpired(expiresAt: string | null): boolean {
               <div v-else>
                 <div class="flex items-center gap-2 mb-2">
                   <UIcon name="i-lucide-link" class="w-4 h-4 text-gray-400 flex-shrink-0" />
+                  <UIcon
+                    v-if="link.notifyOnUpload || link.notifyOnDelete || link.notifyOnModify"
+                    name="i-lucide-bell"
+                    class="w-3 h-3 text-gray-400 flex-shrink-0"
+                    title="Notifications enabled"
+                  />
                   <input
                     :value="publicLinkUrl(link)"
                     readonly
@@ -709,6 +728,21 @@ function isExpired(expiresAt: string | null): boolean {
                     <span class="text-xs text-gray-600 dark:text-gray-400">Delete</span>
                     <USwitch :model-value="link.permDelete" size="xs" @update:model-value="handleUpdateLink(link, { delete: $event })" />
                   </div>
+                  <div class="pt-1 border-t border-gray-100 dark:border-gray-800 mt-1 space-y-1.5">
+                    <p class="text-xs text-gray-400 font-medium">Notify me when…</p>
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs text-gray-600 dark:text-gray-400">Files uploaded</span>
+                      <USwitch :model-value="link.notifyOnUpload" size="xs" @update:model-value="handleUpdateLink(link, { notifyOnUpload: $event })" />
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs text-gray-600 dark:text-gray-400">Items deleted</span>
+                      <USwitch :model-value="link.notifyOnDelete" size="xs" @update:model-value="handleUpdateLink(link, { notifyOnDelete: $event })" />
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs text-gray-600 dark:text-gray-400">Items renamed/moved</span>
+                      <USwitch :model-value="link.notifyOnModify" size="xs" @update:model-value="handleUpdateLink(link, { notifyOnModify: $event })" />
+                    </div>
+                  </div>
                   <div v-if="link.expiresAt" class="flex items-center gap-0.5 text-xs pt-0.5" :class="isExpired(link.expiresAt) ? 'text-red-500 font-medium' : 'text-amber-500'">
                     <UIcon name="i-lucide-clock" class="w-3 h-3" />
                     {{ isExpired(link.expiresAt) ? 'Expired' : `Expires ${new Date(link.expiresAt).toLocaleDateString()}` }}
@@ -733,5 +767,11 @@ function isExpired(expiresAt: string | null): boolean {
       </div>
     </div>
 
+    <FilesShareEditModal
+      v-model:open="editModalOpen"
+      :share="editingShare"
+      :channel-options="channelOptions ?? []"
+      @updated="onShareUpdated"
+    />
   </div>
 </template>

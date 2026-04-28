@@ -42,6 +42,9 @@ onUnmounted(() => disconnectStream())
             <UButton to="/files" variant="ghost" size="sm">
               Files
             </UButton>
+            <UButton to="/plants" variant="ghost" size="sm">
+              Plants
+            </UButton>
             <ClientOnly>
               <UButton v-if="isAdmin" to="/admin" variant="ghost" size="sm">
                 Admin

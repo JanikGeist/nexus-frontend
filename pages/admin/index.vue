@@ -80,6 +80,20 @@ definePageMeta({
           Send Notification
         </UButton>
       </UCard>
+
+      <UCard>
+        <template #header>
+          <h3 class="font-medium">
+            Firmware
+          </h3>
+        </template>
+        <p class="text-sm text-gray-500 mb-4">
+          Upload and manage device firmware versions
+        </p>
+        <UButton to="/admin/firmware" size="sm">
+          Manage Firmware
+        </UButton>
+      </UCard>
     </div>
   </div>
 </template>

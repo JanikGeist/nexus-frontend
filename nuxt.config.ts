@@ -20,5 +20,9 @@ export default defineNuxtConfig({
     server: {
       origin: 'http://localhost:3000',
     },
+    ssr: {
+      // apexcharts and its Vue wrapper are client-only — exclude from Nitro SSR build
+      external: ['apexcharts', 'vue3-apexcharts'],
+    },
   },
 })

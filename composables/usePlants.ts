@@ -22,10 +22,9 @@ export interface Plant {
 }
 
 export interface Reading {
-  id: string
-  plantId: string
-  humidity: number
-  temperature: number | null
+  deviceId: string
+  deviceType: string
+  fields: Record<string, number>
   recordedAt: string
 }
 

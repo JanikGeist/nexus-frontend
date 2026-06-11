@@ -41,7 +41,7 @@ jobs:
       contents: read
       packages: write
     outputs:
-      image: ${{ steps.meta.outputs.tags }}
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -84,7 +84,8 @@ jobs:
             cd ${{ secrets.VPS_DEPLOY_PATH }}
             git fetch --tags origin
             git checkout ${{ github.ref_name }}
-            export FRONTEND_IMAGE=${{ needs.build-image.outputs.image }}
+            OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+            export FRONTEND_IMAGE=ghcr.io/${OWNER}/nexus-frontend:${{ needs.build-image.outputs.version }}
             docker compose -f compose.yaml -f compose.prod.yaml pull nexus-frontend
             docker compose -f compose.yaml -f compose.prod.yaml up -d --no-build --force-recreate nexus-frontend
             docker image prune -f

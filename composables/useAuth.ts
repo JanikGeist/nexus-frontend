@@ -14,6 +14,7 @@ export interface ServiceEntry {
   slug: string
   label: string
   health_url: string | null
+  url: string | null
 }
 
 interface MeResponse {

@@ -84,7 +84,7 @@ jobs:
             cd ${{ secrets.VPS_DEPLOY_PATH }}
             git fetch --tags origin
             git checkout ${{ github.ref_name }}
-            export FRONTEND_IMAGE=ghcr.io/${{ github.repository_owner }}/nexus-frontend:${{ github.ref_name }}
+            export FRONTEND_IMAGE=${{ needs.build-image.outputs.image }}
             docker compose -f compose.yaml -f compose.prod.yaml pull nexus-frontend
             docker compose -f compose.yaml -f compose.prod.yaml up -d --no-build --force-recreate nexus-frontend
             docker image prune -f

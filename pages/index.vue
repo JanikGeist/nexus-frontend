@@ -60,31 +60,58 @@ watch(services, (list) => {
         No services available.
       </div>
       <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <NuxtLink
-          v-for="service in services"
-          :key="service.slug"
-          :to="`/services/${service.slug}`"
-          class="block"
-        >
-          <UCard class="hover:ring-2 hover:ring-primary-500 transition-shadow cursor-pointer h-full">
-            <template #header>
-              <div class="flex items-center justify-between">
-                <h2 class="font-medium">{{ service.label }}</h2>
-                <span
-                  v-if="service.health_url"
-                  class="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                  :class="{
-                    'bg-green-500': healthStatuses[service.slug] === 'ok',
-                    'bg-red-500': healthStatuses[service.slug] === 'error',
-                    'bg-gray-400': !healthStatuses[service.slug] || healthStatuses[service.slug] === 'unknown',
-                  }"
-                  :title="healthStatuses[service.slug] === 'ok' ? 'Online' : healthStatuses[service.slug] === 'error' ? 'Offline' : 'Checking…'"
-                />
-              </div>
-            </template>
-            <p class="text-sm text-gray-500">{{ service.slug }}</p>
-          </UCard>
-        </NuxtLink>
+        <template v-for="service in services" :key="service.slug">
+          <a
+            v-if="service.url"
+            :href="service.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="block"
+          >
+            <UCard class="hover:ring-2 hover:ring-primary-500 transition-shadow cursor-pointer h-full">
+              <template #header>
+                <div class="flex items-center justify-between">
+                  <h2 class="font-medium">{{ service.label }}</h2>
+                  <span
+                    v-if="service.health_url"
+                    class="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                    :class="{
+                      'bg-green-500': healthStatuses[service.slug] === 'ok',
+                      'bg-red-500': healthStatuses[service.slug] === 'error',
+                      'bg-gray-400': !healthStatuses[service.slug] || healthStatuses[service.slug] === 'unknown',
+                    }"
+                    :title="healthStatuses[service.slug] === 'ok' ? 'Online' : healthStatuses[service.slug] === 'error' ? 'Offline' : 'Checking…'"
+                  />
+                </div>
+              </template>
+              <p class="text-sm text-gray-500">{{ service.slug }}</p>
+            </UCard>
+          </a>
+          <NuxtLink
+            v-else
+            :to="`/services/${service.slug}`"
+            class="block"
+          >
+            <UCard class="hover:ring-2 hover:ring-primary-500 transition-shadow cursor-pointer h-full">
+              <template #header>
+                <div class="flex items-center justify-between">
+                  <h2 class="font-medium">{{ service.label }}</h2>
+                  <span
+                    v-if="service.health_url"
+                    class="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                    :class="{
+                      'bg-green-500': healthStatuses[service.slug] === 'ok',
+                      'bg-red-500': healthStatuses[service.slug] === 'error',
+                      'bg-gray-400': !healthStatuses[service.slug] || healthStatuses[service.slug] === 'unknown',
+                    }"
+                    :title="healthStatuses[service.slug] === 'ok' ? 'Online' : healthStatuses[service.slug] === 'error' ? 'Offline' : 'Checking…'"
+                  />
+                </div>
+              </template>
+              <p class="text-sm text-gray-500">{{ service.slug }}</p>
+            </UCard>
+          </NuxtLink>
+        </template>
       </div>
     </template>
   </div>

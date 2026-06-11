@@ -9,6 +9,7 @@ interface ServiceEntryFull {
   label: string
   min_role: string
   health_url: string | null
+  url: string | null
   created_at: string
 }
 
@@ -35,10 +36,10 @@ const showCreateModal = ref(false)
 const editingEntry = ref<ServiceEntryFull | null>(null)
 const saving = ref(false)
 
-const form = ref({ slug: '', label: '', min_role: 'ROLE_USER', health_url: '' })
+const form = ref({ slug: '', label: '', min_role: 'ROLE_USER', health_url: '', url: '' })
 
 function resetForm() {
-  form.value = { slug: '', label: '', min_role: 'ROLE_USER', health_url: '' }
+  form.value = { slug: '', label: '', min_role: 'ROLE_USER', health_url: '', url: '' }
 }
 
 async function fetchEntries() {
@@ -64,7 +65,7 @@ function openCreate() {
 }
 
 function openEdit(entry: ServiceEntryFull) {
-  form.value = { slug: entry.slug, label: entry.label, min_role: entry.min_role, health_url: entry.health_url ?? '' }
+  form.value = { slug: entry.slug, label: entry.label, min_role: entry.min_role, health_url: entry.health_url ?? '', url: entry.url ?? '' }
   editingEntry.value = entry
   showCreateModal.value = true
 }
@@ -77,6 +78,7 @@ async function saveEntry() {
       label: form.value.label,
       min_role: form.value.min_role,
       health_url: form.value.health_url || null,
+      url: form.value.url || null,
     }
     if (editingEntry.value) {
       await $fetch(`/api/user/service-entries/${editingEntry.value.id}`, {
@@ -120,6 +122,7 @@ const columns = [
   { accessorKey: 'label', header: 'Label' },
   { accessorKey: 'min_role', header: 'Min Role' },
   { accessorKey: 'health_url', header: 'Health URL' },
+  { accessorKey: 'url', header: 'URL' },
   { id: 'actions', header: '' },
 ]
 
@@ -165,6 +168,12 @@ onMounted(fetchEntries)
         </div>
         <span v-else class="text-xs text-gray-400">—</span>
       </template>
+      <template #url-cell="{ row }">
+        <a v-if="row.original.url" :href="row.original.url" target="_blank" rel="noopener noreferrer" class="text-xs text-primary-500 hover:underline truncate max-w-xs block">
+          {{ row.original.url }}
+        </a>
+        <span v-else class="text-xs text-gray-400">—</span>
+      </template>
       <template #actions-cell="{ row }">
         <div class="flex gap-1">
           <UButton size="xs" variant="ghost" @click="openEdit(row.original)">
@@ -197,6 +206,9 @@ onMounted(fetchEntries)
             </UFormField>
             <UFormField label="Health URL" hint="Optional — public path to the /health endpoint">
               <UInput v-model="form.health_url" placeholder="/api/svc-a/health" />
+            </UFormField>
+            <UFormField label="URL" hint="Optional — direct link shown on the dashboard card">
+              <UInput v-model="form.url" placeholder="https://ha.nexusofconstructs.de" />
             </UFormField>
             <div class="flex gap-2 pt-2">
               <UButton type="submit" :loading="saving">

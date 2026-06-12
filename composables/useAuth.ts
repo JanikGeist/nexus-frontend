@@ -72,9 +72,13 @@ export function useAuth() {
   }
 
   async function logout(): Promise<void> {
-    const { authBaseUrl } = useRuntimeConfig().public
-    const rd = encodeURIComponent(`${window.location.origin}/login`)
-    window.location.replace(`${authBaseUrl}/oauth2/sign_out?rd=${rd}`)
+    const { authBaseUrl, oidcLogoutUrl } = useRuntimeConfig().public
+    // Chain both logouts: /oauth2/sign_out clears the proxy session cookie,
+    // then rd sends the browser to Keycloak's end-session endpoint so the SSO
+    // session dies too — otherwise the next login completes silently.
+    const postLogout = encodeURIComponent(`${window.location.origin}/login`)
+    const keycloakLogout = `${oidcLogoutUrl}?client_id=oauth2-proxy&post_logout_redirect_uri=${postLogout}`
+    window.location.replace(`${authBaseUrl}/oauth2/sign_out?rd=${encodeURIComponent(keycloakLogout)}`)
   }
 
   function invalidateAuth(): void {

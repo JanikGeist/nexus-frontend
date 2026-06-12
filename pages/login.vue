@@ -3,7 +3,9 @@ definePageMeta({
   layout: false,
 })
 
-const loginUrl = '/auth/login?frontend_id=frontend_test&redirect_uri=%2F'
+const { authBaseUrl } = useRuntimeConfig().public
+const origin = useRequestURL().origin
+const loginUrl = `${authBaseUrl}/oauth2/sign_in?rd=${encodeURIComponent(`${origin}/`)}`
 </script>
 
 <template>

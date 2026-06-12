@@ -9,6 +9,14 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
 
+  runtimeConfig: {
+    public: {
+      // Base URL of the OAuth2 Proxy login domain.
+      // Override in production: NUXT_PUBLIC_AUTH_BASE_URL=https://login.nexusofconstructs.de
+      authBaseUrl: 'http://login.nexus.localhost',
+    },
+  },
+
   devServer: {
     port: 3000,
     host: '0.0.0.0',

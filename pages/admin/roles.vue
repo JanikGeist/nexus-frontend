@@ -9,12 +9,6 @@ interface Role {
   description: string | null
 }
 
-interface HierarchyEntry {
-  id: number
-  parentRole: string
-  childRole: string
-}
-
 const toast = useToast()
 
 // --- Roles ---
@@ -89,84 +83,8 @@ const roleColumns = [
   { id: 'actions', header: '' },
 ]
 
-// --- Role Hierarchy ---
-const hierarchyLoading = ref(true)
-const hierarchyError = ref<string | null>(null)
-const hierarchyEntries = ref<HierarchyEntry[]>([])
-
-async function fetchHierarchy() {
-  hierarchyLoading.value = true
-  hierarchyError.value = null
-  try {
-    const data = await $fetch<{ entries: HierarchyEntry[] }>('/api/auth/role-hierarchy')
-    hierarchyEntries.value = data.entries
-  }
-  catch (err: unknown) {
-    const e = err as { data?: { error?: string }; message?: string }
-    hierarchyError.value = e?.data?.error ?? e?.message ?? 'Failed to load hierarchy'
-  }
-  finally {
-    hierarchyLoading.value = false
-  }
-}
-
-const showHierarchyModal = ref(false)
-const hierarchySaving = ref(false)
-const hierarchyForm = ref({ parentRole: '', childRole: '' })
-
-const roleNames = computed(() => roles.value.map(r => r.name))
-
-function openAddRule() {
-  hierarchyForm.value = { parentRole: '', childRole: '' }
-  showHierarchyModal.value = true
-}
-
-async function createHierarchyEntry() {
-  hierarchySaving.value = true
-  hierarchyError.value = null
-  try {
-    await $fetch('/api/auth/role-hierarchy', {
-      method: 'POST',
-      body: {
-        parentRole: hierarchyForm.value.parentRole,
-        childRole: hierarchyForm.value.childRole,
-      },
-    })
-    toast.add({ title: 'Hierarchy rule added', color: 'success' })
-    showHierarchyModal.value = false
-    await fetchHierarchy()
-  }
-  catch (err: unknown) {
-    const e = err as { data?: { error?: string }; message?: string }
-    hierarchyError.value = e?.data?.error ?? e?.message ?? 'Failed to add rule'
-  }
-  finally {
-    hierarchySaving.value = false
-  }
-}
-
-async function deleteHierarchyEntry(entry: HierarchyEntry) {
-  if (!confirm(`Remove rule "${entry.parentRole} → ${entry.childRole}"?`)) return
-  try {
-    await $fetch(`/api/auth/role-hierarchy/${entry.id}`, { method: 'DELETE' })
-    toast.add({ title: 'Rule removed', color: 'success' })
-    await fetchHierarchy()
-  }
-  catch (err: unknown) {
-    toast.add({ title: (err as { data?: { error?: string } })?.data?.error ?? 'Failed to remove rule', color: 'error' })
-  }
-}
-
-const hierarchyColumns = [
-  { accessorKey: 'parentRole', header: 'Role' },
-  { id: 'arrow', header: '' },
-  { accessorKey: 'childRole', header: 'Implies' },
-  { id: 'actions', header: '' },
-]
-
 onMounted(() => {
   fetchRoles()
-  fetchHierarchy()
 })
 </script>
 
@@ -209,47 +127,8 @@ onMounted(() => {
       </UTable>
     </div>
 
-    <!-- Role Hierarchy -->
-    <div>
-      <div class="flex items-center justify-between mb-6">
-        <div>
-          <h2 class="text-xl font-bold">
-            Role Hierarchy
-          </h2>
-          <p class="text-sm text-gray-500 mt-0.5">
-            When a user has the left role, they automatically receive the right role in their JWT.
-          </p>
-        </div>
-        <UButton size="sm" @click="openAddRule">
-          Add Rule
-        </UButton>
-      </div>
-
-      <UAlert v-if="hierarchyError" color="error" :title="hierarchyError" class="mb-4" />
-
-      <UTable :data="hierarchyEntries" :columns="hierarchyColumns" :loading="hierarchyLoading">
-        <template #parentRole-cell="{ row }">
-          <UBadge variant="subtle" color="primary">
-            {{ row.original.parentRole }}
-          </UBadge>
-        </template>
-        <template #arrow-cell>
-          <UIcon name="i-lucide-arrow-right" class="text-gray-400" />
-        </template>
-        <template #childRole-cell="{ row }">
-          <UBadge variant="subtle">
-            {{ row.original.childRole }}
-          </UBadge>
-        </template>
-        <template #actions-cell="{ row }">
-          <div class="flex justify-end">
-            <UButton size="xs" variant="ghost" color="error" @click="deleteHierarchyEntry(row.original)">
-              Remove
-            </UButton>
-          </div>
-        </template>
-      </UTable>
-    </div>
+    <!-- Role hierarchy is managed in Keycloak via composite roles
+         (Realm roles -> role -> Associated roles). -->
 
     <!-- Create Role Modal -->
     <UModal v-model:open="showCreateModal" title="New Role" description="Create a new application role">
@@ -274,37 +153,5 @@ onMounted(() => {
       </template>
     </UModal>
 
-    <!-- Add Hierarchy Rule Modal -->
-    <UModal v-model:open="showHierarchyModal" title="Add Hierarchy Rule" description="Define which role implies another">
-      <template #body>
-        <form class="space-y-4" @submit.prevent="createHierarchyEntry">
-          <UAlert v-if="hierarchyError" color="error" :title="hierarchyError" />
-          <UFormField label="Role (parent)" required hint="Having this role...">
-            <USelect
-              v-model="hierarchyForm.parentRole"
-              :items="roleNames"
-              required
-              placeholder="Select role"
-            />
-          </UFormField>
-          <UFormField label="Implies (child)" required hint="...also grants this role">
-            <USelect
-              v-model="hierarchyForm.childRole"
-              :items="roleNames"
-              required
-              placeholder="Select role"
-            />
-          </UFormField>
-          <div class="flex justify-end gap-2 pt-2">
-            <UButton variant="ghost" @click="showHierarchyModal = false">
-              Cancel
-            </UButton>
-            <UButton type="submit" :loading="hierarchySaving">
-              Add Rule
-            </UButton>
-          </div>
-        </form>
-      </template>
-    </UModal>
   </div>
 </template>

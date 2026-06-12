@@ -28,24 +28,9 @@ const loading = ref(false)
 const error = ref<string | null>(null)
 const authChecked = ref(false)
 
-function buildAuthUrl(path: string, params: Record<string, string>): string {
-  const qs = new URLSearchParams(params).toString()
-  return `${path}?${qs}`
-}
-
 export function useAuth() {
   const isAuthenticated = computed(() => user.value !== null)
   const isAdmin = computed(() => user.value?.roles.includes('ROLE_ADMIN') ?? false)
-
-  async function tryRefresh(): Promise<boolean> {
-    try {
-      await $fetch('/auth/refresh', { redirect: 'manual' })
-      return true
-    }
-    catch {
-      return false
-    }
-  }
 
   async function fetchMe(): Promise<void> {
     loading.value = true
@@ -75,14 +60,9 @@ export function useAuth() {
   async function ensureAuth(): Promise<void> {
     if (authChecked.value && user.value) return
 
+    // Session refresh is handled transparently by oauth2-proxy — a 401 here
+    // simply means the session is gone and the user must sign in again.
     await fetchMe()
-
-    if (!user.value) {
-      const refreshed = await tryRefresh()
-      if (refreshed) {
-        await fetchMe()
-      }
-    }
 
     authChecked.value = true
 
@@ -92,11 +72,9 @@ export function useAuth() {
   }
 
   async function logout(): Promise<void> {
-    const url = buildAuthUrl('/auth/logout', {
-      frontend_id: 'frontend_test',
-      redirect_uri: '/login',
-    })
-    window.location.replace(url)
+    const { authBaseUrl } = useRuntimeConfig().public
+    const rd = encodeURIComponent(`${window.location.origin}/login`)
+    window.location.replace(`${authBaseUrl}/oauth2/sign_out?rd=${rd}`)
   }
 
   function invalidateAuth(): void {

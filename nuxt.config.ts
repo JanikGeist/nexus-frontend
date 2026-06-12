@@ -14,6 +14,10 @@ export default defineNuxtConfig({
       // Base URL of the OAuth2 Proxy login domain.
       // Override in production: NUXT_PUBLIC_AUTH_BASE_URL=https://login.nexusofconstructs.de
       authBaseUrl: 'http://login.nexus.localhost',
+      // Keycloak end-session endpoint, used to terminate the SSO session on
+      // logout (chained after /oauth2/sign_out). Override in production:
+      // NUXT_PUBLIC_OIDC_LOGOUT_URL=https://auth.nexusofconstructs.de/realms/nexus/protocol/openid-connect/logout
+      oidcLogoutUrl: 'http://keycloak.localhost/realms/nexus/protocol/openid-connect/logout',
     },
   },
 

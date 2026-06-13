@@ -19,7 +19,7 @@ export function useDevices() {
     loading.value = true
     error.value = null
     try {
-      devices.value = await $fetch<Device[]>('/api/devices')
+      devices.value = await $fetch<Device[]>('/api/plants/devices')
     } catch (err: unknown) {
       error.value = extractMessage(err)
     } finally {
@@ -28,7 +28,7 @@ export function useDevices() {
   }
 
   async function registerDevice(name: string, offlineAfterMinutes?: number): Promise<Device> {
-    return $fetch<Device>('/api/devices', {
+    return $fetch<Device>('/api/plants/devices', {
       method: 'POST',
       body: { name, offlineAfterMinutes },
     })
@@ -38,11 +38,11 @@ export function useDevices() {
     id: string,
     data: Partial<{ name: string; offlineAfterMinutes: number }>,
   ): Promise<Device> {
-    return $fetch<Device>(`/api/devices/${id}`, { method: 'PUT', body: data })
+    return $fetch<Device>(`/api/plants/devices/${id}`, { method: 'PUT', body: data })
   }
 
   async function deleteDevice(id: string): Promise<void> {
-    await $fetch(`/api/devices/${id}`, { method: 'DELETE' })
+    await $fetch(`/api/plants/devices/${id}`, { method: 'DELETE' })
   }
 
   function isOnline(device: Device): boolean {

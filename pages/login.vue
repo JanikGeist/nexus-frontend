@@ -4,8 +4,31 @@ definePageMeta({
 })
 
 const { authBaseUrl } = useRuntimeConfig().public
-const origin = useRequestURL().origin
-const loginUrl = `${authBaseUrl}/oauth2/sign_in?rd=${encodeURIComponent(`${origin}/`)}`
+const url = useRequestURL()
+const origin = url.origin
+
+// Honour a same-site ?rd= return target (e.g. arriving from ha.<domain> when
+// logged out) so the user lands back where they came from after signing in.
+// Restricted to the current registrable domain to prevent open redirects;
+// oauth2-proxy enforces its own whitelist too, so this is defence-in-depth.
+function safeReturnTo(rd: unknown): string {
+  if (typeof rd !== 'string' || !rd) return `${origin}/`
+  try {
+    const target = new URL(rd)
+    if (target.protocol !== 'https:' && target.protocol !== 'http:') return `${origin}/`
+    const base = url.hostname.split('.').slice(-2).join('.')
+    if (target.hostname === url.hostname || target.hostname.endsWith(`.${base}`)) {
+      return target.toString()
+    }
+  }
+  catch {
+    // rd is not a valid absolute URL — fall through to the default
+  }
+  return `${origin}/`
+}
+
+const returnTo = safeReturnTo(useRoute().query.rd)
+const loginUrl = `${authBaseUrl}/oauth2/sign_in?rd=${encodeURIComponent(returnTo)}`
 </script>
 
 <template>

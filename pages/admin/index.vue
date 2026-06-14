@@ -94,6 +94,20 @@ definePageMeta({
           Manage Firmware
         </UButton>
       </UCard>
+
+      <UCard>
+        <template #header>
+          <h3 class="font-medium">
+            API Documentation
+          </h3>
+        </template>
+        <p class="text-sm text-gray-500 mb-4">
+          Browse service endpoints and payload schemas
+        </p>
+        <UButton to="/admin/api-docs" size="sm">
+          View API Docs
+        </UButton>
+      </UCard>
     </div>
   </div>
 </template>

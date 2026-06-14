@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@nuxt/ui": "^3",
+    "@scalar/api-reference": "^1.46.4",
     "apexcharts": "^5.10.6",
     "nuxt": "^3.17",
     "uqr": "^0.1.2",

@@ -1,2 +1,15 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
+
+/*
+ * Scalar's API reference stylesheet (loaded on /admin/api-docs) ships a global
+ * `body { background-color: var(--scalar-background-1) }` rule that bleeds its
+ * theme onto the entire frontend and persists across SPA navigation. The Scalar
+ * viewer paints its own background via `.scalar-app`, so that body rule is only
+ * a side effect. Re-assert the app background with higher specificity (`html body`
+ * beats `body`) using Nuxt UI's own token, so it wins regardless of CSS load
+ * order and still tracks the light/dark color mode.
+ */
+html body {
+  background-color: var(--ui-bg);
+}

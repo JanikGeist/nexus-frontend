@@ -204,6 +204,55 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     }
   }
 
+  /** Upload several files sequentially, reloading once and reporting a summary. */
+  async function uploadFiles(filesToUpload: File[]) {
+    if (!filesToUpload.length) return
+    const folderId = currentFolderId.value
+    uploading.value = true
+    await refreshToken()
+    let succeeded = 0
+    const failed: string[] = []
+    try {
+      for (const file of filesToUpload) {
+        try {
+          const qs = new URLSearchParams({ filename: file.name, sizeBytes: String(file.size) })
+          const response = await sharedNativeFetch(
+            `${folderBase}/${folderId}/files?${qs.toString()}`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': file.type || 'application/octet-stream',
+              },
+              body: file,
+            },
+          )
+          if (!response.ok) {
+            const body = await response.json().catch(() => ({})) as { message?: string }
+            throw new Error(body.message ?? `Upload failed with status ${response.status}`)
+          }
+          succeeded++
+        }
+        catch {
+          failed.push(file.name)
+        }
+      }
+      await loadItems()
+      if (succeeded) {
+        toast.add({ title: `Uploaded ${succeeded} file${succeeded !== 1 ? 's' : ''}`, color: 'success' })
+      }
+      if (failed.length) {
+        toast.add({
+          title: `Failed to upload ${failed.length} file${failed.length !== 1 ? 's' : ''}`,
+          description: failed.join(', '),
+          color: 'error',
+        })
+      }
+    }
+    finally {
+      uploading.value = false
+    }
+  }
+
   // ── Download ───────────────────────────────────────────────────────────────
   async function downloadFile(file: FileItem) {
     const folderId = currentFolderId.value
@@ -438,6 +487,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     loadMoreFolders,
     loadMoreFiles,
     uploadFile,
+    uploadFiles,
     uploading,
     downloadFile,
     getDownloadUrl,

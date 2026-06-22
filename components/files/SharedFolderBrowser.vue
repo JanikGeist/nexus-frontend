@@ -242,7 +242,6 @@ function handlePreviewMove(file: FileItem) {
 }
 
 // ── Upload (picker + drop zone → verify dialog) ──────────────────────────────
-const uploadInput = ref<HTMLInputElement | null>(null)
 const dragCounter = ref(0)
 const isDragOver = computed(() => dragCounter.value > 0 && canWrite.value)
 
@@ -316,21 +315,25 @@ function onDrop(e: DragEvent) {
     <!-- Toolbar -->
     <div class="mb-4 flex items-center gap-2">
       <template v-if="canWrite">
-        <input
-          ref="uploadInput"
-          type="file"
-          multiple
-          class="hidden"
-          @change="(e) => { stageFiles((e.target as HTMLInputElement).files); (e.target as HTMLInputElement).value = '' }"
-        >
-        <UButton
-          size="sm"
-          icon="i-lucide-upload"
-          :loading="uploading"
-          @click="uploadInput?.click()"
-        >
-          Upload
-        </UButton>
+        <!-- Native label opens the picker on all browsers/mobile (no JS .click()) -->
+        <label class="contents">
+          <input
+            type="file"
+            multiple
+            class="sr-only"
+            :disabled="uploading"
+            @change="(e) => { stageFiles((e.target as HTMLInputElement).files); (e.target as HTMLInputElement).value = '' }"
+          >
+          <UButton
+            as="span"
+            size="sm"
+            icon="i-lucide-upload"
+            :loading="uploading"
+            class="cursor-pointer"
+          >
+            Upload
+          </UButton>
+        </label>
       </template>
       <div class="flex-1" />
       <div class="flex border border-gray-200 dark:border-gray-700 rounded-md overflow-hidden">

@@ -27,7 +27,7 @@ const {
   goRoot,
   loadMoreFolders,
   loadMoreFiles,
-  uploadFile,
+  uploadFiles,
   downloadFile,
   getDownloadUrl,
   deleteFile,
@@ -241,10 +241,37 @@ function handlePreviewMove(file: FileItem) {
   handleMoveFile(file)
 }
 
-// ── Upload (drop zone) ─────────────────────────────────────────────────────
+// ── Upload (picker + drop zone → verify dialog) ──────────────────────────────
 const uploadInput = ref<HTMLInputElement | null>(null)
 const dragCounter = ref(0)
 const isDragOver = computed(() => dragCounter.value > 0 && canWrite.value)
+
+// Files selected (via picker or drop) awaiting confirmation in the dialog.
+const stagedFiles = ref<File[]>([])
+const uploadModalOpen = ref(false)
+
+function stageFiles(list: FileList | null | undefined) {
+  if (!canWrite.value || !list?.length) return
+  stagedFiles.value = Array.from(list)
+  uploadModalOpen.value = true
+}
+
+function removeStaged(index: number) {
+  stagedFiles.value = stagedFiles.value.filter((_, i) => i !== index)
+  if (!stagedFiles.value.length) uploadModalOpen.value = false
+}
+
+function handleUploadModalOpen(open: boolean) {
+  uploadModalOpen.value = open
+  if (!open) stagedFiles.value = []
+}
+
+async function confirmUpload() {
+  if (!stagedFiles.value.length) return
+  await uploadFiles(stagedFiles.value)
+  stagedFiles.value = []
+  uploadModalOpen.value = false
+}
 
 function onDragEnter(e: DragEvent) {
   if (!canWrite.value || !e.dataTransfer?.types.includes('Files')) return
@@ -254,10 +281,7 @@ function onDragLeave() { dragCounter.value = Math.max(0, dragCounter.value - 1) 
 function onDrop(e: DragEvent) {
   e.preventDefault()
   dragCounter.value = 0
-  if (!canWrite.value) return
-  const dropped = e.dataTransfer?.files
-  if (!dropped?.length) return
-  for (const file of dropped) uploadFile(file)
+  stageFiles(e.dataTransfer?.files)
 }
 </script>
 
@@ -295,8 +319,9 @@ function onDrop(e: DragEvent) {
         <input
           ref="uploadInput"
           type="file"
+          multiple
           class="hidden"
-          @change="(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) { uploadFile(f); (e.target as HTMLInputElement).value = '' } }"
+          @change="(e) => { stageFiles((e.target as HTMLInputElement).files); (e.target as HTMLInputElement).value = '' }"
         >
         <UButton
           size="sm"
@@ -428,6 +453,15 @@ function onDrop(e: DragEvent) {
       @rename="renameFile"
       @move="handlePreviewMove"
       @delete="handlePreviewDelete"
+    />
+
+    <FilesUploadConfirmModal
+      :open="uploadModalOpen"
+      :files="stagedFiles"
+      :uploading="uploading"
+      @update:open="handleUploadModalOpen"
+      @remove="removeStaged"
+      @confirm="confirmUpload"
     />
   </div>
 </template>

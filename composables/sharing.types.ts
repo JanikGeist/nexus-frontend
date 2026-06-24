@@ -21,6 +21,7 @@ export interface Share {
   notifyOnModify: boolean
   notifyChannels: string[]
   notifyRateLimits: Record<string, number | null>
+  message: string | null
   expiresAt: string | null
   createdAt: string
   updatedAt: string
@@ -42,6 +43,7 @@ export interface PublicLink {
   notifyOnModify: boolean
   notifyChannels: string[]
   notifyRateLimits: Record<string, number | null>
+  message: string | null
   expiresAt: string | null
   createdAt: string
   updatedAt: string

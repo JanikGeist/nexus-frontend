@@ -258,7 +258,7 @@ async function fetchGroupName(index: number) {
   }
 }
 
-async function handleUpdateLink(link: PublicLink, patch: Partial<{ write: boolean; delete: boolean; modify: boolean; notifyOnUpload: boolean; notifyOnDelete: boolean; notifyOnModify: boolean }>) {
+async function handleUpdateLink(link: PublicLink, patch: Partial<{ write: boolean; delete: boolean; modify: boolean; notifyOnUpload: boolean; notifyOnDelete: boolean; notifyOnModify: boolean; message: string | null }>) {
   try {
     const updated = await updateLink(link.id, patch)
     for (const group of resourceGroups.value) {
@@ -274,6 +274,20 @@ async function handleUpdateLink(link: PublicLink, patch: Partial<{ write: boolea
 
 const revokingShareId = ref<string | null>(null)
 const revokingLinkId = ref<string | null>(null)
+
+// ── Public link message editing ─────────────────────────────────────────────
+const linkMessageDrafts = ref<Record<string, string>>({})
+
+function linkMessageValue(link: PublicLink): string {
+  return linkMessageDrafts.value[link.id] ?? link.message ?? ''
+}
+
+async function saveLinkMessage(link: PublicLink) {
+  const draft = (linkMessageDrafts.value[link.id] ?? link.message ?? '').trim()
+  await handleUpdateLink(link, { message: draft || null })
+  const { [link.id]: _removed, ...rest } = linkMessageDrafts.value
+  linkMessageDrafts.value = rest
+}
 
 // ── Share edit modal ──────────────────────────────────────────────────────────
 
@@ -741,6 +755,30 @@ function isExpired(expiresAt: string | null): boolean {
                     <div class="flex items-center justify-between">
                       <span class="text-xs text-gray-600 dark:text-gray-400">Items renamed/moved</span>
                       <USwitch :model-value="link.notifyOnModify" size="xs" @update:model-value="handleUpdateLink(link, { notifyOnModify: $event })" />
+                    </div>
+                  </div>
+                  <div class="pt-1 border-t border-gray-100 dark:border-gray-800 mt-1 space-y-1.5">
+                    <p class="text-xs text-gray-400 font-medium">Message</p>
+                    <UTextarea
+                      :model-value="linkMessageValue(link)"
+                      :rows="2"
+                      size="xs"
+                      class="w-full text-xs"
+                      placeholder="Shown to anyone who opens this link…"
+                      @update:model-value="(v: string) => { linkMessageDrafts[link.id] = v }"
+                    />
+                    <div class="flex items-center gap-2">
+                      <UButton size="xs" variant="soft" @click="saveLinkMessage(link)">
+                        Save
+                      </UButton>
+                      <UButton
+                        v-if="linkMessageValue(link)"
+                        size="xs"
+                        variant="ghost"
+                        icon="i-lucide-x"
+                        title="Clear message"
+                        @click="linkMessageDrafts[link.id] = ''; saveLinkMessage(link)"
+                      />
                     </div>
                   </div>
                   <div v-if="link.expiresAt" class="flex items-center gap-0.5 text-xs pt-0.5" :class="isExpired(link.expiresAt) ? 'text-red-500 font-medium' : 'text-amber-500'">

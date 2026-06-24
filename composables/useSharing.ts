@@ -27,10 +27,11 @@ export async function createShare(
   permissions: { write?: boolean; delete?: boolean; modify?: boolean },
   expiresAt?: string | null,
   notifyPrefs?: NotificationPrefs,
+  message?: string | null,
 ): Promise<Share> {
   return $fetch<Share>('/api/sharing/shares', {
     method: 'POST',
-    body: { resourceType, resourceId, granteeUsername, ...permissions, ...(expiresAt !== undefined ? { expiresAt } : {}), ...notifyPrefs },
+    body: { resourceType, resourceId, granteeUsername, ...permissions, ...(expiresAt !== undefined ? { expiresAt } : {}), ...notifyPrefs, ...(message ? { message } : {}) },
   })
 }
 
@@ -53,7 +54,7 @@ export async function listOwnedShares(): Promise<Share[]> {
 
 export async function updateShare(
   id: string,
-  patch: { write?: boolean; delete?: boolean; modify?: boolean; expiresAt?: string | null } & NotificationPrefs,
+  patch: { write?: boolean; delete?: boolean; modify?: boolean; expiresAt?: string | null; message?: string | null } & NotificationPrefs,
 ): Promise<Share> {
   return $fetch<Share>(`/api/sharing/shares/${id}`, { method: 'PATCH', body: patch })
 }
@@ -85,10 +86,11 @@ export async function createLink(
   permissions: { write?: boolean; delete?: boolean; modify?: boolean },
   expiresAt?: string | null,
   notifyPrefs?: NotificationPrefs,
+  message?: string | null,
 ): Promise<PublicLink> {
   return $fetch<PublicLink>('/api/sharing/links', {
     method: 'POST',
-    body: { resourceType, resourceId, ...permissions, ...(expiresAt !== undefined ? { expiresAt } : {}), ...notifyPrefs },
+    body: { resourceType, resourceId, ...permissions, ...(expiresAt !== undefined ? { expiresAt } : {}), ...notifyPrefs, ...(message ? { message } : {}) },
   })
 }
 
@@ -106,7 +108,7 @@ export async function listOwnedLinks(): Promise<PublicLink[]> {
 
 export async function updateLink(
   id: string,
-  patch: { write?: boolean; delete?: boolean; modify?: boolean; expiresAt?: string | null; notifyOnUpload?: boolean; notifyOnDelete?: boolean; notifyOnModify?: boolean; notifyChannels?: string[]; notifyRateLimits?: Record<string, number | null> },
+  patch: { write?: boolean; delete?: boolean; modify?: boolean; expiresAt?: string | null; message?: string | null; notifyOnUpload?: boolean; notifyOnDelete?: boolean; notifyOnModify?: boolean; notifyChannels?: string[]; notifyRateLimits?: Record<string, number | null> },
 ): Promise<PublicLink> {
   return $fetch<PublicLink>(`/api/sharing/links/${id}`, { method: 'PATCH', body: patch })
 }
@@ -118,6 +120,7 @@ export async function revokeLink(id: string): Promise<void> {
 export async function resolvePublicLink(token: string): Promise<{
   resourceType: string
   resourceId: string
+  message: string | null
   expiresAt: string | null
   permissions: { read: boolean; write: boolean; delete: boolean; modify: boolean }
 }> {

@@ -26,6 +26,7 @@ interface LocalState {
   notifyOnModify: boolean
   notifyChannels: string[]
   expiresAt: string
+  message: string
 }
 
 const local = ref<LocalState | null>(null)
@@ -66,6 +67,7 @@ watch(() => props.share, (share) => {
     notifyOnModify: share.notifyOnModify,
     notifyChannels: [...share.notifyChannels],
     expiresAt: share.expiresAt ? share.expiresAt.slice(0, 16) : '',
+    message: share.message ?? '',
   }
   rateLimitInputs.value = {}
   for (const ch of share.notifyChannels) {
@@ -107,6 +109,11 @@ function applyRateLimit(_channel: string) {
 function saveExpiry() {
   if (!local.value) return
   patch({ expiresAt: local.value.expiresAt || null })
+}
+
+function saveMessage() {
+  if (!local.value) return
+  patch({ message: local.value.message.trim() || null })
 }
 
 const notifyActive = computed(() =>
@@ -178,6 +185,33 @@ const notifyActive = computed(() =>
               icon="i-lucide-x"
               title="Clear expiry"
               @click="local.expiresAt = ''; saveExpiry()"
+            />
+          </div>
+        </div>
+
+        <USeparator />
+
+        <!-- Message -->
+        <div class="space-y-1.5">
+          <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">Message</p>
+          <UTextarea
+            v-model="local.message"
+            :rows="3"
+            size="sm"
+            class="w-full"
+            placeholder="Add a note for the recipient…"
+          />
+          <div class="flex items-center gap-2">
+            <UButton size="sm" variant="soft" @click="saveMessage">
+              Save
+            </UButton>
+            <UButton
+              v-if="local.message"
+              size="sm"
+              variant="ghost"
+              icon="i-lucide-x"
+              title="Clear message"
+              @click="local.message = ''; saveMessage()"
             />
           </div>
         </div>

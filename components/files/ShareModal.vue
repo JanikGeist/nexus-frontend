@@ -33,6 +33,7 @@ const tabItems = [
 const usernameInput = ref('')
 const newPerms = ref({ write: false, delete: false, modify: false })
 const newExpiry = ref('')
+const newMessage = ref('')
 const sharing = ref(false)
 const newNotify = ref({ notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false })
 const newNotifyChannels = ref<string[]>([])
@@ -77,11 +78,13 @@ async function addShare() {
       newPerms.value,
       newExpiry.value || null,
       { ...newNotify.value, notifyChannels: newNotifyChannels.value, notifyRateLimits: rateLimitsFromInputs(newNotifyRateLimitInputs.value) },
+      newMessage.value.trim() || null,
     )
     toast.add({ title: `Shared with ${username}`, color: 'success' })
     usernameInput.value = ''
     newPerms.value = { write: false, delete: false, modify: false }
     newExpiry.value = ''
+    newMessage.value = ''
     newNotify.value = { notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false }
     newNotifyChannels.value = []
     newNotifyRateLimitInputs.value = {}
@@ -98,6 +101,7 @@ async function addShare() {
 
 const linkPerms = ref({ write: false, delete: false, modify: false })
 const linkExpiry = ref('')
+const linkMessage = ref('')
 const linkNotify = ref({ notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false })
 const linkNotifyChannels = ref<string[]>([])
 const linkNotifyRateLimitInputs = ref<Record<string, { count: string; period: 'hour' | 'day' }>>({})
@@ -120,9 +124,11 @@ async function handleCreateLink() {
       linkPerms.value,
       linkExpiry.value || null,
       { ...linkNotify.value, notifyChannels: linkNotifyChannels.value, notifyRateLimits: rateLimitsFromInputs(linkNotifyRateLimitInputs.value) },
+      linkMessage.value.trim() || null,
     )
     linkPerms.value = { write: false, delete: false, modify: false }
     linkExpiry.value = ''
+    linkMessage.value = ''
     linkNotify.value = { notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false }
     linkNotifyChannels.value = []
     linkNotifyRateLimitInputs.value = {}
@@ -185,8 +191,10 @@ watch(() => props.open, (open) => {
     usernameInput.value = ''
     newPerms.value = { write: false, delete: false, modify: false }
     newExpiry.value = ''
+    newMessage.value = ''
     linkPerms.value = { write: false, delete: false, modify: false }
     linkExpiry.value = ''
+    linkMessage.value = ''
     linkNotify.value = { notifyOnUpload: false, notifyOnDelete: true, notifyOnModify: false }
     linkNotifyChannels.value = []
     linkNotifyRateLimitInputs.value = {}
@@ -247,6 +255,15 @@ watch(() => props.open, (open) => {
         <div>
           <label class="block text-xs text-gray-500 mb-1">Expiry (optional)</label>
           <UInput v-model="newExpiry" type="datetime-local" size="sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-500 mb-1">Message (optional)</label>
+          <UTextarea
+            v-model="newMessage"
+            class="w-full"
+            :rows="3"
+            placeholder="Add a note for the recipient…"
+          />
         </div>
         <div class="pt-2 border-t border-gray-200 dark:border-gray-700 space-y-2">
           <p class="text-xs font-medium text-gray-600 dark:text-gray-300">Notify me when…</p>
@@ -311,6 +328,15 @@ watch(() => props.open, (open) => {
         <div>
           <label class="block text-xs text-gray-500 mb-1">Expiry (optional)</label>
           <UInput v-model="linkExpiry" type="datetime-local" size="sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-500 mb-1">Message (optional)</label>
+          <UTextarea
+            v-model="linkMessage"
+            class="w-full"
+            :rows="3"
+            placeholder="Shown to anyone who opens this link…"
+          />
         </div>
         <div class="pt-2 border-t border-gray-200 dark:border-gray-700 space-y-2">
           <p class="text-xs font-medium text-gray-600 dark:text-gray-300">Notify me when…</p>

@@ -20,7 +20,7 @@ type Status = 'loading' | 'ready' | 'expired' | 'not-found' | 'error'
 const status = ref<Status>('loading')
 const errorDetail = ref('')
 const accessData = ref<AccessTokenResponse | null>(null)
-const linkMeta = ref<{ expiresAt: string | null } | null>(null)
+const linkMeta = ref<{ message: string | null; expiresAt: string | null } | null>(null)
 
 // File metadata if resourceType === 'file'
 const fileInfo = ref<{ filename: string; contentType: string; sizeBytes: string } | null>(null)
@@ -193,6 +193,12 @@ function isExpired(expiresAt: string | null): boolean {
               Expires {{ new Date(linkMeta.expiresAt).toLocaleDateString() }}
             </span>
           </div>
+          <div
+            v-if="linkMeta?.message"
+            class="mb-4 p-4 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700"
+          >
+            <p class="text-sm text-gray-800 dark:text-gray-100 whitespace-pre-wrap">{{ linkMeta.message }}</p>
+          </div>
           <UCard>
             <template #header>
               <!-- Image preview -->
@@ -246,6 +252,12 @@ function isExpired(expiresAt: string | null): boolean {
               <UIcon name="i-lucide-clock" class="w-3 h-3" />
               Expires {{ new Date(linkMeta.expiresAt).toLocaleDateString() }}
             </span>
+          </div>
+          <div
+            v-if="linkMeta?.message"
+            class="mb-4 p-4 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700"
+          >
+            <p class="text-sm text-gray-800 dark:text-gray-100 whitespace-pre-wrap">{{ linkMeta.message }}</p>
           </div>
           <FilesSharedFolderBrowser
             :root-folder-id="accessData.resourceId"

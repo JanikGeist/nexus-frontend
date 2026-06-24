@@ -77,16 +77,20 @@ watch(() => props.share, (share) => {
 
 // ── Save helpers ──────────────────────────────────────────────────────────────
 
-async function patch(data: Parameters<typeof updateShare>[1]) {
-  if (!props.share) return
+async function patch(data: Parameters<typeof updateShare>[1]): Promise<boolean> {
+  if (!props.share) return false
   try {
     const updated = await updateShare(props.share.id, data)
     emit('updated', updated)
+    return true
   }
   catch (err: unknown) {
     toast.add({ title: 'Update failed', description: errorMessage(err), color: 'error' })
+    return false
   }
 }
+
+const messageSaving = ref(false)
 
 function toggleChannel(channel: string, enabled: boolean) {
   if (!local.value) return
@@ -111,9 +115,12 @@ function saveExpiry() {
   patch({ expiresAt: local.value.expiresAt || null })
 }
 
-function saveMessage() {
+async function saveMessage() {
   if (!local.value) return
-  patch({ message: local.value.message.trim() || null })
+  messageSaving.value = true
+  const ok = await patch({ message: local.value.message.trim() || null })
+  messageSaving.value = false
+  if (ok) toast.add({ title: 'Message saved', color: 'success' })
 }
 
 const notifyActive = computed(() =>
@@ -194,15 +201,9 @@ const notifyActive = computed(() =>
         <!-- Message -->
         <div class="space-y-1.5">
           <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">Message</p>
-          <UTextarea
-            v-model="local.message"
-            :rows="3"
-            size="sm"
-            class="w-full"
-            placeholder="Add a note for the recipient…"
-          />
+          <RichTextEditor v-model="local.message" />
           <div class="flex items-center gap-2">
-            <UButton size="sm" variant="soft" @click="saveMessage">
+            <UButton size="sm" variant="soft" :loading="messageSaving" icon="i-lucide-check" @click="saveMessage">
               Save
             </UButton>
             <UButton
@@ -211,6 +212,7 @@ const notifyActive = computed(() =>
               variant="ghost"
               icon="i-lucide-x"
               title="Clear message"
+              :disabled="messageSaving"
               @click="local.message = ''; saveMessage()"
             />
           </div>

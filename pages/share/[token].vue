@@ -193,12 +193,8 @@ function isExpired(expiresAt: string | null): boolean {
               Expires {{ new Date(linkMeta.expiresAt).toLocaleDateString() }}
             </span>
           </div>
-          <div
-            v-if="linkMeta?.message"
-            class="mb-4 p-4 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700"
-          >
-            <p class="text-sm text-gray-800 dark:text-gray-100 whitespace-pre-wrap">{{ linkMeta.message }}</p>
-          </div>
+          <!-- eslint-disable-next-line vue/no-v-html -- sanitized via sanitizeMessageHtml -->
+          <div v-if="linkMeta?.message" class="message-render mb-4 p-4 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 text-sm text-gray-800 dark:text-gray-100" v-html="sanitizeMessageHtml(linkMeta.message)" />
           <UCard>
             <template #header>
               <!-- Image preview -->
@@ -253,12 +249,8 @@ function isExpired(expiresAt: string | null): boolean {
               Expires {{ new Date(linkMeta.expiresAt).toLocaleDateString() }}
             </span>
           </div>
-          <div
-            v-if="linkMeta?.message"
-            class="mb-4 p-4 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700"
-          >
-            <p class="text-sm text-gray-800 dark:text-gray-100 whitespace-pre-wrap">{{ linkMeta.message }}</p>
-          </div>
+          <!-- eslint-disable-next-line vue/no-v-html -- sanitized via sanitizeMessageHtml -->
+          <div v-if="linkMeta?.message" class="message-render mb-4 p-4 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 text-sm text-gray-800 dark:text-gray-100" v-html="sanitizeMessageHtml(linkMeta.message)" />
           <FilesSharedFolderBrowser
             :root-folder-id="accessData.resourceId"
             :access-token="accessData.accessToken"

@@ -275,18 +275,35 @@ async function handleUpdateLink(link: PublicLink, patch: Partial<{ write: boolea
 const revokingShareId = ref<string | null>(null)
 const revokingLinkId = ref<string | null>(null)
 
-// ── Public link message editing ─────────────────────────────────────────────
-const linkMessageDrafts = ref<Record<string, string>>({})
+// ── Public link message editing (popup) ─────────────────────────────────────
+const messageModalOpen = ref(false)
+const messageModalLink = ref<PublicLink | null>(null)
+const messageSaving = ref(false)
 
-function linkMessageValue(link: PublicLink): string {
-  return linkMessageDrafts.value[link.id] ?? link.message ?? ''
+function openMessageModal(link: PublicLink) {
+  messageModalLink.value = link
+  messageModalOpen.value = true
 }
 
-async function saveLinkMessage(link: PublicLink) {
-  const draft = (linkMessageDrafts.value[link.id] ?? link.message ?? '').trim()
-  await handleUpdateLink(link, { message: draft || null })
-  const { [link.id]: _removed, ...rest } = linkMessageDrafts.value
-  linkMessageDrafts.value = rest
+async function saveLinkMessage(html: string) {
+  const link = messageModalLink.value
+  if (!link) return
+  messageSaving.value = true
+  try {
+    const updated = await updateLink(link.id, { message: html.trim() || null })
+    for (const group of resourceGroups.value) {
+      const idx = group.links.findIndex(l => l.id === link.id)
+      if (idx !== -1) { group.links[idx] = updated; break }
+    }
+    toast.add({ title: 'Message saved', color: 'success' })
+    messageModalOpen.value = false
+  }
+  catch (err: unknown) {
+    toast.add({ title: 'Update failed', description: errorMessage(err), color: 'error' })
+  }
+  finally {
+    messageSaving.value = false
+  }
 }
 
 // ── Share edit modal ──────────────────────────────────────────────────────────
@@ -758,28 +775,19 @@ function isExpired(expiresAt: string | null): boolean {
                     </div>
                   </div>
                   <div class="pt-1 border-t border-gray-100 dark:border-gray-800 mt-1 space-y-1.5">
-                    <p class="text-xs text-gray-400 font-medium">Message</p>
-                    <UTextarea
-                      :model-value="linkMessageValue(link)"
-                      :rows="2"
-                      size="xs"
-                      class="w-full text-xs"
-                      placeholder="Shown to anyone who opens this link…"
-                      @update:model-value="(v: string) => { linkMessageDrafts[link.id] = v }"
-                    />
-                    <div class="flex items-center gap-2">
-                      <UButton size="xs" variant="soft" @click="saveLinkMessage(link)">
-                        Save
-                      </UButton>
+                    <div class="flex items-center justify-between">
+                      <p class="text-xs text-gray-400 font-medium">Message</p>
                       <UButton
-                        v-if="linkMessageValue(link)"
                         size="xs"
                         variant="ghost"
-                        icon="i-lucide-x"
-                        title="Clear message"
-                        @click="linkMessageDrafts[link.id] = ''; saveLinkMessage(link)"
-                      />
+                        :icon="link.message ? 'i-lucide-pencil' : 'i-lucide-plus'"
+                        @click="openMessageModal(link)"
+                      >
+                        {{ link.message ? 'Edit' : 'Add' }}
+                      </UButton>
                     </div>
+                    <!-- eslint-disable-next-line vue/no-v-html -- sanitized via sanitizeMessageHtml -->
+                    <div v-if="link.message" class="message-render text-xs text-gray-600 dark:text-gray-300 rounded bg-gray-50 dark:bg-gray-800/50 px-2 py-1.5" v-html="sanitizeMessageHtml(link.message)" />
                   </div>
                   <div v-if="link.expiresAt" class="flex items-center gap-0.5 text-xs pt-0.5" :class="isExpired(link.expiresAt) ? 'text-red-500 font-medium' : 'text-amber-500'">
                     <UIcon name="i-lucide-clock" class="w-3 h-3" />
@@ -810,6 +818,14 @@ function isExpired(expiresAt: string | null): boolean {
       :share="editingShare"
       :channel-options="channelOptions ?? []"
       @updated="onShareUpdated"
+    />
+
+    <FilesShareMessageModal
+      v-model:open="messageModalOpen"
+      :initial="messageModalLink?.message ?? null"
+      :saving="messageSaving"
+      title="Link message"
+      @save="saveLinkMessage"
     />
   </div>
 </template>

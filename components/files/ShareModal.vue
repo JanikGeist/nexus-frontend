@@ -258,12 +258,7 @@ watch(() => props.open, (open) => {
         </div>
         <div>
           <label class="block text-xs text-gray-500 mb-1">Message (optional)</label>
-          <UTextarea
-            v-model="newMessage"
-            class="w-full"
-            :rows="3"
-            placeholder="Add a note for the recipient…"
-          />
+          <RichTextEditor v-model="newMessage" />
         </div>
         <div class="pt-2 border-t border-gray-200 dark:border-gray-700 space-y-2">
           <p class="text-xs font-medium text-gray-600 dark:text-gray-300">Notify me when…</p>
@@ -331,12 +326,7 @@ watch(() => props.open, (open) => {
         </div>
         <div>
           <label class="block text-xs text-gray-500 mb-1">Message (optional)</label>
-          <UTextarea
-            v-model="linkMessage"
-            class="w-full"
-            :rows="3"
-            placeholder="Shown to anyone who opens this link…"
-          />
+          <RichTextEditor v-model="linkMessage" />
         </div>
         <div class="pt-2 border-t border-gray-200 dark:border-gray-700 space-y-2">
           <p class="text-xs font-medium text-gray-600 dark:text-gray-300">Notify me when…</p>

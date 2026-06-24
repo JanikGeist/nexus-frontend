@@ -13,3 +13,30 @@
 html body {
   background-color: var(--ui-bg);
 }
+
+/*
+ * Rendered share messages (sanitized rich text). Tailwind's preflight strips
+ * default emphasis/margin styling, so re-assert the inline formatting the editor
+ * produces (bold / italic / underline / paragraph spacing). Inline `color` from
+ * the editor's colour picker is carried on the element's style attribute.
+ */
+.message-render strong,
+.message-render b {
+  font-weight: 600;
+}
+.message-render em,
+.message-render i {
+  font-style: italic;
+}
+.message-render u {
+  text-decoration: underline;
+}
+.message-render s {
+  text-decoration: line-through;
+}
+.message-render p {
+  margin: 0;
+}
+.message-render p + p {
+  margin-top: 0.5rem;
+}

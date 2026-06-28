@@ -1,9 +1,19 @@
 import { ref, computed, watch } from 'vue'
-import type { Folder, FileItem, FolderStackEntry, FolderPage, FilePage } from './files.types'
+import type { Folder, FileItem, FolderStackEntry, FolderPage, FilePage, FileType } from './files.types'
 
 export interface FileBrowserConfig {
   mode: 'user' | 'admin'
   userId?: string
+}
+
+// Builds the `?folderId=...&type=...` query string for a file listing request.
+// `all` (the default filter) is omitted so the URL stays clean.
+function fileQuery(folderId: string | null, type?: FileType): string {
+  const params = new URLSearchParams()
+  if (folderId) params.set('folderId', folderId)
+  if (type && type !== 'all') params.set('type', type)
+  const qs = params.toString()
+  return qs ? `?${qs}` : ''
 }
 
 function buildUrls(config: FileBrowserConfig) {
@@ -11,8 +21,8 @@ function buildUrls(config: FileBrowserConfig) {
     return {
       rootFolders: () => '/api/files/folders/root',
       childFolders: (id: string) => `/api/files/folders/${id}/children`,
-      files: (folderId: string | null) =>
-        folderId ? `/api/files/files?folderId=${folderId}` : '/api/files/files',
+      files: (folderId: string | null, type?: FileType) =>
+        `/api/files/files${fileQuery(folderId, type)}`,
       createFolder: () => '/api/files/folders',
       patchFolder: (id: string) => `/api/files/folders/${id}`,
       deleteFolder: (id: string) => `/api/files/folders/${id}`,
@@ -32,10 +42,8 @@ function buildUrls(config: FileBrowserConfig) {
   return {
     rootFolders: () => `/api/files/admin/users/${uid}/folders/root`,
     childFolders: (id: string) => `/api/files/admin/users/${uid}/folders/${id}/children`,
-    files: (folderId: string | null) =>
-      folderId
-        ? `/api/files/admin/users/${uid}/files?folderId=${folderId}`
-        : `/api/files/admin/users/${uid}/files`,
+    files: (folderId: string | null, type?: FileType) =>
+      `/api/files/admin/users/${uid}/files${fileQuery(folderId, type)}`,
     createFolder: () => `/api/files/admin/users/${uid}/folders`,
     patchFolder: (id: string) => `/api/files/admin/folders/${id}`,
     deleteFolder: (id: string) => `/api/files/admin/folders/${id}`,
@@ -100,6 +108,23 @@ export function useFileBrowser(config: FileBrowserConfig) {
     if (import.meta.client) localStorage.setItem('files:view', v)
   })
 
+  // File-type filter — persisted to localStorage; applied server-side
+  const fileType = ref<FileType>(
+    import.meta.client
+      ? ((localStorage.getItem('files:type') as FileType) ?? 'all')
+      : 'all',
+  )
+  watch(fileType, v => {
+    if (import.meta.client) localStorage.setItem('files:type', v)
+  })
+
+  // Change the filter and reload the current folder from the server.
+  function setFileType(t: FileType) {
+    if (t === fileType.value) return
+    fileType.value = t
+    loadItems()
+  }
+
   // ── Computed ───────────────────────────────────────────────────────────────
   const currentFolderId = computed(() => folderStack.value.at(-1)?.id ?? null)
   const hasMoreFolders = computed(() => folderCursor.value !== null)
@@ -117,7 +142,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
         $fetch<FolderPage>(
           folderId ? urls.childFolders(folderId) : urls.rootFolders(),
         ),
-        $fetch<FilePage>(urls.files(folderId)),
+        $fetch<FilePage>(urls.files(folderId, fileType.value)),
       ])
       folders.value = fp.items
       folderCursor.value = fp.nextCursor
@@ -155,7 +180,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
     loadingMore.value = true
     try {
       const folderId = currentFolderId.value
-      const base = urls.files(folderId)
+      const base = urls.files(folderId, fileType.value)
       const sep = base.includes('?') ? '&' : '?'
       const filep = await $fetch<FilePage>(`${base}${sep}cursor=${fileCursor.value}`)
       files.value.push(...filep.items)
@@ -416,6 +441,8 @@ export function useFileBrowser(config: FileBrowserConfig) {
     creatingFolder,
     deletingId,
     view,
+    fileType,
+    setFileType,
     canUpload,
 
     // Computed

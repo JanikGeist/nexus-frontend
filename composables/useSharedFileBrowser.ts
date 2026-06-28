@@ -1,5 +1,5 @@
-import { ref, computed } from 'vue'
-import type { Folder, FileItem, FolderStackEntry, FolderPage, FilePage } from './files.types'
+import { ref, computed, watch } from 'vue'
+import type { Folder, FileItem, FolderStackEntry, FolderPage, FilePage, FileType } from './files.types'
 import { formatBytes, formatDate } from './useFileBrowser'
 
 export interface SharedFileBrowserConfig {
@@ -39,6 +39,25 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
   const deletingId = ref<string | null>(null)
   const folderCursor = ref<string | null>(null)
   const fileCursor = ref<string | null>(null)
+
+  // File-type filter — persisted to localStorage; applied server-side
+  const fileType = ref<FileType>(
+    import.meta.client
+      ? ((localStorage.getItem('shared:type') as FileType) ?? 'all')
+      : 'all',
+  )
+  watch(fileType, v => {
+    if (import.meta.client) localStorage.setItem('shared:type', v)
+  })
+  // Appends `?type=`/`&type=` to a list URL when a filter is active.
+  const typeParam = (sep: '?' | '&') =>
+    fileType.value !== 'all' ? `${sep}type=${fileType.value}` : ''
+
+  function setFileType(t: FileType) {
+    if (t === fileType.value) return
+    fileType.value = t
+    loadItems()
+  }
 
   // ── Computed ───────────────────────────────────────────────────────────────
   const currentFolderId = computed(() => folderStack.value.at(-1)?.id ?? config.rootFolderId)
@@ -96,7 +115,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
       const baseUrl = `${folderBase}/${folderId}`
       const [foldersResult, filesResult] = await Promise.allSettled([
         sharedFetch<FolderPage>(`${baseUrl}/children`),
-        sharedFetch<FilePage>(`${baseUrl}/files`),
+        sharedFetch<FilePage>(`${baseUrl}/files${typeParam('?')}`),
       ])
       if (foldersResult.status === 'fulfilled') {
         folders.value = foldersResult.value.items
@@ -143,7 +162,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     try {
       const folderId = currentFolderId.value
       const filep = await sharedFetch<FilePage>(
-        `${folderBase}/${folderId}/files?cursor=${fileCursor.value}`,
+        `${folderBase}/${folderId}/files?cursor=${fileCursor.value}${typeParam('&')}`,
       )
       files.value.push(...filep.items)
       fileCursor.value = filep.nextCursor
@@ -490,6 +509,8 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     loading,
     loadingMore,
     deletingId,
+    fileType,
+    setFileType,
     currentFolderId,
     hasMoreFolders,
     hasMoreFiles,

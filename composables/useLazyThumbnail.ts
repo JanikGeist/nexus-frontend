@@ -3,7 +3,8 @@ import type { Ref } from 'vue'
 
 export function useLazyThumbnail(
   fileId: Ref<string>,
-  isImage: Ref<boolean>,
+  // Whether this item has a server-side thumbnail (images and videos do).
+  enabled: Ref<boolean>,
   fetcher: (id: string) => Promise<string>,
 ) {
   const el = ref<HTMLElement | null>(null)
@@ -13,7 +14,7 @@ export function useLazyThumbnail(
   let observer: IntersectionObserver | null = null
 
   function observe() {
-    if (!el.value || !isImage.value) return
+    if (!el.value || !enabled.value) return
     if (typeof IntersectionObserver === 'undefined') return
 
     observer = new IntersectionObserver(
@@ -46,7 +47,7 @@ export function useLazyThumbnail(
     observer?.disconnect()
     observer = null
     thumbnailUrl.value = null
-    if (newEl && isImage.value) observe()
+    if (newEl && enabled.value) observe()
   })
 
   // Re-observe if the file changes (e.g. list is refreshed)
@@ -54,7 +55,7 @@ export function useLazyThumbnail(
     observer?.disconnect()
     observer = null
     thumbnailUrl.value = null
-    if (el.value && isImage.value) observe()
+    if (el.value && enabled.value) observe()
   })
 
   onBeforeUnmount(() => {

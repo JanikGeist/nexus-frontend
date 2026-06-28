@@ -30,6 +30,7 @@ const {
   uploadFiles,
   downloadFile,
   getDownloadUrl,
+  getVideoUrl,
   getThumbnailUrl,
   deleteFile,
   renameFile,
@@ -222,23 +223,34 @@ async function handleBulkDownload() {
   finally { bulkWorking.value = false }
 }
 
-// ── Gallery preview ────────────────────────────────────────────────────────
+// ── Media preview (image modal + video player) ──────────────────────────────
 const previewOpen = ref(false)
 const previewFile = ref<FileItem | null>(null)
 const galleryImages = computed(() => files.value.filter(f => f.contentType.startsWith('image/')))
 
+const videoPreviewOpen = ref(false)
+const videoPreviewFile = ref<FileItem | null>(null)
+
 function handlePreview(file: FileItem) {
-  previewFile.value = file
-  previewOpen.value = true
+  if (file.contentType.startsWith('video/')) {
+    videoPreviewFile.value = file
+    videoPreviewOpen.value = true
+  }
+  else {
+    previewFile.value = file
+    previewOpen.value = true
+  }
 }
 
 function handlePreviewDelete(file: FileItem) {
   previewOpen.value = false
+  videoPreviewOpen.value = false
   handleDeleteFile(file)
 }
 
 function handlePreviewMove(file: FileItem) {
   previewOpen.value = false
+  videoPreviewOpen.value = false
   handleMoveFile(file)
 }
 
@@ -453,6 +465,21 @@ function onDrop(e: DragEvent) {
       :can-delete="canDelete"
       :show-share="false"
       @update:open="previewOpen = $event"
+      @download="downloadFile"
+      @rename="renameFile"
+      @move="handlePreviewMove"
+      @delete="handlePreviewDelete"
+    />
+
+    <FilesVideoPreviewModal
+      :open="videoPreviewOpen"
+      :file="videoPreviewFile"
+      :video-url-fetcher="getVideoUrl"
+      :can-rename="canModify"
+      :can-move="canModify"
+      :can-delete="canDelete"
+      :show-share="false"
+      @update:open="videoPreviewOpen = $event"
       @download="downloadFile"
       @rename="renameFile"
       @move="handlePreviewMove"

@@ -30,6 +30,16 @@ const previewUrl = ref<string | null>(null)
 // Shared folder name for breadcrumb
 const sharedFolderName = ref<string | undefined>(undefined)
 
+// Direct content URL for inline video playback. A <video> element can't send
+// the access token in a header, so it travels as a `shareToken` query param
+// (keeps native range requests / seeking working).
+const videoSrc = computed(() => {
+  const d = accessData.value
+  if (!d || d.resourceType !== 'file') return null
+  if (!fileInfo.value?.contentType.startsWith('video/')) return null
+  return `/api/files/shared/public/files/${d.resourceId}/content?shareToken=${encodeURIComponent(d.accessToken)}`
+})
+
 onMounted(async () => {
   try {
     linkMeta.value = await resolvePublicLink(token)
@@ -197,8 +207,12 @@ function isExpired(expiresAt: string | null): boolean {
           <div v-if="linkMeta?.message" class="message-render mb-4 p-4 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 text-sm text-gray-800 dark:text-gray-100" v-html="sanitizeMessageHtml(linkMeta.message)" />
           <UCard>
             <template #header>
+              <!-- Video player -->
+              <div v-if="videoSrc" class="mb-4 rounded overflow-hidden bg-black">
+                <video :src="videoSrc" controls class="max-h-96 w-full" />
+              </div>
               <!-- Image preview -->
-              <div v-if="previewUrl" class="mb-4 rounded overflow-hidden bg-gray-100 dark:bg-gray-800">
+              <div v-else-if="previewUrl" class="mb-4 rounded overflow-hidden bg-gray-100 dark:bg-gray-800">
                 <img
                   :src="previewUrl"
                   :alt="fileInfo.filename"

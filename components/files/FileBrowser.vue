@@ -279,31 +279,43 @@ async function handleBulkDownload() {
   }
 }
 
-// ── Gallery preview ────────────────────────────────────────────────────────
+// ── Media preview (image modal + video player) ──────────────────────────────
 const previewOpen = ref(false)
 const previewFile = ref<FileItem | null>(null)
 const galleryImages = computed(() => files.value.filter(f => f.contentType.startsWith('image/')))
 const previewCanModify = computed(() => !props.readonly)
 
+const videoPreviewOpen = ref(false)
+const videoPreviewFile = ref<FileItem | null>(null)
+
 function handlePreview(file: FileItem) {
-  previewFile.value = file
-  previewOpen.value = true
+  if (file.contentType.startsWith('video/')) {
+    videoPreviewFile.value = file
+    videoPreviewOpen.value = true
+  }
+  else {
+    previewFile.value = file
+    previewOpen.value = true
+  }
 }
 
 // Delete/move/share from inside the preview: close the fullscreen preview first
 // so its overlay doesn't sit above the confirmation/picker modals.
 function handlePreviewDelete(file: FileItem) {
   previewOpen.value = false
+  videoPreviewOpen.value = false
   handleDeleteFile(file)
 }
 
 function handlePreviewMove(file: FileItem) {
   previewOpen.value = false
+  videoPreviewOpen.value = false
   handleMoveFile(file)
 }
 
 function handlePreviewShare(file: FileItem) {
   previewOpen.value = false
+  videoPreviewOpen.value = false
   handleShareFile(file)
 }
 
@@ -491,6 +503,22 @@ function onDrop(e: DragEvent) {
       :can-delete="previewCanModify"
       :show-share="previewCanModify"
       @update:open="previewOpen = $event"
+      @download="downloadFile"
+      @rename="renameFile"
+      @move="handlePreviewMove"
+      @share="handlePreviewShare"
+      @delete="handlePreviewDelete"
+    />
+
+    <FilesVideoPreviewModal
+      :open="videoPreviewOpen"
+      :file="videoPreviewFile"
+      :video-url-fetcher="getDownloadUrl"
+      :can-rename="previewCanModify"
+      :can-move="previewCanModify"
+      :can-delete="previewCanModify"
+      :show-share="previewCanModify"
+      @update:open="videoPreviewOpen = $event"
       @download="downloadFile"
       @rename="renameFile"
       @move="handlePreviewMove"

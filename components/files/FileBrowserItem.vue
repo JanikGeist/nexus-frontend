@@ -18,6 +18,8 @@ const props = defineProps<{
   canMove?: boolean;
   canDelete?: boolean;
   showShare?: boolean;
+  /** Whether folders offer "Download as zip" (off for shared browsers). Defaults to on. */
+  canDownloadFolder?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -160,6 +162,10 @@ const resolvedCanRename = computed(() => props.canRename ?? !props.readonly);
 const resolvedCanMove = computed(() => props.canMove ?? !props.readonly);
 const resolvedCanDelete = computed(() => props.canDelete ?? !props.readonly);
 const resolvedShowShare = computed(() => props.showShare ?? !props.readonly);
+// Folder zip download is available everywhere except where explicitly disabled (shared browsers).
+const resolvedCanDownloadFolder = computed(
+  () => props.canDownloadFolder !== false,
+);
 
 // ── Dropdown actions (grid view) ──────────────────────────────────────────────
 
@@ -171,6 +177,12 @@ const dropdownItems = computed(() => {
     items.push({
       label: "Download",
       icon: "i-lucide-download",
+      onSelect: () => emit("download"),
+    });
+  } else if (resolvedCanDownloadFolder.value) {
+    items.push({
+      label: "Download as zip",
+      icon: "i-lucide-folder-down",
       onSelect: () => emit("download"),
     });
   }
@@ -456,6 +468,14 @@ function handleThumbnailClick(e: MouseEvent) {
           icon="i-lucide-download"
           :loading="deleting"
           title="Download"
+          @click.stop="emit('download')"
+        />
+        <UButton
+          v-else-if="resolvedCanDownloadFolder"
+          size="xs"
+          variant="ghost"
+          icon="i-lucide-folder-down"
+          title="Download as zip"
           @click.stop="emit('download')"
         />
         <UButton

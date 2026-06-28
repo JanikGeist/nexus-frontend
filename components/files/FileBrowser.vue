@@ -57,6 +57,7 @@ const {
   createFolder,
   uploadFiles,
   downloadFile,
+  downloadFolderZip,
   getDownloadUrl,
   getThumbnailUrl,
   deleteFile,
@@ -476,6 +477,7 @@ function onDrop(e: DragEvent) {
       @delete-folder="handleDeleteFolder"
       @delete-file="handleDeleteFile"
       @download="downloadFile"
+      @download-folder="downloadFolderZip"
       @rename-file="renameFile"
       @rename-folder="renameFolder"
       @move-file="handleMoveFile"

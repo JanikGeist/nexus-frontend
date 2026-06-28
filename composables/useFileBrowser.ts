@@ -40,6 +40,7 @@ function buildUrls(config: FileBrowserConfig) {
       patchFolder: (id: string) => `/api/files/folders/${id}`,
       deleteFolder: (id: string) => `/api/files/folders/${id}`,
       downloadUrl: (id: string) => `/api/files/files/${id}/download-url`,
+      folderZip: (id: string) => `/api/files/folders/${id}/download`,
       thumbnail: (id: string) => `/api/files/files/${id}/thumbnail`,
       patchFile: (id: string) => `/api/files/files/${id}`,
       deleteFile: (id: string) => `/api/files/files/${id}`,
@@ -62,6 +63,7 @@ function buildUrls(config: FileBrowserConfig) {
     patchFolder: (id: string) => `/api/files/admin/folders/${id}`,
     deleteFolder: (id: string) => `/api/files/admin/folders/${id}`,
     downloadUrl: (id: string) => `/api/files/admin/files/${id}/download-url`,
+    folderZip: (id: string) => `/api/files/admin/folders/${id}/download`,
     thumbnail: (id: string) => `/api/files/admin/files/${id}/thumbnail`,
     patchFile: (id: string) => `/api/files/admin/files/${id}`,
     deleteFile: (id: string) => `/api/files/admin/files/${id}`,
@@ -362,6 +364,13 @@ export function useFileBrowser(config: FileBrowserConfig) {
     return downloadUrl;
   }
 
+  // Streams the folder's contents as a zip. The endpoint is cookie-authed and
+  // sets Content-Disposition: attachment, so a plain navigation downloads it —
+  // no blob round-trip (the zip is never held in memory).
+  function downloadFolderZip(folder: Folder) {
+    window.open(urls.folderZip(folder.id), '_blank')
+  }
+
   // Thumbnails are cookie-authed same-origin URLs, so <img> can load them
   // directly — no blob round-trip, and the browser caches them natively.
   function getThumbnailUrl(id: string): Promise<string> {
@@ -577,6 +586,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
     createFolder,
     uploadFiles,
     downloadFile,
+    downloadFolderZip,
     getDownloadUrl,
     getThumbnailUrl,
     deleteFile,

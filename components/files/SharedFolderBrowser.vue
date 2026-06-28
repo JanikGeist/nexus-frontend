@@ -488,6 +488,7 @@ function onDrop(e: DragEvent) {
       :can-move="canModify"
       :can-delete="canDelete"
       :show-share="false"
+      :can-download-folder="false"
       :can-move-up="canMoveUp"
       :selected-ids="selectedIdsArray"
       :thumbnail-url-fetcher="getThumbnailUrl"

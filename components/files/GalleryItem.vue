@@ -6,7 +6,7 @@ const props = defineProps<{
   file: FileItem
   deleting: boolean
   readonly: boolean
-  downloadUrlFetcher: (id: string) => Promise<string>
+  thumbnailUrlFetcher: (id: string) => Promise<string>
   canRename?: boolean
   canMove?: boolean
   canDelete?: boolean
@@ -36,7 +36,7 @@ const isImage = computed(() => true) // GalleryItem is images-only
 const { el: itemEl, thumbnailUrl, loading: thumbLoading } = useLazyThumbnail(
   fileId,
   isImage,
-  props.downloadUrlFetcher,
+  props.thumbnailUrlFetcher,
 )
 
 // ── Rename ─────────────────────────────────────────────────────────────────

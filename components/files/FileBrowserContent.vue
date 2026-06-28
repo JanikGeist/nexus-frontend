@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<{
   readonly: boolean
   canMoveUp: boolean
   selectedIds: string[]
-  downloadUrlFetcher: (id: string) => Promise<string>
+  thumbnailUrlFetcher: (id: string) => Promise<string>
   canRename?: boolean
   canMove?: boolean
   canDelete?: boolean
@@ -80,7 +80,7 @@ const imageFiles = computed(() =>
           :skeleton="false"
           :can-move-up="canMoveUp"
           :selected="selectedIds.includes(folder.id)"
-          :download-url-fetcher="downloadUrlFetcher"
+          :thumbnail-url-fetcher="thumbnailUrlFetcher"
           @enter="emit('enterFolder', folder)"
           @delete="emit('deleteFolder', folder)"
           @rename="emit('renameFolder', folder, $event)"
@@ -105,7 +105,7 @@ const imageFiles = computed(() =>
           :skeleton="false"
           :can-move-up="canMoveUp"
           :selected="selectedIds.includes(file.id)"
-          :download-url-fetcher="downloadUrlFetcher"
+          :thumbnail-url-fetcher="thumbnailUrlFetcher"
           @download="emit('download', file)"
           @delete="emit('deleteFile', file)"
           @rename="emit('renameFile', file, $event)"
@@ -142,7 +142,7 @@ const imageFiles = computed(() =>
           :skeleton="false"
           :can-move-up="canMoveUp"
           :selected="selectedIds.includes(folder.id)"
-          :download-url-fetcher="downloadUrlFetcher"
+          :thumbnail-url-fetcher="thumbnailUrlFetcher"
           @enter="emit('enterFolder', folder)"
           @delete="emit('deleteFolder', folder)"
           @rename="emit('renameFolder', folder, $event)"
@@ -172,7 +172,7 @@ const imageFiles = computed(() =>
           :skeleton="false"
           :can-move-up="canMoveUp"
           :selected="selectedIds.includes(file.id)"
-          :download-url-fetcher="downloadUrlFetcher"
+          :thumbnail-url-fetcher="thumbnailUrlFetcher"
           @download="emit('download', file)"
           @delete="emit('deleteFile', file)"
           @rename="emit('renameFile', file, $event)"
@@ -203,7 +203,7 @@ const imageFiles = computed(() =>
           :can-move="canMove"
           :can-delete="canDelete"
           :show-share="showShare"
-          :download-url-fetcher="downloadUrlFetcher"
+          :thumbnail-url-fetcher="thumbnailUrlFetcher"
           @preview="emit('preview', file)"
           @download="emit('download', file)"
           @delete="emit('deleteFile', file)"

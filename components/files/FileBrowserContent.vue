@@ -41,8 +41,11 @@ const emit = defineEmits<{
   preview: [file: FileItem]
 }>()
 
-const imageFiles = computed(() =>
-  props.files.filter(f => f.contentType.startsWith('image/')),
+// Gallery shows media that has a thumbnail — images and videos.
+const mediaFiles = computed(() =>
+  props.files.filter(
+    f => f.contentType.startsWith('image/') || f.contentType.startsWith('video/'),
+  ),
 )
 </script>
 
@@ -114,6 +117,7 @@ const imageFiles = computed(() =>
           @share="emit('shareFile', file)"
           @toggle-select="emit('toggleSelect', file.id)"
           @select="emit('select', file)"
+          @preview="emit('preview', file)"
         />
       </ul>
     </UCard>
@@ -181,20 +185,21 @@ const imageFiles = computed(() =>
           @share="emit('shareFile', file)"
           @toggle-select="emit('toggleSelect', file.id)"
           @select="emit('select', file)"
+          @preview="emit('preview', file)"
         />
       </ul>
     </div>
-    <!-- Gallery layout — images only -->
+    <!-- Gallery layout — media (images + videos) -->
     <template v-else>
       <div
-        v-if="imageFiles.length === 0"
+        v-if="mediaFiles.length === 0"
         class="text-center text-gray-400 text-sm py-16 border border-dashed rounded-lg"
       >
-        No images in this folder.
+        No media in this folder.
       </div>
       <ul v-else class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-1.5">
         <FilesGalleryItem
-          v-for="file in imageFiles"
+          v-for="file in mediaFiles"
           :key="file.id"
           :file="file"
           :deleting="deletingId === file.id"

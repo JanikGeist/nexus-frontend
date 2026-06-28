@@ -303,6 +303,17 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     return URL.createObjectURL(blob)
   }
 
+  // Direct content URL for the inline <video> player. A media element can't
+  // send the share token in a header, so it travels as a `shareToken` query
+  // param instead — this keeps native HTTP range requests (seeking) working,
+  // unlike the blob-based getDownloadUrl which would buffer the whole file.
+  // The token is refreshed first to maximise the playback window.
+  async function getVideoUrl(fileId: string): Promise<string> {
+    await refreshToken()
+    const folderId = currentFolderId.value
+    return `${folderBase}/${folderId}/files/${fileId}/content?shareToken=${encodeURIComponent(currentToken)}`
+  }
+
   // Small WebP thumbnail for grid/list previews. The share access token must go
   // in a header, so it's a blob fetch rather than a direct <img src>, but the
   // payload is a fraction of the original — full-res is only fetched on preview.
@@ -525,6 +536,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     uploading,
     downloadFile,
     getDownloadUrl,
+    getVideoUrl,
     getThumbnailUrl,
     deleteFile,
     renameFile,

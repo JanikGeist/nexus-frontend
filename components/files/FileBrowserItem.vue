@@ -30,6 +30,7 @@ const emit = defineEmits<{
   share: []
   toggleSelect: [id: string]
   select: []
+  preview: []
   dropMove: [sourceId: string, sourceType: 'file' | 'folder']
 }>()
 
@@ -42,6 +43,13 @@ const asFile = computed(() => props.item as FileItem)
 const isImage = computed(
   () => props.type === 'file' && asFile.value.contentType.startsWith('image/'),
 )
+
+const isVideo = computed(
+  () => props.type === 'file' && asFile.value.contentType.startsWith('video/'),
+)
+
+// Images and videos both have a server-side thumbnail and an in-app preview.
+const hasThumbnail = computed(() => isImage.value || isVideo.value)
 
 const displayName = computed(() =>
   isFolder.value ? asFolder.value.name : asFile.value.filename,
@@ -95,7 +103,7 @@ const iconClass = computed(() => {
 const fileId = computed(() => props.item.id)
 const { el: itemEl, thumbnailUrl, loading: thumbLoading } = useLazyThumbnail(
   fileId,
-  isImage,
+  hasThumbnail,
   props.thumbnailUrlFetcher,
 )
 
@@ -227,6 +235,13 @@ function handleClick() {
     emit('toggleSelect', props.item.id)
   }
 }
+
+// Clicking a media thumbnail opens the preview/player instead of selecting.
+function handleThumbnailClick(e: MouseEvent) {
+  if (!hasThumbnail.value) return
+  e.stopPropagation()
+  emit('preview')
+}
 </script>
 
 <template>
@@ -298,18 +313,23 @@ function handleClick() {
 
     <!-- Icon / Thumbnail -->
     <div
-      :class="view === 'list'
-        ? 'w-8 h-8 flex-shrink-0 flex items-center justify-center'
-        : 'w-16 h-16 flex items-center justify-center rounded overflow-hidden'"
+      :class="[
+        view === 'list'
+          ? 'w-8 h-8 flex-shrink-0 flex items-center justify-center'
+          : 'w-16 h-16 flex items-center justify-center rounded overflow-hidden',
+        'relative',
+        hasThumbnail ? 'cursor-pointer' : '',
+      ]"
+      @click="handleThumbnailClick"
     >
       <img
-        v-if="isImage && thumbnailUrl"
+        v-if="hasThumbnail && thumbnailUrl"
         :src="thumbnailUrl"
         :alt="displayName"
         class="object-cover w-full h-full rounded"
       >
       <div
-        v-else-if="isImage && thumbLoading"
+        v-else-if="hasThumbnail && thumbLoading"
         :class="view === 'list'
           ? 'w-6 h-6 rounded bg-gray-200 dark:bg-gray-700 animate-pulse'
           : 'w-full h-full rounded bg-gray-200 dark:bg-gray-700 animate-pulse'"
@@ -319,6 +339,17 @@ function handleClick() {
         :name="iconName"
         :class="[iconClass, view === 'list' ? 'w-5 h-5' : 'w-8 h-8']"
       />
+      <!-- Play badge for videos -->
+      <div
+        v-if="isVideo"
+        class="absolute inset-0 flex items-center justify-center pointer-events-none"
+      >
+        <UIcon
+          name="i-lucide-play"
+          class="text-white drop-shadow"
+          :class="view === 'list' ? 'w-3.5 h-3.5' : 'w-6 h-6'"
+        />
+      </div>
     </div>
 
     <!-- Name (with inline rename) -->

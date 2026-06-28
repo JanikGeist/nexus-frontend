@@ -32,10 +32,12 @@ const resolvedShowShare = computed(() => props.showShare ?? !props.readonly)
 // ── Thumbnail ──────────────────────────────────────────────────────────────
 
 const fileId = computed(() => props.file.id)
-const isImage = computed(() => true) // GalleryItem is images-only
+const isVideo = computed(() => props.file.contentType.startsWith('video/'))
+// The gallery only lists media (images + videos), all of which have thumbnails.
+const hasThumbnail = computed(() => true)
 const { el: itemEl, thumbnailUrl, loading: thumbLoading } = useLazyThumbnail(
   fileId,
-  isImage,
+  hasThumbnail,
   props.thumbnailUrlFetcher,
 )
 
@@ -122,7 +124,20 @@ const hasDropdownActions = computed(() => dropdownItems.value[0]!.length > 0)
       v-else
       class="w-full h-full flex items-center justify-center"
     >
-      <UIcon name="i-lucide-image" class="w-10 h-10 text-gray-300 dark:text-gray-600" />
+      <UIcon
+        :name="isVideo ? 'i-lucide-film' : 'i-lucide-image'"
+        class="w-10 h-10 text-gray-300 dark:text-gray-600"
+      />
+    </div>
+
+    <!-- Play badge for videos -->
+    <div
+      v-if="isVideo"
+      class="absolute inset-0 flex items-center justify-center pointer-events-none"
+    >
+      <div class="rounded-full bg-black/50 p-2">
+        <UIcon name="i-lucide-play" class="w-6 h-6 text-white" />
+      </div>
     </div>
 
     <!-- Hover overlay -->

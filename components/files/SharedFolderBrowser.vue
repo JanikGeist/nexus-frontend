@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useSharedFileBrowser } from '~/composables/useSharedFileBrowser'
 import type { SharePermissions } from '~/composables/sharing.types'
-import type { Folder, FileItem } from '~/composables/files.types'
+import { FILE_TYPE_OPTIONS, type Folder, type FileItem } from '~/composables/files.types'
 
 const props = defineProps<{
   rootFolderId: string
@@ -20,6 +20,8 @@ const {
   loadingMore,
   uploading,
   deletingId,
+  fileType,
+  setFileType,
   hasMoreFolders,
   hasMoreFiles,
   enterFolder,
@@ -51,6 +53,18 @@ const canDelete = computed(() => props.permissions?.delete ?? false)
 const canModify = computed(() => props.permissions?.modify ?? false)
 // Pass false for actions the grantee cannot perform; FileBrowserItem falls back to !readonly
 const readonly = computed(() => !canWrite.value && !canDelete.value && !canModify.value)
+
+// ── Type filter ────────────────────────────────────────────────────────────
+const currentType = computed(
+  () => FILE_TYPE_OPTIONS.find(o => o.value === fileType.value) ?? FILE_TYPE_OPTIONS[0]!,
+)
+const typeItems = computed(() => [
+  FILE_TYPE_OPTIONS.map(o => ({
+    label: o.label,
+    icon: o.icon,
+    onSelect: () => setFileType(o.value),
+  })),
+])
 
 // ── View ───────────────────────────────────────────────────────────────────
 const view = ref<'list' | 'grid' | 'gallery'>('gallery')
@@ -337,6 +351,16 @@ function onDrop(e: DragEvent) {
         </label>
       </template>
       <div class="flex-1" />
+      <UDropdownMenu :items="typeItems">
+        <UButton
+          size="sm"
+          variant="outline"
+          :icon="currentType.icon"
+          :label="currentType.label"
+          trailing-icon="i-lucide-chevron-down"
+          title="Filter by type"
+        />
+      </UDropdownMenu>
       <div class="flex border border-gray-200 dark:border-gray-700 rounded-md overflow-hidden">
         <UButton
           size="sm"

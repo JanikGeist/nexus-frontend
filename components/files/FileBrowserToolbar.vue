@@ -1,6 +1,9 @@
 <script setup lang="ts">
-defineProps<{
+import { FILE_TYPE_OPTIONS, type FileType } from '~/composables/files.types'
+
+const props = defineProps<{
   view: 'list' | 'grid' | 'gallery'
+  fileType: FileType
   readonly: boolean
   uploading: boolean
   canUpload: boolean
@@ -8,11 +11,23 @@ defineProps<{
 
 const emit = defineEmits<{
   'view-change': ['list' | 'grid' | 'gallery']
+  'file-type-change': [FileType]
   upload: [file: File]
   'new-folder': [name: string]
 }>()
 
 const showNewFolder = ref(false)
+
+const currentType = computed(
+  () => FILE_TYPE_OPTIONS.find(o => o.value === props.fileType) ?? FILE_TYPE_OPTIONS[0]!,
+)
+const typeItems = computed(() => [
+  FILE_TYPE_OPTIONS.map(o => ({
+    label: o.label,
+    icon: o.icon,
+    onSelect: () => emit('file-type-change', o.value),
+  })),
+])
 
 function handleNewFolder(name: string) {
   emit('new-folder', name)
@@ -42,6 +57,18 @@ function handleNewFolder(name: string) {
 
       <!-- Spacer -->
       <div class="flex-1" />
+
+      <!-- Type filter -->
+      <UDropdownMenu :items="typeItems">
+        <UButton
+          size="sm"
+          variant="outline"
+          :icon="currentType.icon"
+          :label="currentType.label"
+          trailing-icon="i-lucide-chevron-down"
+          title="Filter by type"
+        />
+      </UDropdownMenu>
 
       <!-- View toggle -->
       <div class="flex border border-gray-200 dark:border-gray-700 rounded-md overflow-hidden">

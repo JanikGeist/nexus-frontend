@@ -41,6 +41,8 @@ const {
   creatingFolder,
   deletingId,
   view,
+  fileType,
+  setFileType,
   canUpload,
   hasMoreFolders,
   hasMoreFiles,
@@ -379,10 +381,12 @@ function onDrop(e: DragEvent) {
 
     <FilesFileBrowserToolbar
       :view="view"
+      :file-type="fileType"
       :readonly="!showUpload"
       :uploading="uploading || creatingFolder"
       :can-upload="canUpload"
       @view-change="view = $event"
+      @file-type-change="setFileType"
       @upload="uploadFile"
       @new-folder="createFolder"
     />

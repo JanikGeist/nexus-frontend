@@ -17,6 +17,7 @@ function buildUrls(config: FileBrowserConfig) {
       patchFolder: (id: string) => `/api/files/folders/${id}`,
       deleteFolder: (id: string) => `/api/files/folders/${id}`,
       downloadUrl: (id: string) => `/api/files/files/${id}/download-url`,
+      thumbnail: (id: string) => `/api/files/files/${id}/thumbnail`,
       patchFile: (id: string) => `/api/files/files/${id}`,
       deleteFile: (id: string) => `/api/files/files/${id}`,
       upload: () => '/api/files/uploads' as string | null,
@@ -39,6 +40,7 @@ function buildUrls(config: FileBrowserConfig) {
     patchFolder: (id: string) => `/api/files/admin/folders/${id}`,
     deleteFolder: (id: string) => `/api/files/admin/folders/${id}`,
     downloadUrl: (id: string) => `/api/files/admin/files/${id}/download-url`,
+    thumbnail: (id: string) => `/api/files/admin/files/${id}/thumbnail`,
     patchFile: (id: string) => `/api/files/admin/files/${id}`,
     deleteFile: (id: string) => `/api/files/admin/files/${id}`,
     upload: () => null as string | null,
@@ -258,6 +260,12 @@ export function useFileBrowser(config: FileBrowserConfig) {
     return downloadUrl
   }
 
+  // Thumbnails are cookie-authed same-origin URLs, so <img> can load them
+  // directly — no blob round-trip, and the browser caches them natively.
+  function getThumbnailUrl(id: string): Promise<string> {
+    return Promise.resolve(urls.thumbnail(id))
+  }
+
   // ── Delete ─────────────────────────────────────────────────────────────────
   async function deleteFile(file: FileItem) {
     deletingId.value = file.id
@@ -430,6 +438,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
     uploadFile,
     downloadFile,
     getDownloadUrl,
+    getThumbnailUrl,
     deleteFile,
     deleteFolder,
     renameFile,

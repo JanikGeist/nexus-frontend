@@ -12,7 +12,7 @@ const props = defineProps<{
   skeleton: boolean
   canMoveUp: boolean
   selected: boolean
-  downloadUrlFetcher: (id: string) => Promise<string>
+  thumbnailUrlFetcher: (id: string) => Promise<string>
   /** Fine-grained permission overrides — each defaults to !readonly when omitted */
   canRename?: boolean
   canMove?: boolean
@@ -96,7 +96,7 @@ const fileId = computed(() => props.item.id)
 const { el: itemEl, thumbnailUrl, loading: thumbLoading } = useLazyThumbnail(
   fileId,
   isImage,
-  props.downloadUrlFetcher,
+  props.thumbnailUrlFetcher,
 )
 
 // ── Rename ────────────────────────────────────────────────────────────────────

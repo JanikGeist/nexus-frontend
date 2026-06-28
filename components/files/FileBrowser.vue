@@ -53,6 +53,7 @@ const {
   uploadFile,
   downloadFile,
   getDownloadUrl,
+  getThumbnailUrl,
   deleteFile,
   deleteFolder,
   renameFile,
@@ -411,7 +412,7 @@ function onDrop(e: DragEvent) {
       :readonly="!!readonly"
       :can-move-up="canMoveUp"
       :selected-ids="selectedIdsArray"
-      :download-url-fetcher="getDownloadUrl"
+      :thumbnail-url-fetcher="getThumbnailUrl"
       @enter-folder="wrappedEnterFolder"
       @delete-folder="handleDeleteFolder"
       @delete-file="handleDeleteFile"

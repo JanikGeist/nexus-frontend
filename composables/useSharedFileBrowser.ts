@@ -284,6 +284,19 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     return URL.createObjectURL(blob)
   }
 
+  // Small WebP thumbnail for grid/list previews. The share access token must go
+  // in a header, so it's a blob fetch rather than a direct <img src>, but the
+  // payload is a fraction of the original — full-res is only fetched on preview.
+  async function getThumbnailUrl(fileId: string): Promise<string> {
+    const folderId = currentFolderId.value
+    const res = await sharedNativeFetch(
+      `${folderBase}/${folderId}/files/${fileId}/thumbnail`,
+    )
+    if (!res.ok) throw new Error(`Fetch failed: ${res.status}`)
+    const blob = await res.blob()
+    return URL.createObjectURL(blob)
+  }
+
   // ── Move files / subfolders ────────────────────────────────────────────────
 
   async function moveFile(file: FileItem, targetFolderId: string) {
@@ -491,6 +504,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     uploading,
     downloadFile,
     getDownloadUrl,
+    getThumbnailUrl,
     deleteFile,
     renameFile,
     moveFile,

@@ -40,3 +40,68 @@ html body {
 .message-render p + p {
   margin-top: 0.5rem;
 }
+
+/*
+ * Todos feature — "bold & distinctive" aesthetic primitives. Namespaced under
+ * `todos-*` so nothing global changes. Uses Nuxt UI colour tokens so both light
+ * and dark modes track the theme.
+ */
+
+/* Gradient hero banner (green → emerald), brand-consistent but elevated. */
+.todos-hero {
+  background-image: linear-gradient(120deg, #16a34a 0%, #22c55e 45%, #10b981 100%);
+}
+.todos-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 85% -20%, rgba(255, 255, 255, 0.28), transparent 55%);
+  pointer-events: none;
+}
+
+/* Frosted-glass surface for stat cards, calendar cells and the filter bar. */
+.todos-glass {
+  background-color: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 16px -8px rgba(0, 0, 0, 0.15);
+}
+.dark .todos-glass {
+  background-color: rgba(17, 24, 39, 0.55);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 20px -8px rgba(0, 0, 0, 0.5);
+}
+
+/* Playful check-off: the tick pops in when a todo is completed. */
+@keyframes todos-check-pop {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.35);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.todos-check-pop {
+  animation: todos-check-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Smooth reorder/enter/leave for todo lists (TransitionGroup name="todos-list"). */
+.todos-list-move,
+.todos-list-enter-active,
+.todos-list-leave-active {
+  transition: all 0.25s ease;
+}
+.todos-list-enter-from,
+.todos-list-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.todos-list-leave-active {
+  position: absolute;
+  width: 100%;
+}

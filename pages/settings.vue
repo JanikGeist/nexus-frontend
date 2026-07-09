@@ -44,6 +44,10 @@ function getDiscordWebhook(): string {
   return (getChannelSetting('discord')?.config?.['webhookUrl'] as string) ?? ''
 }
 
+function getNtfyTopic(): string {
+  return (getChannelSetting('ntfy')?.config?.['topic'] as string) ?? ''
+}
+
 async function saveChannelToggle(channel: string, enabled: boolean) {
   savingChannel.value = channel
   const current = getChannelSetting(channel)
@@ -85,9 +89,34 @@ async function saveDiscordWebhook(url: string) {
   }
 }
 
+async function saveNtfyTopic(topic: string) {
+  savingChannel.value = 'ntfy'
+  const current = getChannelSetting('ntfy')
+  try {
+    const updated = await $fetch<ChannelSetting>('/api/notifications/settings/ntfy', {
+      method: 'PUT',
+      body: { enabled: current?.enabled ?? true, config: { ...(current?.config ?? {}), topic } },
+    })
+    const idx = channelSettings.value.findIndex((s) => s.channel === 'ntfy')
+    if (idx !== -1) channelSettings.value[idx] = updated
+    else channelSettings.value.push(updated)
+    toast.add({ title: 'ntfy topic saved', color: 'success' })
+  }
+  catch (err: unknown) {
+    const e = err as { data?: { message?: string }; message?: string }
+    const detail = e?.data?.message ?? e?.message ?? 'Unknown error'
+    toast.add({ title: 'Failed to save', description: detail, color: 'error' })
+  }
+  finally {
+    savingChannel.value = null
+  }
+}
+
 const discordWebhookInput = ref('')
+const ntfyTopicInput = ref('')
 watch(channelSettings, () => {
   discordWebhookInput.value = getDiscordWebhook()
+  ntfyTopicInput.value = getNtfyTopic()
 }, { immediate: true })
 
 async function togglePush(enabled: boolean) {
@@ -241,6 +270,48 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
               Save
             </UButton>
           </div>
+        </div>
+
+        <USeparator />
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="font-medium text-sm">
+                Phone push (ntfy)
+              </p>
+              <p class="text-xs text-gray-500">
+                Native push to your phone via the ntfy app
+              </p>
+            </div>
+            <USwitch
+              :model-value="isChannelEnabled('ntfy')"
+              :loading="savingChannel === 'ntfy'"
+              @update:model-value="(v: boolean) => saveChannelToggle('ntfy', v)"
+            />
+          </div>
+          <div class="flex gap-2">
+            <UInput
+              v-model="ntfyTopicInput"
+              placeholder="your-topic-name"
+              class="flex-1"
+              size="sm"
+              :disabled="!isChannelEnabled('ntfy')"
+            />
+            <UButton
+              size="sm"
+              variant="soft"
+              :loading="savingChannel === 'ntfy'"
+              :disabled="!isChannelEnabled('ntfy')"
+              @click="saveNtfyTopic(ntfyTopicInput)"
+            >
+              Save
+            </UButton>
+          </div>
+          <p class="text-xs text-gray-500">
+            Install the <span class="font-medium">ntfy</span> app, add server
+            <code class="text-xs">https://ntfy.nexusofconstructs.de</code>, and subscribe to this topic.
+          </p>
         </div>
 
         <USeparator />

@@ -108,6 +108,20 @@ definePageMeta({
           View API Docs
         </UButton>
       </UCard>
+
+      <UCard>
+        <template #header>
+          <h3 class="font-medium">
+            Service Logs
+          </h3>
+        </template>
+        <p class="text-sm text-gray-500 mb-4">
+          Browse aggregated container logs (Grafana + Loki)
+        </p>
+        <UButton to="/admin/logs" size="sm">
+          View Logs
+        </UButton>
+      </UCard>
     </div>
   </div>
 </template>

@@ -40,6 +40,10 @@ export interface FilePage {
 // is sent as a `type` query param); the frontend only needs labels/icons.
 export type FileType = 'all' | 'image' | 'video' | 'audio' | 'document' | 'other'
 
+// Per-file state while a batch upload (e.g. from the shared-folder verify
+// dialog) is in flight, so the UI can show which of many files are done.
+export type FileUploadStatus = 'pending' | 'uploading' | 'success' | 'error'
+
 export const FILE_TYPE_OPTIONS: { value: FileType, label: string, icon: string }[] = [
   { value: 'all', label: 'All types', icon: 'i-lucide-files' },
   { value: 'image', label: 'Images', icon: 'i-lucide-image' },

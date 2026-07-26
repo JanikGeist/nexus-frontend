@@ -12,7 +12,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'view-change': ['list' | 'grid' | 'gallery']
   'file-type-change': [FileType]
-  upload: [file: File]
+  upload: [files: FileList]
   'new-folder': [name: string]
 }>()
 

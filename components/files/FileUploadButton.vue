@@ -4,14 +4,14 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
-  upload: [file: File]
+  upload: [files: FileList]
 }>()
 
 function onFileSelected(event: Event) {
   const input = event.target as HTMLInputElement
   const files = input.files
   if (!files || files.length === 0) return
-  for (const file of files) emit('upload', file)
+  emit('upload', files)
   input.value = ''
 }
 </script>

@@ -1,10 +1,14 @@
 import { ref, computed, watch } from 'vue'
-import type { Folder, FileItem, FolderStackEntry, FolderPage, FilePage, FileType } from './files.types'
+import type { Folder, FileItem, FolderStackEntry, FolderPage, FilePage, FileType, FileUploadStatus } from './files.types'
 
 export interface FileBrowserConfig {
   mode: 'user' | 'admin'
   userId?: string
 }
+
+// How many files to upload at once, so a large batch overlaps requests
+// instead of crawling through one strictly sequential upload at a time.
+const UPLOAD_CONCURRENCY = 4
 
 // Builds the `?folderId=...&type=...` query string for a file listing request.
 // `all` (the default filter) is omitted so the URL stays clean.
@@ -91,6 +95,9 @@ export function useFileBrowser(config: FileBrowserConfig) {
   const loading = ref(false)
   const loadingMore = ref(false)
   const uploading = ref(false)
+  // Per-file status for the batch currently in `uploadFiles`, indexed the same
+  // as the array passed in, so the confirm dialog can show live progress.
+  const uploadStatuses = ref<FileUploadStatus[]>([])
   const creatingFolder = ref(false)
   const deletingId = ref<string | null>(null)
 
@@ -233,34 +240,72 @@ export function useFileBrowser(config: FileBrowserConfig) {
   }
 
   // ── Upload ─────────────────────────────────────────────────────────────────
-  async function uploadFile(file: File) {
-    const uploadUrl = urls.upload()
-    if (!uploadUrl) return
+  async function uploadOne(file: File, uploadUrl: string, folderId: string | null): Promise<void> {
+    const qs = new URLSearchParams({ filename: file.name })
+    if (folderId) qs.set('folderId', folderId)
 
+    const response = await fetch(`${uploadUrl}?${qs.toString()}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': file.type || 'application/octet-stream',
+        'Content-Length': String(file.size),
+      },
+      body: file,
+    })
+
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({})) as { message?: string }
+      throw new Error(body.message ?? `Upload failed with status ${response.status}`)
+    }
+  }
+
+  /**
+   * Upload several files with bounded concurrency, tracking per-file status
+   * in `uploadStatuses` so a batch shows live progress and a single summary
+   * toast at the end instead of one toast per file.
+   */
+  async function uploadFiles(filesToUpload: File[]) {
+    const uploadUrlOrNull = urls.upload()
+    if (!uploadUrlOrNull || !filesToUpload.length) return
+    const uploadUrl: string = uploadUrlOrNull
+
+    const folderId = currentFolderId.value
     uploading.value = true
+    uploadStatuses.value = filesToUpload.map(() => 'pending')
+    let succeeded = 0
+    const failed: string[] = []
     try {
-      const qs = new URLSearchParams({ filename: file.name })
-      if (currentFolderId.value) qs.set('folderId', currentFolderId.value)
-
-      const response = await fetch(`${uploadUrl}?${qs.toString()}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': file.type || 'application/octet-stream',
-          'Content-Length': String(file.size),
-        },
-        body: file,
-      })
-
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({})) as { message?: string }
-        throw new Error(body.message ?? `Upload failed with status ${response.status}`)
+      let nextIndex = 0
+      async function worker() {
+        while (nextIndex < filesToUpload.length) {
+          const index = nextIndex++
+          const file = filesToUpload[index]!
+          uploadStatuses.value[index] = 'uploading'
+          try {
+            await uploadOne(file, uploadUrl, folderId)
+            uploadStatuses.value[index] = 'success'
+            succeeded++
+          }
+          catch {
+            uploadStatuses.value[index] = 'error'
+            failed.push(file.name)
+          }
+        }
       }
+      const workerCount = Math.min(UPLOAD_CONCURRENCY, filesToUpload.length)
+      await Promise.all(Array.from({ length: workerCount }, worker))
 
       await loadItems()
-      toast.add({ title: `Uploaded ${file.name}`, color: 'success' })
-    }
-    catch (err: unknown) {
-      toast.add({ title: 'Upload failed', description: errorMessage(err), color: 'error' })
+      if (succeeded) {
+        toast.add({ title: `Uploaded ${succeeded} file${succeeded !== 1 ? 's' : ''}`, color: 'success' })
+      }
+      if (failed.length) {
+        toast.add({
+          title: `Failed to upload ${failed.length} file${failed.length !== 1 ? 's' : ''}`,
+          description: failed.join(', '),
+          color: 'error',
+        })
+      }
     }
     finally {
       uploading.value = false
@@ -438,6 +483,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
     loading,
     loadingMore,
     uploading,
+    uploadStatuses,
     creatingFolder,
     deletingId,
     view,
@@ -462,7 +508,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
 
     // Mutations
     createFolder,
-    uploadFile,
+    uploadFiles,
     downloadFile,
     getDownloadUrl,
     getThumbnailUrl,

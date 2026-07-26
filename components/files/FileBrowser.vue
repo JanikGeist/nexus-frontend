@@ -38,6 +38,7 @@ const {
   loading,
   loadingMore,
   uploading,
+  uploadStatuses,
   creatingFolder,
   deletingId,
   view,
@@ -52,7 +53,7 @@ const {
   loadMoreFolders,
   loadMoreFiles,
   createFolder,
-  uploadFile,
+  uploadFiles,
   downloadFile,
   getDownloadUrl,
   getThumbnailUrl,
@@ -341,9 +342,36 @@ function handleShareFolder(folder: Folder) {
   shareOpen.value = true
 }
 
-// ── Drag & drop upload ─────────────────────────────────────────────────────
+// ── Upload (picker + drop zone → verify dialog) ─────────────────────────────
 const dragCounter = ref(0)
 const isDragOver = computed(() => dragCounter.value > 0 && showUpload.value)
+
+// Files selected (via picker or drop) awaiting confirmation in the dialog.
+const stagedFiles = ref<File[]>([])
+const uploadModalOpen = ref(false)
+
+function stageFiles(list: FileList | null | undefined) {
+  if (!showUpload.value || !list?.length) return
+  stagedFiles.value = Array.from(list)
+  uploadModalOpen.value = true
+}
+
+function removeStaged(index: number) {
+  stagedFiles.value = stagedFiles.value.filter((_, i) => i !== index)
+  if (!stagedFiles.value.length) uploadModalOpen.value = false
+}
+
+function handleUploadModalOpen(open: boolean) {
+  uploadModalOpen.value = open
+  if (!open) stagedFiles.value = []
+}
+
+async function confirmUpload() {
+  if (!stagedFiles.value.length) return
+  await uploadFiles(stagedFiles.value)
+  stagedFiles.value = []
+  uploadModalOpen.value = false
+}
 
 function onDragEnter(e: DragEvent) {
   if (!showUpload.value || !e.dataTransfer?.types.includes('Files')) return
@@ -358,9 +386,7 @@ function onDrop(e: DragEvent) {
   e.preventDefault()
   dragCounter.value = 0
   if (!showUpload.value) return
-  const droppedFiles = e.dataTransfer?.files
-  if (!droppedFiles?.length) return
-  for (const file of droppedFiles) uploadFile(file)
+  stageFiles(e.dataTransfer?.files)
 }
 </script>
 
@@ -399,7 +425,7 @@ function onDrop(e: DragEvent) {
       :can-upload="canUpload"
       @view-change="view = $event"
       @file-type-change="setFileType"
-      @upload="uploadFile"
+      @upload="stageFiles"
       @new-folder="createFolder"
     />
 
@@ -528,6 +554,16 @@ function onDrop(e: DragEvent) {
       @move="handlePreviewMove"
       @share="handlePreviewShare"
       @delete="handlePreviewDelete"
+    />
+
+    <FilesUploadConfirmModal
+      :open="uploadModalOpen"
+      :files="stagedFiles"
+      :uploading="uploading"
+      :statuses="uploadStatuses"
+      @update:open="handleUploadModalOpen"
+      @remove="removeStaged"
+      @confirm="confirmUpload"
     />
   </div>
 </template>

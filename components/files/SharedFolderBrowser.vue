@@ -19,6 +19,7 @@ const {
   loading,
   loadingMore,
   uploading,
+  uploadStatuses,
   deletingId,
   fileType,
   setFileType,
@@ -514,6 +515,7 @@ function onDrop(e: DragEvent) {
       :open="uploadModalOpen"
       :files="stagedFiles"
       :uploading="uploading"
+      :statuses="uploadStatuses"
       @update:open="handleUploadModalOpen"
       @remove="removeStaged"
       @confirm="confirmUpload"

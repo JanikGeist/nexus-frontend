@@ -1,6 +1,12 @@
 import { ref, computed, watch } from 'vue'
-import type { Folder, FileItem, FolderStackEntry, FolderPage, FilePage, FileType } from './files.types'
+import type { Folder, FileItem, FolderStackEntry, FolderPage, FilePage, FileType, FileUploadStatus } from './files.types'
 import { formatBytes, formatDate } from './useFileBrowser'
+
+// How many files to upload at once. iPhone-sized batches (100+ HEIC photos)
+// would otherwise crawl through one strictly sequential request at a time;
+// a small pool lets requests overlap without hammering the API or the
+// per-file folder-ownership check on the server.
+const UPLOAD_CONCURRENCY = 4
 
 export interface SharedFileBrowserConfig {
   rootFolderId: string
@@ -36,6 +42,10 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
   const loading = ref(false)
   const loadingMore = ref(false)
   const uploading = ref(false)
+  // Per-file status for the batch currently in `uploadFiles`, indexed the same
+  // as the array passed in, so the confirm dialog can show live progress
+  // instead of a single spinner for the whole 10-minute batch.
+  const uploadStatuses = ref<FileUploadStatus[]>([])
   const deletingId = ref<string | null>(null)
   const folderCursor = ref<string | null>(null)
   const fileCursor = ref<string | null>(null)
@@ -223,38 +233,58 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     }
   }
 
-  /** Upload several files sequentially, reloading once and reporting a summary. */
+  async function uploadOne(file: File, folderId: string): Promise<void> {
+    const qs = new URLSearchParams({ filename: file.name, sizeBytes: String(file.size) })
+    const response = await sharedNativeFetch(
+      `${folderBase}/${folderId}/files?${qs.toString()}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': file.type || 'application/octet-stream',
+        },
+        body: file,
+      },
+    )
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({})) as { message?: string }
+      throw new Error(body.message ?? `Upload failed with status ${response.status}`)
+    }
+  }
+
+  /**
+   * Upload several files with bounded concurrency, tracking per-file status
+   * in `uploadStatuses` so a long batch (e.g. 160 iPhone photos) shows live
+   * progress instead of one spinner covering the whole upload.
+   */
   async function uploadFiles(filesToUpload: File[]) {
     if (!filesToUpload.length) return
     const folderId = currentFolderId.value
     uploading.value = true
+    uploadStatuses.value = filesToUpload.map(() => 'pending')
     await refreshToken()
     let succeeded = 0
     const failed: string[] = []
     try {
-      for (const file of filesToUpload) {
-        try {
-          const qs = new URLSearchParams({ filename: file.name, sizeBytes: String(file.size) })
-          const response = await sharedNativeFetch(
-            `${folderBase}/${folderId}/files?${qs.toString()}`,
-            {
-              method: 'POST',
-              headers: {
-                'Content-Type': file.type || 'application/octet-stream',
-              },
-              body: file,
-            },
-          )
-          if (!response.ok) {
-            const body = await response.json().catch(() => ({})) as { message?: string }
-            throw new Error(body.message ?? `Upload failed with status ${response.status}`)
+      let nextIndex = 0
+      async function worker() {
+        while (nextIndex < filesToUpload.length) {
+          const index = nextIndex++
+          const file = filesToUpload[index]!
+          uploadStatuses.value[index] = 'uploading'
+          try {
+            await uploadOne(file, folderId)
+            uploadStatuses.value[index] = 'success'
+            succeeded++
           }
-          succeeded++
-        }
-        catch {
-          failed.push(file.name)
+          catch {
+            uploadStatuses.value[index] = 'error'
+            failed.push(file.name)
+          }
         }
       }
+      const workerCount = Math.min(UPLOAD_CONCURRENCY, filesToUpload.length)
+      await Promise.all(Array.from({ length: workerCount }, worker))
+
       await loadItems()
       if (succeeded) {
         toast.add({ title: `Uploaded ${succeeded} file${succeeded !== 1 ? 's' : ''}`, color: 'success' })
@@ -534,6 +564,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
     uploadFile,
     uploadFiles,
     uploading,
+    uploadStatuses,
     downloadFile,
     getDownloadUrl,
     getVideoUrl,

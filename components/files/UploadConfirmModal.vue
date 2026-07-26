@@ -5,11 +5,14 @@
  * uploading them all at once.
  */
 import { formatBytes } from '~/composables/useFileBrowser'
+import type { FileUploadStatus } from '~/composables/files.types'
 
 const props = defineProps<{
   open: boolean
   files: File[]
   uploading: boolean
+  /** Per-file progress, parallel to `files`, while a batch upload is in flight. */
+  statuses?: FileUploadStatus[]
 }>()
 
 const emit = defineEmits<{
@@ -18,7 +21,9 @@ const emit = defineEmits<{
   remove: [index: number]
 }>()
 
-// Object URLs for image previews, kept parallel to props.files.
+// Object URLs for image previews, kept parallel to props.files. Creating the
+// URL itself is cheap; the `loading="lazy"` on the <img> below is what keeps
+// the browser from decoding all of them up front when a batch has 100+ photos.
 const previews = ref<(string | null)[]>([])
 
 function clearPreviews() {
@@ -38,6 +43,13 @@ watch(
 onUnmounted(clearPreviews)
 
 const totalSize = computed(() => props.files.reduce((sum, f) => sum + f.size, 0))
+
+const doneCount = computed(() =>
+  (props.statuses ?? []).filter(s => s === 'success' || s === 'error').length,
+)
+function statusOf(index: number): FileUploadStatus {
+  return props.statuses?.[index] ?? 'pending'
+}
 </script>
 
 <template>
@@ -62,6 +74,8 @@ const totalSize = computed(() => props.files.reduce((sum, f) => sum + f.size, 0)
               v-if="previews[index]"
               :src="previews[index]!"
               :alt="file.name"
+              loading="lazy"
+              decoding="async"
               class="w-full h-full object-cover"
             >
             <UIcon v-else name="i-lucide-file" class="w-6 h-6 text-gray-400" />
@@ -70,7 +84,26 @@ const totalSize = computed(() => props.files.reduce((sum, f) => sum + f.size, 0)
             <p class="text-sm font-medium truncate">{{ file.name }}</p>
             <p class="text-xs text-gray-400">{{ formatBytes(file.size) }}</p>
           </div>
+          <UIcon
+            v-if="statusOf(index) === 'uploading'"
+            name="i-lucide-loader-circle"
+            class="w-4 h-4 flex-shrink-0 animate-spin text-gray-400"
+            title="Uploading…"
+          />
+          <UIcon
+            v-else-if="statusOf(index) === 'success'"
+            name="i-lucide-check-circle-2"
+            class="w-4 h-4 flex-shrink-0 text-success"
+            title="Uploaded"
+          />
+          <UIcon
+            v-else-if="statusOf(index) === 'error'"
+            name="i-lucide-alert-circle"
+            class="w-4 h-4 flex-shrink-0 text-error"
+            title="Upload failed"
+          />
           <UButton
+            v-else
             variant="ghost"
             color="neutral"
             size="sm"
@@ -85,7 +118,12 @@ const totalSize = computed(() => props.files.reduce((sum, f) => sum + f.size, 0)
     <template #footer>
       <div class="flex items-center justify-between w-full gap-2">
         <span class="text-xs text-gray-400">
-          {{ files.length }} file{{ files.length !== 1 ? 's' : '' }} · {{ formatBytes(totalSize) }}
+          <template v-if="uploading">
+            Uploading {{ doneCount }} / {{ files.length }}…
+          </template>
+          <template v-else>
+            {{ files.length }} file{{ files.length !== 1 ? 's' : '' }} · {{ formatBytes(totalSize) }}
+          </template>
         </span>
         <div class="flex gap-2">
           <UButton variant="ghost" :disabled="uploading" @click="emit('update:open', false)">

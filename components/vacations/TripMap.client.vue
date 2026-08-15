@@ -54,19 +54,30 @@ let resizeObserver: ResizeObserver | null = null
 // DOM markers rather than a GeoJSON source + symbol layer: a trip has a handful
 // of proposals, and a plain element lets us render the vote tally with Tailwind
 // instead of sprite/paint expressions.
+// The element handed to MapLibre is a bare wrapper we never restyle: MapLibre
+// adds its own `maplibregl-marker` class to it, which carries the absolute
+// positioning its transforms rely on. All of our styling goes on an inner
+// button instead, so re-styling on selection can't clobber that class and
+// knock every pin out of position.
 function buildMarkerEl(proposal: Proposal): HTMLElement {
-  const el = document.createElement('button')
-  el.type = 'button'
-  el.title = proposalTitle(proposal)
-  el.addEventListener('click', (e) => {
+  const wrapper = document.createElement('div')
+  const pin = document.createElement('button')
+  pin.type = 'button'
+  pin.dataset['pin'] = proposal.id
+  pin.title = proposalTitle(proposal)
+  pin.addEventListener('click', (e) => {
     e.stopPropagation() // don't let pick-mode also register a map click
     emit('select', proposal.id)
   })
-  applyMarkerStyle(el, proposal)
-  return el
+  wrapper.appendChild(pin)
+  applyMarkerStyle(wrapper, proposal)
+  return wrapper
 }
 
-function applyMarkerStyle(el: HTMLElement, proposal: Proposal) {
+function applyMarkerStyle(wrapper: HTMLElement, proposal: Proposal) {
+  const pin = wrapper.querySelector('button')
+  if (!pin) return
+
   const selected = props.selectedId === proposal.id
   const locked = props.lockedProposalId === proposal.id
   const score = netScore(proposal)
@@ -79,14 +90,14 @@ function applyMarkerStyle(el: HTMLElement, proposal: Proposal) {
         ? 'bg-red-600 ring-red-300'
         : 'bg-gray-600 ring-gray-300'
 
-  el.className = [
+  pin.className = [
     'flex items-center justify-center rounded-full text-white font-semibold cursor-pointer',
     'shadow-md transition-all tabular-nums',
     selected ? 'w-10 h-10 text-sm ring-4 z-10' : 'w-8 h-8 text-xs ring-2',
     tone,
   ].join(' ')
 
-  el.textContent = locked ? '★' : score > 0 ? `+${score}` : String(score)
+  pin.textContent = locked ? '★' : score > 0 ? `+${score}` : String(score)
 }
 
 function clearMarkers() {
@@ -166,11 +177,14 @@ onMounted(() => {
     if (!map?.isStyleLoaded()) tileError.value = true
   })
 
-  map.on('load', () => {
-    renderMarkers()
-    fitToProposals()
-    if (props.draft) setDraft(props.draft)
-  })
+  // Deliberately NOT deferred to map.on('load'). Markers are DOM overlays
+  // positioned from the map's transform, which exists as soon as the Map is
+  // constructed — they never needed the style at all. Waiting on 'load' made
+  // the pins depend on the tile host: if that event is slow or never arrives,
+  // the basemap paints but the map stays permanently empty.
+  renderMarkers()
+  fitToProposals()
+  if (props.draft) setDraft(props.draft)
 
   map.on('click', (e) => {
     if (!props.pickMode) return
@@ -203,7 +217,7 @@ onBeforeUnmount(() => {
 // ── Reactivity ────────────────────────────────────────────────────────────────
 
 watch(() => props.proposals, () => {
-  if (!map?.isStyleLoaded()) return
+  if (!map) return
   renderMarkers()
   fitToProposals()
 }, { deep: true })

@@ -15,7 +15,7 @@ import {
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Proposal } from '~/composables/useVacations'
-import { netScore, proposalTitle } from '~/composables/useVacations'
+import { netScore, proposalTitle, useMapFollowSelection } from '~/composables/useVacations'
 
 const props = withDefaults(defineProps<{
   proposals?: Proposal[]
@@ -43,6 +43,8 @@ const emit = defineEmits<{
 const container = ref<HTMLDivElement | null>(null)
 /** Set when the style/tiles fail — the parent swaps in manual lat/lng inputs. */
 const tileError = ref(false)
+/** Session-scoped display preference; see useMapFollowSelection(). */
+const followSelection = useMapFollowSelection()
 
 let map: MapLibreMap | null = null
 let markers = new Map<string, Marker>()
@@ -223,11 +225,16 @@ watch(() => props.proposals, () => {
 }, { deep: true })
 
 watch(() => props.selectedId, (id) => {
-  // Restyle every marker so the previously-selected one shrinks back.
+  // Restyle every marker so the previously-selected one shrinks back. This
+  // always runs — turning off following suppresses the camera move only, so
+  // the selected pin is still visibly highlighted where it sits.
   for (const proposal of props.proposals) {
     const el = markers.get(proposal.id)?.getElement()
     if (el) applyMarkerStyle(el, proposal)
   }
+
+  if (!followSelection.value) return
+
   const selected = props.proposals.find(p => p.id === id)
   if (selected && map) {
     map.easeTo({ center: [selected.lng, selected.lat], duration: 500 })
@@ -261,5 +268,27 @@ defineExpose({ tileError })
     >
       Click the map to place your proposal
     </div>
+
+    <!-- Only meaningful where there is a selection to follow, so not in pick
+         mode. The state dot is a plain element rather than an icon so the
+         control still reads correctly if the icon set fails to load. -->
+    <button
+      v-if="!tileError && !pickMode"
+      type="button"
+      class="absolute top-3 left-3 z-10 flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium shadow ring-1 transition-colors bg-white/90 hover:bg-white ring-gray-200 dark:bg-gray-900/90 dark:hover:bg-gray-900 dark:ring-gray-700"
+      :aria-pressed="followSelection"
+      :title="followSelection
+        ? 'The map recentres when you select a proposal. Click to stop it.'
+        : 'The map stays put when you select a proposal. Click to follow again.'"
+      @click="followSelection = !followSelection"
+    >
+      <span
+        class="w-3 h-3 rounded-full border-2 flex-shrink-0 transition-colors"
+        :class="followSelection
+          ? 'bg-primary-500 border-primary-500'
+          : 'border-gray-400 dark:border-gray-500'"
+      />
+      Follow selection
+    </button>
   </div>
 </template>

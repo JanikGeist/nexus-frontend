@@ -176,6 +176,39 @@ export function useVacations() {
   }
 }
 
+// ── UI preferences ────────────────────────────────────────────────────────────
+
+const FOLLOW_SELECTION_KEY = 'nexus-vacations-follow-selection'
+let followWatcherArmed = false
+
+/**
+ * Whether selecting a proposal recentres the map on it.
+ *
+ * Purely a display preference, so it is never sent to the API — it lives in
+ * sessionStorage, which keeps the choice across a refresh but drops it when the
+ * tab closes. That matches how transient the setting is: unlike anonymousVoting
+ * or the proposal cap, it affects only your own view, not the trip.
+ */
+export function useMapFollowSelection() {
+  const follow = useState<boolean>('vacations-follow-selection', () => {
+    if (import.meta.client) {
+      const stored = sessionStorage.getItem(FOLLOW_SELECTION_KEY)
+      if (stored !== null) return stored === '1'
+    }
+    return true
+  })
+
+  // useState is shared, so arm the persistence watcher once rather than per caller.
+  if (import.meta.client && !followWatcherArmed) {
+    followWatcherArmed = true
+    watch(follow, (v) => {
+      sessionStorage.setItem(FOLLOW_SELECTION_KEY, v ? '1' : '0')
+    })
+  }
+
+  return follow
+}
+
 // ── Presentation helpers ──────────────────────────────────────────────────────
 
 /** "3h 20m" / "45m" — flight estimates are always minutes on the wire. */

@@ -48,6 +48,9 @@ onUnmounted(() => disconnectStream())
             <UButton to="/todos" variant="ghost" size="sm">
               Todos
             </UButton>
+            <UButton to="/vacations" variant="ghost" size="sm">
+              Vacations
+            </UButton>
             <ClientOnly>
               <UButton v-if="isAdmin" to="/admin" variant="ghost" size="sm">
                 Admin

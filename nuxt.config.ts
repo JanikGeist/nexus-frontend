@@ -18,6 +18,14 @@ export default defineNuxtConfig({
       // logout (chained after /oauth2/sign_out). Override in production:
       // NUXT_PUBLIC_OIDC_LOGOUT_URL=https://auth.nexusofconstructs.de/realms/nexus/protocol/openid-connect/logout
       oidcLogoutUrl: 'http://keycloak.localhost/realms/nexus/protocol/openid-connect/logout',
+      // MapLibre vector-tile style for the vacations trip map. This is the only
+      // asset in the stack the browser fetches from outside the VPS — the tile
+      // host sees roughly which area is being viewed (a bbox, not who or why).
+      // Default is OpenFreeMap: free, no API key, no rate limit, and the same
+      // open-source stack you would self-host. To keep tiles in-house, point
+      // this at your own PMTiles/style URL — no component code changes:
+      // NUXT_PUBLIC_MAP_STYLE_URL=https://nexusofconstructs.de/tiles/style.json
+      mapStyleUrl: 'https://tiles.openfreemap.org/styles/liberty',
     },
   },
 

@@ -27,6 +27,13 @@ const score = computed(() => netScore(props.proposal))
 // presence is the signal — the rule itself stays owned by the backend.
 const voters = computed(() => props.proposal.voters)
 
+const hasComments = computed(() => props.proposal.commentCount > 0)
+const commentLabel = computed(() => {
+  const n = props.proposal.commentCount
+  if (n === 0) return 'Comment'
+  return n === 1 ? '1 comment' : `${n} comments`
+})
+
 // Clicking the vote you already hold clears it, rather than re-sending it.
 function onVote(value: 'up' | 'down') {
   const asStored = value === 'up' ? 'UP' : 'DOWN'
@@ -81,6 +88,8 @@ function onVote(value: 'up' | 'down') {
           </UBadge>
         </div>
 
+        <!-- Passive stats only. The comment control used to live in this row at
+             the same weight, which made an action look like one more statistic. -->
         <div class="flex items-center gap-3 mt-1 text-xs text-gray-500 flex-wrap">
           <span class="inline-flex items-center gap-1">
             <UIcon name="i-lucide-thumbs-up" class="w-3 h-3" />{{ proposal.upvotes }}
@@ -94,13 +103,27 @@ function onVote(value: 'up' | 'down') {
               from {{ proposal.flightTimeFromGermany.origin.code }}
             </span>
           </UTooltip>
+        </div>
 
+        <!-- Comments get their own row and a real button shape: a bordered pill
+             with a full-size tap target, so it reads as something you press.
+             It carries a word rather than a bare number — "2 comments" invites,
+             a grey "0" does not. Once there are comments it tints to stand out
+             from an empty thread at a glance. -->
+        <div class="mt-2" @click.stop>
           <button
-            class="inline-flex items-center gap-1 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
-            @click.stop="emit('comments')"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors min-h-8 sm:min-h-0"
+            :class="hasComments
+              ? 'border-primary-300 bg-primary-50 text-primary-700 hover:bg-primary-100 dark:border-primary-800 dark:bg-primary-950/50 dark:text-primary-300 dark:hover:bg-primary-900/50'
+              : 'border-gray-200 text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100'"
+            :aria-label="hasComments
+              ? `View ${proposal.commentCount} comment(s) on ${title}`
+              : `Add the first comment on ${title}`"
+            @click="emit('comments')"
           >
-            <UIcon name="i-lucide-message-circle" class="w-3 h-3" />
-            {{ proposal.commentCount }}
+            <UIcon name="i-lucide-message-circle" class="w-4 h-4 flex-shrink-0" />
+            {{ commentLabel }}
           </button>
         </div>
 

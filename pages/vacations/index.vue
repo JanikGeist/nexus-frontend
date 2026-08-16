@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Trip } from '~/composables/useVacations'
-import { useVacations } from '~/composables/useVacations'
+import { useVacations, proposalTitle } from '~/composables/useVacations'
 import { errorMessage } from '~/composables/useSharing'
 
 const { fetchTrips, createTrip } = useVacations()
@@ -109,6 +109,24 @@ function isOwner(trip: Trip): boolean {
               </UBadge>
             </div>
           </template>
+          <!-- A decided trip should say what was decided, not merely that it
+               was, so the chosen destination headlines the card. -->
+          <p
+            v-if="trip.status === 'LOCKED' && trip.lockedProposal"
+            class="flex items-center gap-1.5 mb-2 text-sm font-medium text-primary-600 dark:text-primary-400"
+          >
+            <UIcon name="i-lucide-map-pin" class="w-4 h-4 flex-shrink-0" />
+            <span class="truncate">{{ proposalTitle(trip.lockedProposal) }}</span>
+          </p>
+          <!-- Locked, but the winning proposal has since been deleted — say so
+               rather than leaving a bare "Decided" badge with no destination. -->
+          <p
+            v-else-if="trip.status === 'LOCKED'"
+            class="mb-2 text-sm italic text-gray-500"
+          >
+            Destination no longer available
+          </p>
+
           <div class="flex items-center gap-3 text-xs text-gray-500">
             <span class="inline-flex items-center gap-1">
               <UIcon :name="isOwner(trip) ? 'i-lucide-crown' : 'i-lucide-users'" class="w-3 h-3" />

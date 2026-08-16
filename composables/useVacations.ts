@@ -49,6 +49,14 @@ export interface Proposal {
   voters?: Voter[]
 }
 
+/** Just enough of the winning proposal to name it on a trip card. */
+export interface LockedProposalSummary {
+  id: string
+  label: string | null
+  lat: number
+  lng: number
+}
+
 export interface Trip {
   id: string
   name: string
@@ -59,6 +67,12 @@ export interface Trip {
   lockedProposalId: string | null
   createdAt: string
   updatedAt: string
+  /**
+   * Present on the list endpoint only, and non-null only for a locked trip:
+   * the destination that was chosen. The detail endpoint carries the full
+   * proposals array instead.
+   */
+  lockedProposal?: LockedProposalSummary | null
 }
 
 export interface TripAccess {
@@ -228,7 +242,10 @@ export function formatCoords(lat: number, lng: number): string {
   return `${Math.abs(lat).toFixed(2)}°${ns}, ${Math.abs(lng).toFixed(2)}°${ew}`
 }
 
-export function proposalTitle(proposal: Proposal): string {
+/** Accepts anything with a label and coordinates, so trip cards can use it too. */
+export function proposalTitle(
+  proposal: Pick<Proposal, 'label' | 'lat' | 'lng'>,
+): string {
   return proposal.label || formatCoords(proposal.lat, proposal.lng)
 }
 

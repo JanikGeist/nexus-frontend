@@ -38,6 +38,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   pick: [coords: { lat: number, lng: number }]
   select: [id: string]
+  deselect: []
 }>()
 
 const container = ref<HTMLDivElement | null>(null)
@@ -50,6 +51,7 @@ let map: MapLibreMap | null = null
 let markers = new Map<string, Marker>()
 let draftMarker: Marker | null = null
 let resizeObserver: ResizeObserver | null = null
+let onEscape: ((e: KeyboardEvent) => void) | null = null
 
 // ── Marker elements ───────────────────────────────────────────────────────────
 
@@ -76,8 +78,11 @@ function buildMarkerEl(proposal: Proposal): HTMLElement {
   pin.dataset['pin'] = proposal.id
   pin.title = proposalTitle(proposal)
   pin.addEventListener('click', (e) => {
-    e.stopPropagation() // don't let pick-mode also register a map click
-    emit('select', proposal.id)
+    e.stopPropagation() // don't let the map's own click handler also fire
+    // Clicking the pin that is already selected clears it, so the same gesture
+    // that selects also undoes it.
+    if (props.selectedId === proposal.id) emit('deselect')
+    else emit('select', proposal.id)
   })
 
   const label = document.createElement('span')
@@ -240,13 +245,27 @@ onMounted(() => {
   if (props.draft) setDraft(props.draft)
 
   map.on('click', (e) => {
-    if (!props.pickMode) return
-    const coords = { lat: e.lngLat.lat, lng: e.lngLat.lng }
-    setDraft(coords)
-    emit('pick', coords)
+    if (props.pickMode) {
+      const coords = { lat: e.lngLat.lat, lng: e.lngLat.lng }
+      setDraft(coords)
+      emit('pick', coords)
+      return
+    }
+    // Marker clicks stopPropagation, so reaching here means empty map was
+    // clicked — the conventional way to dismiss a selection.
+    if (props.selectedId) emit('deselect')
   })
 
   if (props.pickMode) map.getCanvas().style.cursor = 'crosshair'
+
+  // Escape clears the selection too, but only when no dialog is open, so it
+  // doesn't fire alongside a modal closing on the same keypress.
+  onEscape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || props.pickMode || !props.selectedId) return
+    if (document.querySelector('[role="dialog"]')) return
+    emit('deselect')
+  }
+  window.addEventListener('keydown', onEscape)
 
   // MapLibre doesn't watch its own container. In the split view the map's width
   // changes when panels open, and inside a modal it mounts at zero size — both
@@ -256,6 +275,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  if (onEscape) window.removeEventListener('keydown', onEscape)
+  onEscape = null
   resizeObserver?.disconnect()
   resizeObserver = null
   clearMarkers()
@@ -290,7 +311,20 @@ watch(() => props.selectedId, (id) => {
   if (selected && map) {
     map.easeTo({ center: [selected.lng, selected.lat], duration: 500 })
   }
+  else if (!id) {
+    // Selection cleared: pull back to the view that shows every proposal, the
+    // same framing the map opens with. Gated on the follow preference like the
+    // zoom-in is, since both are automatic camera moves — the explicit
+    // "Show all" button below always reframes regardless.
+    fitToProposals()
+  }
 })
+
+/** Explicit reset: clear any selection and reframe to show every proposal. */
+function showAll() {
+  if (props.selectedId) emit('deselect')
+  fitToProposals()
+}
 
 defineExpose({ tileError })
 </script>
@@ -320,26 +354,39 @@ defineExpose({ tileError })
       Click the map to place your proposal
     </div>
 
-    <!-- Only meaningful where there is a selection to follow, so not in pick
-         mode. The state dot is a plain element rather than an icon so the
-         control still reads correctly if the icon set fails to load. -->
-    <button
-      v-if="!tileError && !pickMode"
-      type="button"
-      class="absolute top-3 left-3 z-10 flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium shadow ring-1 transition-colors bg-white/90 hover:bg-white ring-gray-200 dark:bg-gray-900/90 dark:hover:bg-gray-900 dark:ring-gray-700"
-      :aria-pressed="followSelection"
-      :title="followSelection
-        ? 'The map recentres when you select a proposal. Click to stop it.'
-        : 'The map stays put when you select a proposal. Click to follow again.'"
-      @click="followSelection = !followSelection"
-    >
-      <span
-        class="w-3 h-3 rounded-full border-2 flex-shrink-0 transition-colors"
-        :class="followSelection
-          ? 'bg-primary-500 border-primary-500'
-          : 'border-gray-400 dark:border-gray-500'"
-      />
-      Follow selection
-    </button>
+    <!-- Map controls. Only meaningful where there is a selection to follow, so
+         not in pick mode. State is shown with plain elements rather than icons
+         so the controls still read correctly if the icon set fails to load. -->
+    <div v-if="!tileError && !pickMode" class="absolute top-3 left-3 z-10 flex items-center gap-2">
+      <button
+        v-if="proposals.length > 0"
+        type="button"
+        class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium shadow ring-1 transition-colors bg-white/90 hover:bg-white ring-gray-200 dark:bg-gray-900/90 dark:hover:bg-gray-900 dark:ring-gray-700"
+        :title="selectedId
+          ? 'Clear the selection and zoom out to show every proposal'
+          : 'Zoom out to show every proposal'"
+        @click="showAll"
+      >
+        {{ selectedId ? 'Show all' : 'Reset view' }}
+      </button>
+
+      <button
+        type="button"
+        class="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium shadow ring-1 transition-colors bg-white/90 hover:bg-white ring-gray-200 dark:bg-gray-900/90 dark:hover:bg-gray-900 dark:ring-gray-700"
+        :aria-pressed="followSelection"
+        :title="followSelection
+          ? 'The map recentres when you select a proposal. Click to stop it.'
+          : 'The map stays put when you select a proposal. Click to follow again.'"
+        @click="followSelection = !followSelection"
+      >
+        <span
+          class="w-3 h-3 rounded-full border-2 flex-shrink-0 transition-colors"
+          :class="followSelection
+            ? 'bg-primary-500 border-primary-500'
+            : 'border-gray-400 dark:border-gray-500'"
+        />
+        Follow selection
+      </button>
+    </div>
   </div>
 </template>

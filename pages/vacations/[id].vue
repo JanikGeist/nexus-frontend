@@ -272,6 +272,7 @@ const ownerMenu = computed(() => [
             :locked-proposal-id="trip.lockedProposalId"
             height="100%"
             @select="selectedId = $event"
+            @deselect="selectedId = null"
           />
         </div>
 
@@ -306,7 +307,7 @@ const ownerMenu = computed(() => [
               :can-delete="canDeleteProposal(proposal)"
               :is-winner="proposal.id === trip.lockedProposalId"
               :busy="busy"
-              @select="selectedId = proposal.id"
+              @select="selectedId = selectedId === proposal.id ? null : proposal.id"
               @vote="vote(proposal, $event)"
               @unvote="unvote(proposal)"
               @comments="openComments(proposal)"

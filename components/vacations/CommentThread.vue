@@ -112,19 +112,27 @@ function formatWhen(iso: string): string {
             <div class="flex items-center justify-between gap-2 mb-1">
               <!-- Comment authorship is always visible: anonymousVoting only
                    governs votes, never comments. -->
-              <span class="text-sm font-medium">{{ comment.username }}</span>
-              <div class="flex items-center gap-2">
+              <span class="text-sm font-medium truncate">{{ comment.username }}</span>
+              <div class="flex items-center gap-2 flex-shrink-0">
                 <span class="text-xs text-gray-400">{{ formatWhen(comment.createdAt) }}</span>
-                <UButton
-                  v-if="canDelete(comment)"
-                  icon="i-lucide-x"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  aria-label="Delete comment"
-                  class="opacity-0 group-hover:opacity-100 transition-opacity"
-                  @click="remove(comment)"
-                />
+                <!-- The slot is always rendered so the timestamp lands in the
+                     same place on every comment. The delete button is hidden
+                     with opacity, which still occupies layout space, so without
+                     a matching reservation the date shifted left on exactly the
+                     comments you are allowed to delete. -->
+                <div class="w-5 flex justify-end flex-shrink-0">
+                  <UButton
+                    v-if="canDelete(comment)"
+                    icon="i-lucide-x"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    :aria-label="`Delete ${comment.username}'s comment`"
+                    :ui="{ base: 'p-0' }"
+                    class="transition-opacity opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                    @click="remove(comment)"
+                  />
+                </div>
               </div>
             </div>
             <p class="text-sm whitespace-pre-wrap break-words">

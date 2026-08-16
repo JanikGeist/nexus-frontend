@@ -3,6 +3,10 @@ import type { Proposal, TripDetail } from '~/composables/useVacations'
 import { useVacations, netScore, proposalTitle } from '~/composables/useVacations'
 import { errorMessage } from '~/composables/useSharing'
 
+// The map is the whole point of this page, so it uses the full screen width
+// instead of the prose-width container every other page sits in.
+definePageMeta({ layout: 'wide' })
+
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
@@ -255,19 +259,23 @@ const ownerMenu = computed(() => [
         class="mb-5"
       />
 
-      <!-- split view -->
-      <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
-        <div class="lg:col-span-3 order-1">
+      <!-- Split view. On lg+ both columns fill the viewport below the header, so
+           a wide screen gets a big map instead of a fixed 520px letterbox; the
+           proposal list scrolls independently beside it. Below lg it stacks,
+           with the map at a fraction of viewport height so the proposals stay
+           reachable without a long scroll on a phone. -->
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_26rem] gap-5 lg:h-[calc(100vh-14rem)]">
+        <div class="order-1 h-[55vh] min-h-80 lg:h-full">
           <VacationsTripMap
             :proposals="trip.proposals"
             :selected-id="selectedId"
             :locked-proposal-id="trip.lockedProposalId"
-            height="520px"
+            height="100%"
             @select="selectedId = $event"
           />
         </div>
 
-        <div class="lg:col-span-2 order-2 flex flex-col gap-3">
+        <div class="order-2 flex flex-col gap-3 lg:h-full lg:min-h-0">
           <div class="flex items-center justify-between gap-2">
             <h2 class="font-medium">
               Proposals
@@ -288,7 +296,7 @@ const ownerMenu = computed(() => [
             <span v-if="canAct">Pick a spot on the map to add the first one.</span>
           </p>
 
-          <div v-else class="space-y-2 lg:max-h-[520px] lg:overflow-y-auto lg:pr-1">
+          <div v-else class="space-y-2 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             <VacationsProposalCard
               v-for="proposal in ranked"
               :key="proposal.id"

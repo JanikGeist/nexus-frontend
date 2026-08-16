@@ -44,6 +44,15 @@ export default defineNuxtConfig({
   },
 
   vite: {
+    // maplibre-gl parses vector tiles in a Web Worker. Vite's dependency
+    // pre-bundling rewrites that worker to a `.cache/vite/deps/...` URL which
+    // fails to load, and the failure is near-silent: raster layers still draw on
+    // the main thread, so the basemap looks alive while every vector layer
+    // (streets, places, labels — 109 of Liberty's 111) is never even requested.
+    // Excluding maplibre-gl from pre-bundling leaves its worker import intact.
+    optimizeDeps: {
+      exclude: ['maplibre-gl'],
+    },
     // Serve Vite assets (incl. virtual modules with encoded slashes) directly,
     // bypassing Traefik which rejects %2F in URLs (removed in Traefik v3).
     server: {

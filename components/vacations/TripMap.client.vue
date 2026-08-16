@@ -63,6 +63,14 @@ let resizeObserver: ResizeObserver | null = null
 // knock every pin out of position.
 function buildMarkerEl(proposal: Proposal): HTMLElement {
   const wrapper = document.createElement('div')
+
+  // An inner relative box holds the pin, so the name label can be positioned
+  // absolutely against it. The label must not affect the wrapper's size:
+  // MapLibre anchors the marker on the element's centre, so a label that grew
+  // the box would drag the pin off its actual coordinate.
+  const inner = document.createElement('div')
+  inner.className = 'relative inline-flex'
+
   const pin = document.createElement('button')
   pin.type = 'button'
   pin.dataset['pin'] = proposal.id
@@ -71,35 +79,78 @@ function buildMarkerEl(proposal: Proposal): HTMLElement {
     e.stopPropagation() // don't let pick-mode also register a map click
     emit('select', proposal.id)
   })
-  wrapper.appendChild(pin)
+
+  const label = document.createElement('span')
+  label.dataset['label'] = proposal.id
+  label.textContent = proposalTitle(proposal)
+
+  inner.appendChild(pin)
+  inner.appendChild(label)
+  wrapper.appendChild(inner)
   applyMarkerStyle(wrapper, proposal)
   return wrapper
 }
 
 function applyMarkerStyle(wrapper: HTMLElement, proposal: Proposal) {
   const pin = wrapper.querySelector('button')
+  const label = wrapper.querySelector<HTMLElement>('[data-label]')
   if (!pin) return
 
   const selected = props.selectedId === proposal.id
   const locked = props.lockedProposalId === proposal.id
+  const anySelected = props.selectedId !== null && props.selectedId !== undefined
   const score = netScore(proposal)
 
   const tone = locked
-    ? 'bg-primary-600 ring-primary-300'
+    ? 'bg-primary-600'
     : score > 0
-      ? 'bg-green-600 ring-green-300'
+      ? 'bg-green-600'
       : score < 0
-        ? 'bg-red-600 ring-red-300'
-        : 'bg-gray-600 ring-gray-300'
+        ? 'bg-red-600'
+        : 'bg-gray-600'
+
+  // Selection is carried by three reinforcing cues rather than size alone,
+  // which was too easy to lose against a busy basemap:
+  //   1. every other pin recedes (dimmed and desaturated), so the selected one
+  //      is the only fully saturated thing on the map;
+  //   2. the selected pin gets a thick white collar and a deep shadow, which
+  //      separates it from terrain and roads at any zoom;
+  //   3. it lifts slightly and rises above its neighbours.
+  const recede = anySelected && !selected
+  wrapper.style.zIndex = selected ? '20' : '1'
 
   pin.className = [
     'flex items-center justify-center rounded-full text-white font-semibold cursor-pointer',
-    'shadow-md transition-all tabular-nums',
-    selected ? 'w-10 h-10 text-sm ring-4 z-10' : 'w-8 h-8 text-xs ring-2',
+    'tabular-nums transition-all duration-200 ring-white dark:ring-gray-900',
+    selected
+      ? 'w-11 h-11 text-sm ring-4 shadow-xl -translate-y-0.5 scale-105'
+      : 'w-8 h-8 text-xs ring-2 shadow-md',
+    recede ? 'opacity-45 saturate-50' : 'opacity-100',
     tone,
   ].join(' ')
 
   pin.textContent = locked ? '★' : score > 0 ? `+${score}` : String(score)
+
+  // The name only appears for the selected pin — it says which proposal you are
+  // looking at without needing to match a colour back to the list. It sits to
+  // the right normally, but flips to the left for a pin near the right edge so
+  // the name isn't clipped off the map.
+  if (label) {
+    let side = 'left-full ml-2'
+    if (selected && map) {
+      const width = map.getContainer().clientWidth
+      const { x } = map.project([proposal.lng, proposal.lat])
+      if (x > width - 180) side = 'right-full mr-2'
+    }
+    label.className = [
+      'absolute top-1/2 -translate-y-1/2 whitespace-nowrap pointer-events-none',
+      'rounded-md px-2 py-1 text-xs font-medium shadow-lg transition-opacity duration-200',
+      'bg-white/95 text-gray-900 ring-1 ring-black/10',
+      'dark:bg-gray-900/95 dark:text-white dark:ring-white/15',
+      side,
+      selected ? 'opacity-100' : 'opacity-0',
+    ].join(' ')
+  }
 }
 
 function clearMarkers() {

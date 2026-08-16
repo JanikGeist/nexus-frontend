@@ -68,6 +68,8 @@ async function invite() {
 }
 
 async function revoke(member: TripMember) {
+  // The owner has no share to revoke; the UI hides the button for them anyway.
+  if (!member.shareId) return
   revokingId.value = member.shareId
   try {
     await revokeAccess(props.tripId, member.shareId)
@@ -121,32 +123,43 @@ async function revoke(member: TripMember) {
             <UIcon name="i-lucide-loader-circle" class="animate-spin text-xl text-gray-400" />
           </div>
 
+          <!-- The owner is always listed, so an empty roster only means nobody
+               has been invited — the list itself is never truly empty. -->
           <p v-else-if="members.length === 0" class="text-sm text-gray-500 py-4 text-center">
-            Nobody else has access yet.
+            Nobody has access to this trip yet.
           </p>
 
           <ul v-else class="divide-y divide-gray-100 dark:divide-gray-800">
             <li
               v-for="member in members"
-              :key="member.shareId"
+              :key="member.userId"
               class="flex items-center gap-3 py-2.5"
             >
               <UAvatar :alt="member.username" size="xs" />
               <div class="flex-1 min-w-0">
-                <p class="text-sm font-medium truncate">
-                  {{ member.username }}
-                </p>
+                <div class="flex items-center gap-1.5">
+                  <p class="text-sm font-medium truncate">
+                    {{ member.username }}
+                  </p>
+                  <UBadge v-if="member.owner" color="primary" size="xs" variant="subtle">
+                    Owner
+                  </UBadge>
+                </div>
                 <p class="text-xs text-gray-500">
-                  {{ member.write ? 'Can propose and vote' : 'View only' }}
+                  {{ member.owner
+                    ? 'Created this trip'
+                    : member.write ? 'Can propose and vote' : 'View only' }}
                 </p>
               </div>
+              <!-- Ownership is not a grant, so there is nothing to revoke —
+                   omit the button rather than showing a disabled one. -->
               <UButton
-                v-if="isOwner"
+                v-if="isOwner && !member.owner"
                 icon="i-lucide-user-minus"
                 color="error"
                 variant="ghost"
                 size="xs"
-                aria-label="Remove access"
+                :aria-label="`Remove ${member.username}'s access`"
                 :loading="revokingId === member.shareId"
                 @click="revoke(member)"
               />

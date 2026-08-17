@@ -9,21 +9,35 @@
 export type TripStatus = 'PLANNING' | 'LOCKED'
 export type VoteValue = 'UP' | 'DOWN'
 
-export interface FlightTimeOrigin {
+/** An ISO 3166-1 alpha-2 country, resolved to its name — used both for a
+ *  proposal's destination and for the trip's departure country. */
+export interface CountryOption {
   code: string
   name: string
-  lat: number
-  lng: number
 }
 
-export interface FlightTimeEstimate {
-  minutes: number
+export interface DestinationAirport {
+  iata: string
+  name: string
+  country: string
+  /** Airport -> the proposal's actual pin, not the destination country. */
   distanceKm: number
-  origin: FlightTimeOrigin
-  method: string
-  /** Always true today — no implementation sources real scheduled-flight data. */
-  estimated: boolean
-  note: string
+}
+
+/**
+ * Everything nexus-vacations knows about a proposal's location, computed
+ * offline from bundled airport/country data — no estimated flight time, no
+ * price. distanceKm/measuredFrom/searchUrl are null whenever there's no
+ * effective departure country (trip has none set, and no ?origin= override
+ * is active); country/airport are independent of that and always populated
+ * when resolvable.
+ */
+export interface DestinationInfo {
+  country: CountryOption | null
+  airport: DestinationAirport | null
+  distanceKm: number | null
+  measuredFrom: { iata: string; name: string } | null
+  searchUrl: string | null
 }
 
 export interface Voter {
@@ -44,7 +58,7 @@ export interface Proposal {
   downvotes: number
   myVote: VoteValue | null
   commentCount: number
-  flightTimeFromGermany: FlightTimeEstimate
+  destination: DestinationInfo
   /** Absent when the trip has anonymousVoting on — the API omits it entirely. */
   voters?: Voter[]
 }
@@ -83,6 +97,15 @@ export interface TripAccess {
 export interface TripDetail extends Trip {
   myAccess: TripAccess
   proposals: Proposal[]
+  /** The trip's stored departure country (owner-set), independent of any
+   *  ?origin= override used to fetch this response. */
+  originCountry: CountryOption | null
+  /** Whichever country each proposal's distance/searchUrl was actually
+   *  computed from — originCountry, or the override if one was requested. */
+  effectiveOriginCountry: CountryOption | null
+  /** True when this response reflects a ?origin= override rather than the
+   *  trip's stored departure country. */
+  originOverridden: boolean
 }
 
 export interface TripMember {
@@ -110,6 +133,8 @@ export interface CreateTripDto {
 export interface UpdateTripSettingsDto {
   maxProposalsPerUser?: number | null
   anonymousVoting?: boolean
+  /** ISO 3166-1 alpha-2, e.g. "DE". Pass null to unset. */
+  originCountry?: string | null
 }
 
 export interface CreateProposalDto {
@@ -121,7 +146,16 @@ export interface CreateProposalDto {
 export function useVacations() {
   // ── Trips ───────────────────────────────────────────────────────────────────
   const fetchTrips = () => $fetch<Trip[]>('/api/vacations')
-  const getTrip = (id: string) => $fetch<TripDetail>(`/api/vacations/${id}`)
+  // originOverride is session-only (see useOriginOverride) — it's never
+  // written to the trip, just passed through on this one request.
+  const getTrip = (id: string, originOverride?: string) =>
+    $fetch<TripDetail>(`/api/vacations/${id}`, {
+      query: originOverride ? { origin: originOverride } : undefined,
+    })
+  // Countries with at least one scheduled-service airport — the selectable
+  // set for "departing from", shared by the settings picker and the
+  // per-viewer override.
+  const fetchCountries = () => $fetch<CountryOption[]>('/api/vacations/countries')
   const createTrip = (dto: CreateTripDto) =>
     $fetch<Trip>('/api/vacations', { method: 'POST', body: dto })
   const renameTrip = (id: string, name: string) =>
@@ -174,6 +208,7 @@ export function useVacations() {
   return {
     fetchTrips,
     getTrip,
+    fetchCountries,
     createTrip,
     renameTrip,
     deleteTrip,
@@ -225,14 +260,43 @@ export function useMapFollowSelection() {
   return follow
 }
 
+const ORIGIN_OVERRIDE_STORAGE_PREFIX = 'nexus-vacations-origin-override:'
+const originOverrideWatchersArmed = new Set<string>()
+
+/**
+ * A viewer's temporary "view departures from my country too" choice for one
+ * trip — never written to the trip (see useVacations().getTrip's
+ * originOverride param), and deliberately keyed per trip id in both the
+ * useState key and the sessionStorage key so switching between two open
+ * trips in different tabs doesn't have one clobber the other's choice, the
+ * way a single shared key would.
+ */
+export function useOriginOverride(tripId: string) {
+  const storageKey = ORIGIN_OVERRIDE_STORAGE_PREFIX + tripId
+  const stateKey = `vacations-origin-override-${tripId}`
+
+  const override = useState<string | null>(stateKey, () => {
+    if (import.meta.client) return sessionStorage.getItem(storageKey)
+    return null
+  })
+
+  if (import.meta.client && !originOverrideWatchersArmed.has(stateKey)) {
+    originOverrideWatchersArmed.add(stateKey)
+    watch(override, (v) => {
+      if (v) sessionStorage.setItem(storageKey, v)
+      else sessionStorage.removeItem(storageKey)
+    })
+  }
+
+  return override
+}
+
 // ── Presentation helpers ──────────────────────────────────────────────────────
 
-/** "3h 20m" / "45m" — flight estimates are always minutes on the wire. */
-export function formatFlightTime(minutes: number): string {
-  const h = Math.floor(minutes / 60)
-  const m = minutes % 60
-  if (h === 0) return `${m}m`
-  return m === 0 ? `${h}h` : `${h}h ${m}m`
+/** "2,190 km" — distances are already great-circle km on the wire; this only
+ *  adds locale-aware grouping for display. */
+export function formatDistance(km: number): string {
+  return `${Math.round(km).toLocaleString()} km`
 }
 
 /** Human-readable coordinate, used when a proposal has no label. */

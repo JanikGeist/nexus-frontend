@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Proposal, TripDetail } from '~/composables/useVacations'
-import { useVacations, netScore, proposalTitle } from '~/composables/useVacations'
+import { useVacations, useOriginOverride, netScore, proposalTitle } from '~/composables/useVacations'
 import { errorMessage } from '~/composables/useSharing'
 
 // The map is the whole point of this page, so it uses the full screen width
@@ -17,6 +17,9 @@ const {
 } = useVacations()
 
 const tripId = computed(() => route.params.id as string)
+// Session-only, per-viewer "view departures from my country too" — see
+// composables/useVacations.ts. Never persisted to the trip.
+const originOverride = useOriginOverride(tripId.value)
 
 const trip = ref<TripDetail | null>(null)
 const loading = ref(true)
@@ -25,7 +28,7 @@ const selectedId = ref<string | null>(null)
 
 async function load() {
   try {
-    trip.value = await getTrip(tripId.value)
+    trip.value = await getTrip(tripId.value, originOverride.value ?? undefined)
   }
   catch (err: unknown) {
     toast.add({ title: 'Could not load trip', description: errorMessage(err), color: 'error' })
@@ -37,6 +40,9 @@ async function load() {
 }
 
 onMounted(load)
+// Re-fetch (distances + search links only — country/airport info is
+// override-independent) whenever the viewer changes their departure country.
+watch(originOverride, load)
 
 // ── Derived state ─────────────────────────────────────────────────────────────
 
@@ -291,6 +297,13 @@ const ownerMenu = computed(() => [
               Propose
             </UButton>
           </div>
+
+          <VacationsOriginCountrySelect
+            :trip-id="trip.id"
+            :origin-country="trip.originCountry"
+            :effective-origin-country="trip.effectiveOriginCountry"
+            :origin-overridden="trip.originOverridden"
+          />
 
           <p v-if="trip.proposals.length === 0" class="text-sm text-gray-500 text-center py-10 border border-dashed border-gray-200 dark:border-gray-800 rounded-xl">
             No proposals yet.<br>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Proposal } from '~/composables/useVacations'
-import { formatFlightTime, netScore, proposalTitle } from '~/composables/useVacations'
+import { formatDistance, netScore, proposalTitle } from '~/composables/useVacations'
 
 const props = defineProps<{
   proposal: Proposal
@@ -26,6 +26,16 @@ const score = computed(() => netScore(props.proposal))
 // The API omits `voters` entirely when the trip has anonymousVoting on, so
 // presence is the signal — the rule itself stays owned by the backend.
 const voters = computed(() => props.proposal.voters)
+
+const destination = computed(() => props.proposal.destination)
+
+// Tooltip spells out which airport the number was actually measured from —
+// a bare "1,798 km" invites the question "from where, exactly".
+const distanceTooltip = computed(() => {
+  const d = destination.value
+  if (d.distanceKm === null || !d.measuredFrom) return ''
+  return `Straight-line distance from ${d.measuredFrom.name} (${d.measuredFrom.iata})`
+})
 
 const hasComments = computed(() => props.proposal.commentCount > 0)
 const commentLabel = computed(() => {
@@ -96,14 +106,44 @@ function onVote(value: 'up' | 'down') {
             <UIcon name="i-lucide-thumbs-down" class="w-3 h-3 ml-1" />{{ proposal.downvotes }}
           </span>
 
-          <UTooltip :text="proposal.flightTimeFromGermany.note">
+          <span v-if="destination.country" class="inline-flex items-center gap-1">
+            <UIcon name="i-lucide-map-pin" class="w-3 h-3" />
+            {{ destination.country.name }}
+          </span>
+
+          <UTooltip v-if="destination.distanceKm !== null" :text="distanceTooltip">
             <span class="inline-flex items-center gap-1">
-              <UIcon name="i-lucide-plane" class="w-3 h-3" />
-              ~{{ formatFlightTime(proposal.flightTimeFromGermany.minutes) }}
-              from {{ proposal.flightTimeFromGermany.origin.code }}
+              <UIcon name="i-lucide-ruler" class="w-3 h-3" />
+              {{ formatDistance(destination.distanceKm) }}
+            </span>
+          </UTooltip>
+
+          <UTooltip
+            v-if="destination.airport"
+            :text="`${destination.airport.name} — ${formatDistance(destination.airport.distanceKm)} from this spot`"
+          >
+            <span class="inline-flex items-center gap-1">
+              <UIcon name="i-lucide-plane-landing" class="w-3 h-3" />
+              {{ destination.airport.iata }}
             </span>
           </UTooltip>
         </div>
+
+        <!-- A hand-off, not a stat — kept out of the passive row above, same
+             reasoning the comments control below gets its own row for. This
+             service doesn't do prices, dates, or itineraries; a real
+             flight-search provider does. -->
+        <a
+          v-if="destination.searchUrl"
+          :href="destination.searchUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1 mt-1.5 text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
+          @click.stop
+        >
+          Check flights
+          <UIcon name="i-lucide-external-link" class="w-3 h-3" />
+        </a>
 
         <!-- Comments get their own row and a real button shape: a bordered pill
              with a full-size tap target, so it reads as something you press.

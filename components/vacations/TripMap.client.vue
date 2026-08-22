@@ -404,7 +404,9 @@ defineExpose({ tileError, flyToPlace })
          a selection to follow, so they alone drop out in pick mode. State is
          shown with plain elements rather than icons so the controls still read
          correctly if the icon set fails to load. -->
-    <div v-if="!tileError" class="absolute top-3 left-3 z-10 flex flex-col items-start gap-2">
+    <!-- right-14 on phones so the full-width search field stops short of the
+         zoom controls in the top-right corner. -->
+    <div v-if="!tileError" class="absolute top-3 left-3 right-14 sm:right-auto z-10 flex flex-col items-start gap-2">
       <VacationsMapSearch @pick="onSearchPick" />
 
       <div v-if="!pickMode" class="flex items-center gap-2">

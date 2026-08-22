@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PlaceResult } from '~/composables/useVacations'
 import { useVacations, formatCoords } from '~/composables/useVacations'
 import { errorMessage } from '~/composables/useSharing'
 
@@ -17,11 +18,22 @@ const toast = useToast()
 
 const coords = ref<{ lat: number, lng: number } | null>(null)
 const label = ref('')
+/** Whether the name was typed rather than filled in from a search result — a
+ *  search must not overwrite a name someone has already written. */
+const labelDirty = ref(false)
 const saving = ref(false)
 
 // Manual entry is the fallback when tiles can't load; the map component reports
 // that via its exposed tileError, so proposing still works without a basemap.
 const mapRef = ref<{ tileError: boolean } | null>(null)
+
+// Picking a search result already drops the pin; offering its name too makes a
+// proposal one search away, since the name is otherwise the only thing left to
+// fill in.
+function onPlace(place: PlaceResult) {
+  if (labelDirty.value) return
+  label.value = place.name
+}
 const manualLat = ref('')
 const manualLng = ref('')
 const showManual = computed(() => mapRef.value?.tileError ?? false)
@@ -30,6 +42,7 @@ watch(() => props.open, (open) => {
   if (open) {
     coords.value = null
     label.value = ''
+    labelDirty.value = false
     manualLat.value = ''
     manualLng.value = ''
   }
@@ -88,6 +101,7 @@ async function submit() {
           :draft="coords"
           height="360px"
           @pick="coords = $event"
+          @place="onPlace"
         />
 
         <div v-if="showManual" class="grid grid-cols-2 gap-3">
@@ -108,7 +122,12 @@ async function submit() {
         </div>
 
         <UFormField label="Name" hint="Optional">
-          <UInput v-model="label" placeholder="Lisbon, that beach house, …" :maxlength="150" />
+          <UInput
+            :model-value="label"
+            placeholder="Lisbon, that beach house, …"
+            :maxlength="150"
+            @update:model-value="(v: string | number) => { label = String(v); labelDirty = true }"
+          />
         </UFormField>
       </div>
     </template>

@@ -14,7 +14,7 @@ import {
   NavigationControl,
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import type { Proposal } from '~/composables/useVacations'
+import type { PlaceResult, Proposal } from '~/composables/useVacations'
 import { netScore, proposalTitle, useMapFollowSelection } from '~/composables/useVacations'
 
 const props = withDefaults(defineProps<{
@@ -37,6 +37,9 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   pick: [coords: { lat: number, lng: number }]
+  /** A search result was chosen in pick mode — carries the place's name so the
+   *  proposal form can offer it as a label. */
+  place: [place: PlaceResult]
   select: [id: string]
   deselect: []
 }>()
@@ -192,6 +195,37 @@ function fitToProposals() {
   map.fitBounds(bounds, { padding: 64, maxZoom: 6, duration: 600 })
 }
 
+/**
+ * Move the camera to a search result. A place's own bounding box frames a city
+ * or a region far better than any fixed zoom could, but the API omits it for
+ * point features (and for boxes too wide to be worth zooming to), so fall back
+ * to flying to the coordinate.
+ */
+function flyToPlace(place: PlaceResult) {
+  if (!map) return
+  if (place.bbox) {
+    const [minLng, minLat, maxLng, maxLat] = place.bbox
+    map.fitBounds(new LngLatBounds([minLng, minLat], [maxLng, maxLat]), {
+      padding: 64,
+      maxZoom: 14,
+      duration: 800,
+    })
+    return
+  }
+  map.flyTo({ center: [place.lng, place.lat], zoom: 11, duration: 800 })
+}
+
+// In pick mode a search doubles as a way to place the proposal: dropping the
+// pin on the result saves a click, and it stays draggable for a nudge.
+function onSearchPick(place: PlaceResult) {
+  flyToPlace(place)
+  if (!props.pickMode) return
+  const coords = { lat: place.lat, lng: place.lng }
+  setDraft(coords)
+  emit('pick', coords)
+  emit('place', place)
+}
+
 // ── Draft marker (pick mode) ──────────────────────────────────────────────────
 
 function setDraft(coords: { lat: number, lng: number }) {
@@ -296,6 +330,13 @@ watch(() => props.proposals, () => {
   fitToProposals()
 }, { deep: true })
 
+// The draft is written by the search box and by the parent's manual lat/lng
+// fallback, not just by clicking the map, so the pin has to follow the prop
+// rather than only being read once on mount.
+watch(() => props.draft, (draft) => {
+  if (draft) setDraft(draft)
+})
+
 watch(() => props.selectedId, (id) => {
   // Restyle every marker so the previously-selected one shrinks back. This
   // always runs — turning off following suppresses the camera move only, so
@@ -326,7 +367,7 @@ function showAll() {
   fitToProposals()
 }
 
-defineExpose({ tileError })
+defineExpose({ tileError, flyToPlace })
 </script>
 
 <template>
@@ -354,39 +395,46 @@ defineExpose({ tileError })
       Click the map to place your proposal
     </div>
 
-    <!-- Map controls. Only meaningful where there is a selection to follow, so
-         not in pick mode. State is shown with plain elements rather than icons
-         so the controls still read correctly if the icon set fails to load. -->
-    <div v-if="!tileError && !pickMode" class="absolute top-3 left-3 z-10 flex items-center gap-2">
-      <button
-        v-if="proposals.length > 0"
-        type="button"
-        class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium shadow ring-1 transition-colors bg-white/90 hover:bg-white ring-gray-200 dark:bg-gray-900/90 dark:hover:bg-gray-900 dark:ring-gray-700"
-        :title="selectedId
-          ? 'Clear the selection and zoom out to show every proposal'
-          : 'Zoom out to show every proposal'"
-        @click="showAll"
-      >
-        {{ selectedId ? 'Show all' : 'Reset view' }}
-      </button>
+    <!-- Search box, then the map controls. Hidden wholesale on a tile error:
+         there is no basemap to fly, and the parent's manual coordinate inputs
+         are the fallback there. The controls are only meaningful where there is
+         a selection to follow, so they alone drop out in pick mode. State is
+         shown with plain elements rather than icons so the controls still read
+         correctly if the icon set fails to load. -->
+    <div v-if="!tileError" class="absolute top-3 left-3 z-10 flex flex-col items-start gap-2">
+      <VacationsMapSearch @pick="onSearchPick" />
 
-      <button
-        type="button"
-        class="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium shadow ring-1 transition-colors bg-white/90 hover:bg-white ring-gray-200 dark:bg-gray-900/90 dark:hover:bg-gray-900 dark:ring-gray-700"
-        :aria-pressed="followSelection"
-        :title="followSelection
-          ? 'The map recentres when you select a proposal. Click to stop it.'
-          : 'The map stays put when you select a proposal. Click to follow again.'"
-        @click="followSelection = !followSelection"
-      >
-        <span
-          class="w-3 h-3 rounded-full border-2 flex-shrink-0 transition-colors"
-          :class="followSelection
-            ? 'bg-primary-500 border-primary-500'
-            : 'border-gray-400 dark:border-gray-500'"
-        />
-        Follow selection
-      </button>
+      <div v-if="!pickMode" class="flex items-center gap-2">
+        <button
+          v-if="proposals.length > 0"
+          type="button"
+          class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium shadow ring-1 transition-colors bg-white/90 hover:bg-white ring-gray-200 dark:bg-gray-900/90 dark:hover:bg-gray-900 dark:ring-gray-700"
+          :title="selectedId
+            ? 'Clear the selection and zoom out to show every proposal'
+            : 'Zoom out to show every proposal'"
+          @click="showAll"
+        >
+          {{ selectedId ? 'Show all' : 'Reset view' }}
+        </button>
+
+        <button
+          type="button"
+          class="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium shadow ring-1 transition-colors bg-white/90 hover:bg-white ring-gray-200 dark:bg-gray-900/90 dark:hover:bg-gray-900 dark:ring-gray-700"
+          :aria-pressed="followSelection"
+          :title="followSelection
+            ? 'The map recentres when you select a proposal. Click to stop it.'
+            : 'The map stays put when you select a proposal. Click to follow again.'"
+          @click="followSelection = !followSelection"
+        >
+          <span
+            class="w-3 h-3 rounded-full border-2 flex-shrink-0 transition-colors"
+            :class="followSelection
+              ? 'bg-primary-500 border-primary-500'
+              : 'border-gray-400 dark:border-gray-500'"
+          />
+          Follow selection
+        </button>
+      </div>
     </div>
   </div>
 </template>

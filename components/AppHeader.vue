@@ -17,6 +17,26 @@ function onBellOpen(open: boolean) {
   }
 }
 
+// One source of truth for the nav, rendered twice: inline on desktop and in the
+// mobile slideover. Admin and Inbox stay out of it because they are gated on
+// client-resolved auth state and must render inside ClientOnly.
+const navLinks = [
+  { label: 'Dashboard', to: '/', icon: 'i-lucide-layout-dashboard' },
+  { label: 'Files', to: '/files', icon: 'i-lucide-folder' },
+  { label: 'Plants', to: '/plants', icon: 'i-lucide-sprout' },
+  { label: 'Todos', to: '/todos', icon: 'i-lucide-list-checks' },
+  { label: 'Vacations', to: '/vacations', icon: 'i-lucide-palmtree' },
+]
+
+const mobileOpen = ref(false)
+
+// Close on navigation: NuxtLink does not unmount the slideover by itself, so it
+// would otherwise stay open over the page you just moved to.
+const route = useRoute()
+watch(() => route.fullPath, () => {
+  mobileOpen.value = false
+})
+
 const userMenuItems = computed(() => [
   [
     { label: 'Profile', icon: 'i-lucide-user', to: '/profile' },
@@ -35,23 +55,12 @@ onUnmounted(() => disconnectStream())
       <NuxtLink to="/" class="text-xl font-bold">
         Nexus
       </NuxtLink>
-      <!-- Horizontally scrollable so the nav degrades gracefully on narrow
-           screens instead of wrapping or pushing the avatar off-screen. -->
-      <nav class="flex items-center gap-2 overflow-x-auto">
-        <UButton to="/" variant="ghost" size="sm">
-          Dashboard
-        </UButton>
-        <UButton to="/files" variant="ghost" size="sm">
-          Files
-        </UButton>
-        <UButton to="/plants" variant="ghost" size="sm">
-          Plants
-        </UButton>
-        <UButton to="/todos" variant="ghost" size="sm">
-          Todos
-        </UButton>
-        <UButton to="/vacations" variant="ghost" size="sm">
-          Vacations
+      <!-- Hidden below md, where seven links cannot fit: they used to squeeze
+           into the width, leaving unreadable, untappable targets. Phones get
+           the slideover below instead. -->
+      <nav class="hidden md:flex items-center gap-2 overflow-x-auto">
+        <UButton v-for="link in navLinks" :key="link.to" :to="link.to" variant="ghost" size="sm">
+          {{ link.label }}
         </UButton>
         <ClientOnly>
           <UButton v-if="isAdmin" to="/admin" variant="ghost" size="sm">
@@ -64,7 +73,7 @@ onUnmounted(() => disconnectStream())
       </nav>
     </div>
     <ClientOnly>
-      <div class="flex items-center gap-5">
+      <div class="flex items-center gap-3 sm:gap-5">
         <UPopover @update:open="onBellOpen">
           <div class="relative">
             <UButton icon="i-lucide-bell" variant="ghost" size="sm" />
@@ -113,7 +122,42 @@ onUnmounted(() => disconnectStream())
             class="cursor-pointer"
           />
         </UDropdownMenu>
+
+        <UButton
+          icon="i-lucide-menu"
+          variant="ghost"
+          size="sm"
+          class="md:hidden"
+          aria-label="Open menu"
+          @click="mobileOpen = true"
+        />
       </div>
     </ClientOnly>
+
+    <USlideover v-model:open="mobileOpen" title="Menu">
+      <template #body>
+        <nav class="flex flex-col gap-1">
+          <UButton
+            v-for="link in navLinks"
+            :key="link.to"
+            :to="link.to"
+            :icon="link.icon"
+            variant="ghost"
+            size="lg"
+            class="justify-start"
+          >
+            {{ link.label }}
+          </UButton>
+          <ClientOnly>
+            <UButton v-if="isAdmin" to="/admin" icon="i-lucide-shield" variant="ghost" size="lg" class="justify-start">
+              Admin
+            </UButton>
+            <UButton to="/notifications" icon="i-lucide-inbox" variant="ghost" size="lg" class="justify-start">
+              Inbox
+            </UButton>
+          </ClientOnly>
+        </nav>
+      </template>
+    </USlideover>
   </header>
 </template>

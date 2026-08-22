@@ -215,6 +215,17 @@ function flyToPlace(place: PlaceResult) {
   map.flyTo({ center: [place.lng, place.lat], zoom: 11, duration: 800 })
 }
 
+/**
+ * The search dropdown is a DOM overlay above MapLibre's WebGL canvas, and
+ * Chrome does not reliably repaint the canvas region it covered when it
+ * unmounts — leaving a ghost rectangle of the dropdown's background until the
+ * next map render. Panning cleared it, which is what identified the cause;
+ * asking MapLibre for a frame does the same without waiting for user input.
+ */
+function repaintMap() {
+  map?.triggerRepaint()
+}
+
 // In pick mode a search doubles as a way to place the proposal: dropping the
 // pin on the result saves a click, and it stays draggable for a nudge.
 function onSearchPick(place: PlaceResult) {
@@ -402,7 +413,7 @@ defineExpose({ tileError, flyToPlace })
          shown with plain elements rather than icons so the controls still read
          correctly if the icon set fails to load. -->
     <div v-if="!tileError" class="absolute top-3 left-3 z-10 flex flex-col items-start gap-2">
-      <VacationsMapSearch @pick="onSearchPick" />
+      <VacationsMapSearch @pick="onSearchPick" @overlay-toggle="repaintMap" />
 
       <div v-if="!pickMode" class="flex items-center gap-2">
         <button

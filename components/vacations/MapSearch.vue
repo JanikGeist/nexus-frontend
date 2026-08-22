@@ -4,6 +4,9 @@ import { useVacations } from '~/composables/useVacations'
 
 const emit = defineEmits<{
   pick: [place: PlaceResult]
+  /** The dropdown appeared or disappeared. The map listens so it can repaint
+   *  the canvas region the overlay covered — see TripMap's repaintMap(). */
+  'overlay-toggle': []
 }>()
 
 const { searchPlaces } = useVacations()
@@ -18,6 +21,11 @@ const failed = ref(false)
 const activeIndex = ref(-1)
 
 const root = ref<HTMLDivElement | null>(null)
+
+// flush: 'post' so the DOM has already been updated when the map is told to
+// repaint — repainting before the overlay is actually gone would just capture
+// the same stale frame.
+watch(open, () => emit('overlay-toggle'), { flush: 'post' })
 
 /** Matches the server-side @MinLength(2) on the query, so we never fire a
  *  request the API would reject anyway. */
@@ -144,7 +152,7 @@ onBeforeUnmount(() => {
 
     <div
       v-if="open"
-      class="absolute z-20 mt-1 w-full max-h-72 overflow-y-auto rounded-md bg-white shadow-lg ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-700"
+      class="absolute z-20 mt-1 w-full max-h-72 overflow-y-auto rounded-md bg-white shadow-lg ring-1 ring-gray-200 transform-gpu dark:bg-gray-900 dark:ring-gray-700"
     >
       <p v-if="loading && results.length === 0" class="px-3 py-2 text-sm text-gray-500">
         Searching…

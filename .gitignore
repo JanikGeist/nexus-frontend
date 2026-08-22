@@ -23,3 +23,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Local .env backups (contain real secrets — never commit)
+.env.bak.*

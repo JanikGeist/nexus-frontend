@@ -1,0 +1,396 @@
+<script setup lang="ts">
+import type { Proposal, TripDetail } from '~/composables/useVacations'
+import { useVacations, netScore, proposalTitle } from '~/composables/useVacations'
+import { errorMessage } from '~/composables/useSharing'
+
+// The map is the whole point of this page, so it uses the full screen width
+// instead of the prose-width container every other page sits in.
+definePageMeta({ layout: 'wide' })
+
+const route = useRoute()
+const router = useRouter()
+const toast = useToast()
+const { user } = useAuth()
+const {
+  getTrip, renameTrip, deleteTrip, unlockTrip,
+  deleteProposal, castVote, removeVote,
+} = useVacations()
+
+const tripId = computed(() => route.params.id as string)
+
+const trip = ref<TripDetail | null>(null)
+const loading = ref(true)
+const busy = ref(false)
+const selectedId = ref<string | null>(null)
+
+async function load() {
+  try {
+    trip.value = await getTrip(tripId.value)
+  }
+  catch (err: unknown) {
+    toast.add({ title: 'Could not load trip', description: errorMessage(err), color: 'error' })
+    router.push('/vacations')
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
+
+// ── Derived state ─────────────────────────────────────────────────────────────
+
+const isOwner = computed(() => trip.value?.myAccess.owner ?? false)
+const locked = computed(() => trip.value?.status === 'LOCKED')
+// Locked trips reject proposals/votes with a 409, so don't offer the controls.
+const canAct = computed(() => (trip.value?.myAccess.write ?? false) && !locked.value)
+
+const ranked = computed(() =>
+  [...(trip.value?.proposals ?? [])].sort((a, b) => netScore(b) - netScore(a)),
+)
+
+const winner = computed(() =>
+  trip.value?.proposals.find(p => p.id === trip.value?.lockedProposalId) ?? null,
+)
+
+function canDeleteProposal(proposal: Proposal): boolean {
+  return !locked.value && (proposal.createdBy === user.value?.idp_id || isOwner.value)
+}
+
+// ── Voting ────────────────────────────────────────────────────────────────────
+
+async function vote(proposal: Proposal, value: 'up' | 'down') {
+  busy.value = true
+  try {
+    await castVote(tripId.value, proposal.id, value)
+    await load()
+  }
+  catch (err: unknown) {
+    toast.add({ title: 'Vote failed', description: errorMessage(err), color: 'error' })
+  }
+  finally {
+    busy.value = false
+  }
+}
+
+async function unvote(proposal: Proposal) {
+  busy.value = true
+  try {
+    await removeVote(tripId.value, proposal.id)
+    await load()
+  }
+  catch (err: unknown) {
+    toast.add({ title: 'Could not remove vote', description: errorMessage(err), color: 'error' })
+  }
+  finally {
+    busy.value = false
+  }
+}
+
+async function removeProposal(proposal: Proposal) {
+  busy.value = true
+  try {
+    await deleteProposal(tripId.value, proposal.id)
+    if (selectedId.value === proposal.id) selectedId.value = null
+    await load()
+  }
+  catch (err: unknown) {
+    toast.add({ title: 'Could not delete proposal', description: errorMessage(err), color: 'error' })
+  }
+  finally {
+    busy.value = false
+  }
+}
+
+// ── Overlays ──────────────────────────────────────────────────────────────────
+
+const proposalOpen = ref(false)
+const settingsOpen = ref(false)
+const accessOpen = ref(false)
+const lockOpen = ref(false)
+const commentsOpen = ref(false)
+const commentProposal = ref<Proposal | null>(null)
+
+function openComments(proposal: Proposal) {
+  commentProposal.value = proposal
+  commentsOpen.value = true
+}
+
+async function handleUnlock() {
+  busy.value = true
+  try {
+    await unlockTrip(tripId.value)
+    await load()
+    toast.add({ title: 'Trip reopened', color: 'success' })
+  }
+  catch (err: unknown) {
+    toast.add({ title: 'Could not reopen trip', description: errorMessage(err), color: 'error' })
+  }
+  finally {
+    busy.value = false
+  }
+}
+
+// ── Rename / delete ───────────────────────────────────────────────────────────
+
+const renameOpen = ref(false)
+const renameValue = ref('')
+const renaming = ref(false)
+
+function openRename() {
+  renameValue.value = trip.value?.name ?? ''
+  renameOpen.value = true
+}
+
+async function submitRename() {
+  const name = renameValue.value.trim()
+  if (!name) return
+  renaming.value = true
+  try {
+    await renameTrip(tripId.value, name)
+    renameOpen.value = false
+    await load()
+  }
+  catch (err: unknown) {
+    toast.add({ title: 'Could not rename trip', description: errorMessage(err), color: 'error' })
+  }
+  finally {
+    renaming.value = false
+  }
+}
+
+const deleteOpen = ref(false)
+const deleting = ref(false)
+
+async function submitDelete() {
+  deleting.value = true
+  try {
+    await deleteTrip(tripId.value)
+    toast.add({ title: 'Trip deleted', color: 'success' })
+    router.push('/vacations')
+  }
+  catch (err: unknown) {
+    toast.add({ title: 'Could not delete trip', description: errorMessage(err), color: 'error' })
+    deleting.value = false
+  }
+}
+
+const ownerMenu = computed(() => [
+  [
+    { label: 'Rename', icon: 'i-lucide-pencil', onSelect: openRename },
+    { label: 'Settings', icon: 'i-lucide-settings', onSelect: () => { settingsOpen.value = true } },
+  ],
+  [{ label: 'Delete trip', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { deleteOpen.value = true } }],
+])
+</script>
+
+<template>
+  <div>
+    <div v-if="loading" class="flex justify-center py-16">
+      <UIcon name="i-lucide-loader-circle" class="animate-spin text-2xl text-gray-400" />
+    </div>
+
+    <template v-else-if="trip">
+      <!-- header -->
+      <div class="flex items-start justify-between gap-4 mb-5 flex-wrap">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 mb-1">
+            <UButton
+              to="/vacations"
+              icon="i-lucide-arrow-left"
+              variant="ghost"
+              color="neutral"
+              size="xs"
+              aria-label="Back to trips"
+            />
+            <h1 class="text-2xl font-bold truncate">
+              {{ trip.name }}
+            </h1>
+            <UBadge :color="locked ? 'primary' : 'neutral'" variant="subtle" size="sm">
+              {{ locked ? 'Decided' : 'Planning' }}
+            </UBadge>
+          </div>
+          <p v-if="trip.maxProposalsPerUser || trip.anonymousVoting" class="text-xs text-gray-500 ml-9">
+            <span v-if="trip.maxProposalsPerUser">Max {{ trip.maxProposalsPerUser }} proposal(s) each</span>
+            <span v-if="trip.maxProposalsPerUser && trip.anonymousVoting"> · </span>
+            <span v-if="trip.anonymousVoting">Anonymous voting</span>
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <UButton icon="i-lucide-users" variant="ghost" color="neutral" size="sm" @click="accessOpen = true">
+            Access
+          </UButton>
+          <template v-if="isOwner">
+            <UButton
+              v-if="!locked"
+              icon="i-lucide-lock"
+              variant="soft"
+              size="sm"
+              :disabled="trip.proposals.length === 0"
+              @click="lockOpen = true"
+            >
+              Lock in
+            </UButton>
+            <UButton
+              v-else
+              icon="i-lucide-lock-open"
+              variant="soft"
+              size="sm"
+              :loading="busy"
+              @click="handleUnlock"
+            >
+              Reopen
+            </UButton>
+            <UDropdownMenu :items="ownerMenu">
+              <UButton icon="i-lucide-ellipsis-vertical" variant="ghost" color="neutral" size="sm" />
+            </UDropdownMenu>
+          </template>
+        </div>
+      </div>
+
+      <UAlert
+        v-if="locked && winner"
+        icon="i-lucide-party-popper"
+        color="primary"
+        variant="subtle"
+        :title="`Destination: ${proposalTitle(winner)}`"
+        description="Proposals and votes are frozen. Comments are still open."
+        class="mb-5"
+      />
+
+      <!-- Split view. On lg+ both columns fill the viewport below the header, so
+           a wide screen gets a big map instead of a fixed 520px letterbox; the
+           proposal list scrolls independently beside it. Below lg it stacks,
+           with the map at a fraction of viewport height so the proposals stay
+           reachable without a long scroll on a phone. -->
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_26rem] gap-5 lg:h-[calc(100vh-14rem)]">
+        <div class="order-1 h-[55vh] min-h-80 lg:h-full">
+          <VacationsTripMap
+            :proposals="trip.proposals"
+            :selected-id="selectedId"
+            :locked-proposal-id="trip.lockedProposalId"
+            height="100%"
+            @select="selectedId = $event"
+            @deselect="selectedId = null"
+          />
+        </div>
+
+        <div class="order-2 flex flex-col gap-3 lg:h-full lg:min-h-0">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-medium">
+              Proposals
+              <span class="text-gray-400 font-normal">({{ trip.proposals.length }})</span>
+            </h2>
+            <UButton
+              v-if="canAct"
+              icon="i-lucide-map-pin-plus"
+              size="sm"
+              @click="proposalOpen = true"
+            >
+              Propose
+            </UButton>
+          </div>
+
+          <p v-if="trip.proposals.length === 0" class="text-sm text-gray-500 text-center py-10 border border-dashed border-gray-200 dark:border-gray-800 rounded-xl">
+            No proposals yet.<br>
+            <span v-if="canAct">Pick a spot on the map to add the first one.</span>
+          </p>
+
+          <div v-else class="space-y-2 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+            <VacationsProposalCard
+              v-for="proposal in ranked"
+              :key="proposal.id"
+              :proposal="proposal"
+              :selected="selectedId === proposal.id"
+              :can-vote="canAct"
+              :can-delete="canDeleteProposal(proposal)"
+              :is-winner="proposal.id === trip.lockedProposalId"
+              :busy="busy"
+              @select="selectedId = selectedId === proposal.id ? null : proposal.id"
+              @vote="vote(proposal, $event)"
+              @unvote="unvote(proposal)"
+              @comments="openComments(proposal)"
+              @remove="removeProposal(proposal)"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- overlays -->
+      <VacationsProposalModal
+        v-model:open="proposalOpen"
+        :trip-id="trip.id"
+        @created="load"
+      />
+      <VacationsTripSettingsModal
+        v-if="isOwner"
+        v-model:open="settingsOpen"
+        :trip="trip"
+        @saved="load"
+      />
+      <VacationsTripAccessModal
+        v-model:open="accessOpen"
+        :trip-id="trip.id"
+        :trip-name="trip.name"
+        :is-owner="isOwner"
+      />
+      <VacationsLockTripModal
+        v-if="isOwner"
+        v-model:open="lockOpen"
+        :trip-id="trip.id"
+        :proposals="trip.proposals"
+        @locked="load"
+      />
+      <VacationsCommentThread
+        v-model:open="commentsOpen"
+        :trip-id="trip.id"
+        :proposal="commentProposal"
+        :current-user-id="user?.idp_id ?? ''"
+        :is-owner="isOwner"
+        @changed="load"
+      />
+
+      <UModal v-model:open="renameOpen" title="Rename trip">
+        <template #body>
+          <UFormField label="Trip name">
+            <UInput
+              v-model="renameValue"
+              :maxlength="150"
+              autofocus
+              class="w-full"
+              @keydown.enter="submitRename"
+            />
+          </UFormField>
+        </template>
+        <template #footer>
+          <div class="flex justify-end gap-2 w-full">
+            <UButton color="neutral" variant="ghost" @click="renameOpen = false">
+              Cancel
+            </UButton>
+            <UButton :loading="renaming" :disabled="!renameValue.trim()" @click="submitRename">
+              Save
+            </UButton>
+          </div>
+        </template>
+      </UModal>
+
+      <UModal
+        v-model:open="deleteOpen"
+        title="Delete this trip?"
+        description="Every proposal, vote and comment goes with it, and everyone loses access. This cannot be undone."
+      >
+        <template #footer>
+          <div class="flex justify-end gap-2 w-full">
+            <UButton color="neutral" variant="ghost" @click="deleteOpen = false">
+              Cancel
+            </UButton>
+            <UButton color="error" :loading="deleting" @click="submitDelete">
+              Delete trip
+            </UButton>
+          </div>
+        </template>
+      </UModal>
+    </template>
+  </div>
+</template>

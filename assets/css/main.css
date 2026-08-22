@@ -105,3 +105,15 @@ html body {
   position: absolute;
   width: 100%;
 }
+
+/*
+ * Nuxt UI's container caps every page at --ui-container, which defaults to
+ * 80rem (1280px). On a wide monitor that leaves roughly half the screen empty.
+ * 96rem is a meaningful gain while still keeping prose line lengths readable —
+ * pages that genuinely want the whole screen (the vacations map) opt into
+ * layouts/wide.vue instead of pushing this value higher for everyone.
+ * Only a max-width, so narrow/mobile viewports are unaffected.
+ */
+:root {
+  --ui-container: 96rem;
+}

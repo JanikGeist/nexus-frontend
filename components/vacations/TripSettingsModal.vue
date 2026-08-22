@@ -1,0 +1,116 @@
+<script setup lang="ts">
+import type { Trip } from '~/composables/useVacations'
+import { useVacations } from '~/composables/useVacations'
+import { errorMessage } from '~/composables/useSharing'
+
+const props = defineProps<{
+  open: boolean
+  trip: Trip
+}>()
+
+const emit = defineEmits<{
+  'update:open': [value: boolean]
+  'saved': []
+}>()
+
+const { updateSettings } = useVacations()
+const toast = useToast()
+
+const limitEnabled = ref(false)
+const limit = ref('3')
+const anonymousVoting = ref(false)
+const saving = ref(false)
+
+watch(() => props.open, (open) => {
+  if (!open) return
+  limitEnabled.value = props.trip.maxProposalsPerUser !== null
+  limit.value = String(props.trip.maxProposalsPerUser ?? 3)
+  anonymousVoting.value = props.trip.anonymousVoting
+}, { immediate: true })
+
+const parsedLimit = computed(() => {
+  const n = Number.parseInt(limit.value, 10)
+  return Number.isFinite(n) && n >= 1 ? n : null
+})
+
+const valid = computed(() => !limitEnabled.value || parsedLimit.value !== null)
+
+async function save() {
+  if (!valid.value) return
+  saving.value = true
+  try {
+    await updateSettings(props.trip.id, {
+      maxProposalsPerUser: limitEnabled.value ? parsedLimit.value : null,
+      anonymousVoting: anonymousVoting.value,
+    })
+    toast.add({ title: 'Settings saved', color: 'success' })
+    emit('saved')
+    emit('update:open', false)
+  }
+  catch (err: unknown) {
+    toast.add({ title: 'Could not save settings', description: errorMessage(err), color: 'error' })
+  }
+  finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <UModal
+    :open="open"
+    title="Trip settings"
+    description="Only you, as the trip owner, can change these."
+    @update:open="emit('update:open', $event)"
+  >
+    <template #body>
+      <div class="space-y-5">
+        <div>
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <p class="text-sm font-medium">
+                Limit proposals per person
+              </p>
+              <p class="text-xs text-gray-500">
+                Caps how many locations each member can suggest.
+              </p>
+            </div>
+            <USwitch v-model="limitEnabled" />
+          </div>
+          <UInput
+            v-if="limitEnabled"
+            v-model="limit"
+            type="number"
+            min="1"
+            class="mt-3 w-28"
+            :ui="{ base: 'tabular-nums' }"
+          />
+        </div>
+
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <p class="text-sm font-medium">
+              Anonymous voting
+            </p>
+            <p class="text-xs text-gray-500">
+              Hides who voted for what. Vote totals stay visible, and everyone
+              still sees who proposed each location.
+            </p>
+          </div>
+          <USwitch v-model="anonymousVoting" />
+        </div>
+      </div>
+    </template>
+
+    <template #footer>
+      <div class="flex justify-end gap-2 w-full">
+        <UButton color="neutral" variant="ghost" @click="emit('update:open', false)">
+          Cancel
+        </UButton>
+        <UButton :loading="saving" :disabled="!valid" @click="save">
+          Save
+        </UButton>
+      </div>
+    </template>
+  </UModal>
+</template>

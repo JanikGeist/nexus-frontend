@@ -74,6 +74,22 @@ function cardAttrs(service: ServiceEntry) {
             </p>
           </UCard>
         </NuxtLink>
+
+        <NuxtLink to="/vacations" class="block">
+          <UCard class="hover:ring-2 hover:ring-primary-500 transition-shadow cursor-pointer h-full">
+            <template #header>
+              <div class="flex items-center gap-2">
+                <UIcon name="i-lucide-map-pinned" class="text-sky-400 w-5 h-5" />
+                <h2 class="font-medium">
+                  Vacations
+                </h2>
+              </div>
+            </template>
+            <p class="text-sm text-gray-500">
+              Plan a trip together — propose places, vote, decide.
+            </p>
+          </UCard>
+        </NuxtLink>
       </div>
 
       <div v-if="services.length === 0" class="text-gray-500 text-sm">

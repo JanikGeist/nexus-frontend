@@ -11,6 +11,24 @@ export type VoteValue = 'UP' | 'DOWN'
 
 /** An ISO 3166-1 alpha-2 country, resolved to its name — used both for a
  *  proposal's destination and for the trip's departure country. */
+/** One place suggestion from the map's search box. */
+export interface PlaceResult {
+  id: string
+  /** The place itself, e.g. "Lisbon". */
+  name: string
+  /** Human subtitle placing it, e.g. "Vernazza, La Spezia, Italy". Empty for
+   *  a country, whose name is already its own context. */
+  context: string
+  lat: number
+  lng: number
+  /** [minLng, minLat, maxLng, maxLat]. Absent for point features, and for
+   *  boxes too wide to be worth zooming to. */
+  bbox?: [number, number, number, number]
+  countryCode?: string
+  /** Coarse feature class, e.g. "city", "street". */
+  kind?: string
+}
+
 export interface CountryOption {
   code: string
   name: string
@@ -156,6 +174,12 @@ export function useVacations() {
   // set for "departing from", shared by the settings picker and the
   // per-viewer override.
   const fetchCountries = () => $fetch<CountryOption[]>('/api/vacations/countries')
+  // Type-ahead place search behind the map's search box. The signal lets the
+  // caller abort an in-flight lookup when the query moves on; a 503 means the
+  // geocoder is unreachable, which the caller must show differently from an
+  // empty result (see nexus-vacations' src/geocoding/).
+  const searchPlaces = (q: string, signal?: AbortSignal) =>
+    $fetch<PlaceResult[]>('/api/vacations/places', { query: { q }, signal })
   const createTrip = (dto: CreateTripDto) =>
     $fetch<Trip>('/api/vacations', { method: 'POST', body: dto })
   const renameTrip = (id: string, name: string) =>
@@ -209,6 +233,7 @@ export function useVacations() {
     fetchTrips,
     getTrip,
     fetchCountries,
+    searchPlaces,
     createTrip,
     renameTrip,
     deleteTrip,

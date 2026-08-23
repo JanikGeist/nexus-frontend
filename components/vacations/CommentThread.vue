@@ -137,11 +137,18 @@ onBeforeUnmount(clearStaged)
  * the loading state every two seconds would blank a thread the reader is in
  * the middle of, to refresh one card.
  */
-async function load(silent = false) {
+// Bumped on every load so a slow earlier request cannot overwrite a newer
+// one's results — the preview poll makes overlapping loads routine.
+let loadSeq = 0
+
+async function load(silent = false, pollAttempt = 0) {
   if (!props.proposal) return
+  const seq = ++loadSeq
   if (!silent) loading.value = true
   try {
-    comments.value = await listComments(props.tripId, props.proposal.id)
+    const fetched = await listComments(props.tripId, props.proposal.id)
+    if (seq !== loadSeq) return
+    comments.value = fetched
   }
   catch (err: unknown) {
     if (!silent) {
@@ -149,8 +156,13 @@ async function load(silent = false) {
     }
   }
   finally {
-    loading.value = false
+    // Only the load that raised the spinner may lower it: a silent poll
+    // finishing mid-load would otherwise hide it while the real load runs.
+    if (!silent && seq === loadSeq) loading.value = false
   }
+  // Armed from here rather than only from post(), so a card someone *else*
+  // posted resolves in front of a reader who is only watching the thread.
+  if (seq === loadSeq) awaitPendingPreviews(pollAttempt)
 }
 
 watch(() => [props.open, props.proposal?.id], ([open]) => {
@@ -167,9 +179,11 @@ watch(() => [props.open, props.proposal?.id], ([open]) => {
  *
  * nexus-vacations stores the comment immediately and resolves the link in the
  * background, so a link-carrying comment lands as PENDING and would otherwise
- * sit that way until the next manual open. A handful of polls covers the
- * second or two a typical unfurl takes; if the site is slower than that the
- * card simply appears the next time the thread is opened.
+ * sit as a spinner until the thread is closed and reopened. Every load arms
+ * this, not just posting one yourself — most of the time the person watching
+ * a PENDING card is not the person who posted it. A handful of polls covers
+ * the second or two a typical unfurl takes; a slower site's card simply shows
+ * up the next time the thread is opened.
  */
 const PREVIEW_POLLS = 3
 const PREVIEW_POLL_MS = 2000
@@ -183,10 +197,11 @@ function awaitPendingPreviews(attempt = 0) {
   if (previewPollTimer) clearTimeout(previewPollTimer)
   if (attempt >= PREVIEW_POLLS || !hasPendingPreview()) return
 
-  previewPollTimer = setTimeout(async () => {
+  // load() re-arms with the next attempt, so the chain stops after
+  // PREVIEW_POLLS or as soon as nothing is PENDING any more.
+  previewPollTimer = setTimeout(() => {
     if (!props.open) return
-    await load(true)
-    awaitPendingPreviews(attempt + 1)
+    void load(true, attempt + 1)
   }, PREVIEW_POLL_MS)
 }
 
@@ -205,7 +220,6 @@ async function post() {
     clearStaged()
     await load()
     emit('changed')
-    awaitPendingPreviews()
   }
   catch (err: unknown) {
     toast.add({ title: 'Could not post comment', description: errorMessage(err), color: 'error' })

@@ -1,0 +1,273 @@
+// Live channel for one trip (/api/vacations/{id}/events).
+//
+// Two directions over two plain HTTP calls: an EventSource carries presence and
+// mutations down, a small POST carries this viewer's heartbeat and current view
+// up. Same-origin cookie auth, so there is nothing to attach to either — the
+// browser sends _oauth2_proxy on the stream the same way it does on a $fetch.
+//
+// Client-only: EventSource does not exist during SSR, and presence for a
+// server-rendered pass would be meaningless anyway.
+
+/** Mirrors nexus-vacations' PresenceView. */
+export type PresenceView =
+  | { kind: 'trip' }
+  | { kind: 'proposal', id: string }
+  | { kind: 'comments', id: string }
+  /** In a thread with an unsent draft — what "is typing…" renders from. */
+  | { kind: 'composing', id: string }
+
+export interface PresenceMember {
+  userId: string
+  username: string
+  /** All of that member's open tabs, freshest first. */
+  views: PresenceView[]
+  /** Epoch ms of their earliest live connection. */
+  since: number
+}
+
+/** Everything the server pushes that is not a presence snapshot. */
+export interface TripLiveEvent {
+  type: string
+  actorUserId: string | null
+  proposalId?: string
+  commentId?: string
+  linkId?: string
+}
+
+export interface UseTripLiveOptions {
+  /** A trip mutation landed. The caller decides what to re-fetch. */
+  onEvent?: (event: TripLiveEvent) => void
+  /** The trip was deleted out from under this viewer. */
+  onDeleted?: (event: TripLiveEvent) => void
+}
+
+/**
+ * Consecutive stream failures tolerated before the channel gives up and asks
+ * why. EventSource retries on its own — a redeploy or a dropped wifi frame
+ * should not throw the viewer out of the page — so this is deliberately several
+ * retries deep rather than one.
+ */
+const MAX_RETRIES = 5
+
+export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
+  const { user } = useAuth()
+
+  const members = ref<PresenceMember[]>([])
+  /** True while the stream is open and this viewer is on the roster. */
+  const connected = ref(false)
+  /** True once retries are exhausted: the page is stale and says so. */
+  const lost = ref(false)
+
+  let source: EventSource | null = null
+  let connectionId: string | null = null
+  let heartbeat: ReturnType<typeof setInterval> | null = null
+  let heartbeatMs = 20_000
+  let retries = 0
+  let stopped = false
+  let view: PresenceView = { kind: 'trip' }
+
+  const isSelf = (userId: string) => userId === user.value?.idp_id
+
+  function stopHeartbeat() {
+    if (heartbeat) clearInterval(heartbeat)
+    heartbeat = null
+  }
+
+  function close() {
+    stopHeartbeat()
+    source?.close()
+    source = null
+    connectionId = null
+    connected.value = false
+  }
+
+  /**
+   * Reports the current view and keeps this connection off the sweeper's list.
+   * A 410 means the server no longer knows this connection (a sweep, or a
+   * restart), which is a reconnect rather than an error to show.
+   */
+  async function beat() {
+    if (!connectionId) return
+    try {
+      await $fetch(`/api/vacations/${tripId}/presence`, {
+        method: 'POST',
+        body: { connectionId, view },
+      })
+    }
+    catch (err: unknown) {
+      const status = (err as { statusCode?: number, status?: number }).statusCode
+        ?? (err as { status?: number }).status
+      if (status === 410) reconnect()
+    }
+  }
+
+  function reconnect() {
+    if (stopped) return
+    close()
+    connect()
+  }
+
+  /**
+   * Retries are exhausted. An expired SSO session and a restarting service look
+   * identical from an EventSource, so ask an ordinary request which it was:
+   * a 401 is the session, and only that should send the viewer to /login.
+   */
+  async function giveUp() {
+    close()
+    lost.value = true
+    try {
+      await $fetch(`/api/vacations/${tripId}`)
+    }
+    catch (err: unknown) {
+      const status = (err as { statusCode?: number }).statusCode
+      if (status === 401) await navigateTo('/login')
+    }
+  }
+
+  function connect() {
+    if (stopped) return
+
+    const es = new EventSource(`/api/vacations/${tripId}/events`)
+    source = es
+
+    es.addEventListener('ready', (e) => {
+      const data = JSON.parse((e as MessageEvent<string>).data) as {
+        connectionId: string
+        heartbeatMs: number
+      }
+      connectionId = data.connectionId
+      heartbeatMs = data.heartbeatMs
+      connected.value = true
+      lost.value = false
+      retries = 0
+
+      // Announce the view this viewer already had before (re)connecting, so a
+      // reconnect mid-thread does not silently demote them to "viewing trip".
+      stopHeartbeat()
+      void beat()
+      heartbeat = setInterval(() => void beat(), heartbeatMs)
+    })
+
+    es.addEventListener('presence', (e) => {
+      const data = JSON.parse((e as MessageEvent<string>).data) as {
+        members: PresenceMember[]
+      }
+      members.value = data.members
+    })
+
+    // The server closes the stream when it notices access has been revoked.
+    // Stop rather than reconnect: retrying would just fail the membership check.
+    es.addEventListener('revoked', () => {
+      stopped = true
+      close()
+      lost.value = true
+    })
+
+    es.onmessage = (e: MessageEvent<string>) => handleEvent(e.data)
+    for (const type of DOMAIN_EVENTS) {
+      es.addEventListener(type, e => handleEvent((e as MessageEvent<string>).data))
+    }
+
+    es.onerror = () => {
+      connected.value = false
+      stopHeartbeat()
+      if (stopped) return
+      if (++retries >= MAX_RETRIES) {
+        void giveUp()
+        return
+      }
+      // Anything short of the cap is left to EventSource's own retry timer
+      // (the stream sends `retry: 3000`), which is already backing off for us.
+    }
+  }
+
+  function handleEvent(raw: string) {
+    let event: TripLiveEvent
+    try {
+      event = JSON.parse(raw) as TripLiveEvent
+    }
+    catch {
+      return
+    }
+    // The actor already applied this locally when their own call returned.
+    if (event.actorUserId && isSelf(event.actorUserId)) return
+    if (event.type === 'trip.deleted') {
+      stopped = true
+      close()
+      options.onDeleted?.(event)
+      return
+    }
+    options.onEvent?.(event)
+  }
+
+  /** Tells the trip what this viewer is looking at. Cheap to call repeatedly. */
+  function setView(next: PresenceView) {
+    if (sameView(view, next)) return
+    view = next
+    void beat()
+  }
+
+  onMounted(connect)
+  onBeforeUnmount(() => {
+    stopped = true
+    close()
+  })
+
+  /** Members other than this viewer with the given proposal open, in any form. */
+  function viewersOf(proposalId: string): PresenceMember[] {
+    return members.value.filter(
+      m => !isSelf(m.userId) && m.views.some(v => 'id' in v && v.id === proposalId),
+    )
+  }
+
+  /** Members other than this viewer with an unsent draft in that thread. */
+  function composersOf(proposalId: string): PresenceMember[] {
+    return members.value.filter(
+      m => !isSelf(m.userId)
+        && m.views.some(v => v.kind === 'composing' && v.id === proposalId),
+    )
+  }
+
+  return { members, connected, lost, setView, viewersOf, composersOf }
+}
+
+/** The named frames the stream sends; `onmessage` never fires for these. */
+const DOMAIN_EVENTS = [
+  'proposal.created',
+  'proposal.deleted',
+  'vote.changed',
+  'comment.added',
+  'comment.deleted',
+  'comment.link.resolved',
+  'trip.renamed',
+  'trip.settings.changed',
+  'trip.locked',
+  'trip.unlocked',
+  'trip.deleted',
+  'access.changed',
+]
+
+function sameView(a: PresenceView, b: PresenceView): boolean {
+  if (a.kind !== b.kind) return false
+  return 'id' in a && 'id' in b ? a.id === b.id : true
+}
+
+/** "Ana", "Ana and Bo", "Ana and 3 others" — for a presence label. */
+export function presenceLabel(members: PresenceMember[]): string {
+  const names = members.map(m => m.username)
+  if (names.length === 0) return ''
+  if (names.length === 1) return names[0]!
+  if (names.length === 2) return `${names[0]} and ${names[1]}`
+  return `${names[0]} and ${names.length - 1} others`
+}
+
+/** How a member's freshest view reads in a tooltip. */
+export function viewLabel(member: PresenceMember): string {
+  const view = member.views[0]
+  switch (view?.kind) {
+    case 'proposal': return 'looking at a proposal'
+    case 'comments': return 'reading a thread'
+    case 'composing': return 'writing a comment'
+    default: return 'viewing the trip'
+  }
+}

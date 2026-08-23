@@ -15,6 +15,7 @@ import {
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { PlaceResult, Proposal } from '~/composables/useVacations'
+import type { TripPing } from '~/composables/useTripLive'
 import { netScore, proposalTitle, useMapFollowSelection } from '~/composables/useVacations'
 
 const props = withDefaults(defineProps<{
@@ -25,6 +26,10 @@ const props = withDefaults(defineProps<{
   pickMode?: boolean
   /** Pre-existing draft point in pick mode, e.g. when reopening the modal. */
   draft?: { lat: number, lng: number } | null
+  /** Live "look at this spot" markers from everyone in the trip. */
+  pings?: TripPing[]
+  /** False for a viewer who is not a trip member — hides the ping gesture. */
+  canPing?: boolean
   height?: string
 }>(), {
   proposals: () => [],
@@ -32,6 +37,8 @@ const props = withDefaults(defineProps<{
   lockedProposalId: null,
   pickMode: false,
   draft: null,
+  pings: () => [],
+  canPing: false,
   height: '100%',
 })
 
@@ -42,6 +49,8 @@ const emit = defineEmits<{
   place: [place: PlaceResult]
   select: [id: string]
   deselect: []
+  /** Someone asked the trip to look at this spot. */
+  ping: [coords: { lat: number, lng: number }]
 }>()
 
 const container = ref<HTMLDivElement | null>(null)
@@ -52,6 +61,7 @@ const followSelection = useMapFollowSelection()
 
 let map: MapLibreMap | null = null
 let markers = new Map<string, Marker>()
+let pingMarkers = new Map<string, Marker>()
 let draftMarker: Marker | null = null
 let resizeObserver: ResizeObserver | null = null
 let onEscape: ((e: KeyboardEvent) => void) | null = null
@@ -177,6 +187,180 @@ function renderMarkers() {
   }
 }
 
+// ── Pings ─────────────────────────────────────────────────────────────────────
+
+// A ping is amber on purpose: every proposal pin is green/red/grey/primary by
+// vote, so a colour none of them can take is the one thing guaranteed to read
+// as "not a proposal" at a glance.
+function buildPingEl(ping: TripPing): HTMLElement {
+  const wrapper = document.createElement('div')
+
+  // pointer-events-none throughout: a ping is something to look at, and a
+  // marker that swallowed taps would block both the map and the pin under it.
+  const inner = document.createElement('div')
+  inner.className = 'relative flex items-center justify-center pointer-events-none'
+
+  const ripple = document.createElement('span')
+  ripple.className = 'absolute w-12 h-12 rounded-full bg-amber-400/50 animate-ping'
+
+  const dot = document.createElement('span')
+  dot.className = [
+    'relative w-4 h-4 rounded-full bg-amber-500',
+    'ring-2 ring-white dark:ring-gray-900 shadow-lg',
+  ].join(' ')
+
+  const label = document.createElement('span')
+  label.textContent = ping.isSelf ? 'You' : ping.username
+  label.className = [
+    'absolute left-full ml-2.5 whitespace-nowrap rounded-full px-2 py-0.5',
+    'text-[11px] font-semibold shadow-lg bg-amber-500 text-white',
+  ].join(' ')
+
+  inner.append(ripple, dot, label)
+  wrapper.appendChild(inner)
+  // Above the proposal pins: a ping is the newest thing on the map and only
+  // lives for a few seconds, so it should never arrive underneath something.
+  wrapper.style.zIndex = '30'
+  return wrapper
+}
+
+/** Adds markers for new pings and removes the ones that have expired. */
+function syncPings() {
+  if (!map) return
+  const live = new Set(props.pings.map(p => p.id))
+
+  for (const [id, marker] of pingMarkers) {
+    if (!live.has(id)) {
+      marker.remove()
+      pingMarkers.delete(id)
+    }
+  }
+
+  for (const ping of props.pings) {
+    if (pingMarkers.has(ping.id)) continue
+    const marker = new Marker({ element: buildPingEl(ping) })
+      .setLngLat([ping.lng, ping.lat])
+      .addTo(map)
+    pingMarkers.set(ping.id, marker)
+  }
+}
+
+function clearPings() {
+  pingMarkers.forEach(m => m.remove())
+  pingMarkers = new Map()
+}
+
+// ── Ping gesture ──────────────────────────────────────────────────────────────
+
+/**
+ * Long-press to ping — the gesture that needs no button and no mode, which is
+ * what makes it the primary one on a phone. The armed-tap button below exists
+ * because a long press is invisible until someone tells you about it.
+ */
+const LONG_PRESS_MS = 450
+/** A press that wanders this far is a pan, not a ping. */
+const LONG_PRESS_SLOP_PX = 12
+
+/** One tap of ping mode, armed from the button. */
+const pingArmed = ref(false)
+
+let pressTimer: ReturnType<typeof setTimeout> | null = null
+let pressStart: { x: number, y: number } | null = null
+/** A long press ends in a click too; this stops it also clearing the selection. */
+let swallowNextClick = false
+
+function cancelPress() {
+  if (pressTimer) clearTimeout(pressTimer)
+  pressTimer = null
+  pressStart = null
+}
+
+/** Container-relative point -> coordinates, via the map's own projection. */
+function coordsAt(clientX: number, clientY: number) {
+  if (!map) return null
+  const rect = map.getContainer().getBoundingClientRect()
+  const { lat, lng } = map.unproject([clientX - rect.left, clientY - rect.top])
+  return { lat, lng }
+}
+
+function firePing(clientX: number, clientY: number) {
+  const coords = coordsAt(clientX, clientY)
+  if (!coords) return
+  emit('ping', coords)
+  // The ping comes back from the server in a moment and that is the real
+  // confirmation; this is just the tap feeling like it did something.
+  navigator.vibrate?.(15)
+}
+
+function onPointerDown(e: PointerEvent) {
+  if (!props.canPing || props.pickMode || pingArmed.value) return
+  // A press that starts on a proposal pin belongs to that pin.
+  if ((e.target as HTMLElement).closest('[data-pin]')) return
+
+  pressStart = { x: e.clientX, y: e.clientY }
+  pressTimer = setTimeout(() => {
+    if (!pressStart) return
+    firePing(pressStart.x, pressStart.y)
+    swallowNextClick = true
+    cancelPress()
+  }, LONG_PRESS_MS)
+}
+
+function onContextMenu(e: Event) {
+  if (props.canPing && !props.pickMode) e.preventDefault()
+}
+
+function onPointerMove(e: PointerEvent) {
+  if (!pressStart) return
+  const moved = Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y)
+  if (moved > LONG_PRESS_SLOP_PX) cancelPress()
+}
+
+// ── Off-screen pings ──────────────────────────────────────────────────────────
+
+/**
+ * Bumped whenever the camera settles, so the off-screen list recomputes without
+ * making every frame of a pan reactive.
+ */
+const viewportVersion = ref(0)
+
+/**
+ * Pings that landed outside the current view.
+ *
+ * The whole point of a ping is that it does not drag anyone's map: someone
+ * pointing at a spot must not yank the person reading a proposal three
+ * countries away. So an off-screen ping becomes a chip that says who and which
+ * way, and moving the camera stays the reader's decision.
+ */
+const offscreenPings = computed(() => {
+  void viewportVersion.value
+  if (!map || props.pings.length === 0) return []
+  const { clientWidth: w, clientHeight: h } = map.getContainer()
+  return props.pings.filter((ping) => {
+    const { x, y } = map!.project([ping.lng, ping.lat])
+    return x < 0 || y < 0 || x > w || y > h
+  })
+})
+
+const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖']
+
+/** Roughly which way to look — a hint, so great-circle exactness is not the job. */
+function arrowTo(ping: TripPing): string {
+  if (!map) return '→'
+  const centre = map.getCenter()
+  const bearing = Math.atan2(ping.lng - centre.lng, ping.lat - centre.lat) * (180 / Math.PI)
+  return ARROWS[Math.round(((bearing + 360) % 360) / 45) % 8]!
+}
+
+function flyToPing(ping: TripPing) {
+  map?.flyTo({ center: [ping.lng, ping.lat], duration: 700 })
+}
+
+/** At most three chips; beyond that they would cover the map they point at. */
+const MAX_CHIPS = 3
+const chipPings = computed(() => offscreenPings.value.slice(0, MAX_CHIPS))
+const extraChips = computed(() => Math.max(0, offscreenPings.value.length - MAX_CHIPS))
+
 // ── Camera ────────────────────────────────────────────────────────────────────
 
 function fitToProposals() {
@@ -276,9 +460,34 @@ onMounted(() => {
   // the basemap paints but the map stays permanently empty.
   renderMarkers()
   fitToProposals()
+  syncPings()
   if (props.draft) setDraft(props.draft)
 
+  // The off-screen chips are recomputed when the camera settles rather than on
+  // every frame of a pan — the list only ever changes at the edges.
+  map.on('moveend', () => viewportVersion.value++)
+  map.on('zoomend', () => viewportVersion.value++)
+  viewportVersion.value++
+
+  container.value.addEventListener('pointerdown', onPointerDown)
+  container.value.addEventListener('pointermove', onPointerMove)
+  container.value.addEventListener('pointerup', cancelPress)
+  container.value.addEventListener('pointercancel', cancelPress)
+  container.value.addEventListener('pointerleave', cancelPress)
+  // Android fires a context menu on the same long press; without this the
+  // browser's own menu lands on top of the ping.
+  container.value.addEventListener('contextmenu', onContextMenu)
+
   map.on('click', (e) => {
+    if (swallowNextClick) {
+      swallowNextClick = false
+      return
+    }
+    if (pingArmed.value) {
+      emit('ping', { lat: e.lngLat.lat, lng: e.lngLat.lng })
+      pingArmed.value = false
+      return
+    }
     if (props.pickMode) {
       const coords = { lat: e.lngLat.lat, lng: e.lngLat.lng }
       setDraft(coords)
@@ -292,11 +501,21 @@ onMounted(() => {
 
   if (props.pickMode) map.getCanvas().style.cursor = 'crosshair'
 
+  watch(pingArmed, (armed) => {
+    if (!map || props.pickMode) return
+    map.getCanvas().style.cursor = armed ? 'crosshair' : ''
+  })
+
   // Escape clears the selection too, but only when no dialog is open, so it
   // doesn't fire alongside a modal closing on the same keypress.
   onEscape = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || props.pickMode || !props.selectedId) return
+    if (e.key !== 'Escape') return
     if (document.querySelector('[role="dialog"]')) return
+    if (pingArmed.value) {
+      pingArmed.value = false
+      return
+    }
+    if (props.pickMode || !props.selectedId) return
     emit('deselect')
   }
   window.addEventListener('keydown', onEscape)
@@ -304,15 +523,28 @@ onMounted(() => {
   // MapLibre doesn't watch its own container. In the split view the map's width
   // changes when panels open, and inside a modal it mounts at zero size — both
   // leave a stretched or blank canvas without an explicit resize().
-  resizeObserver = new ResizeObserver(() => map?.resize())
+  resizeObserver = new ResizeObserver(() => {
+    map?.resize()
+    viewportVersion.value++
+  })
   resizeObserver.observe(container.value)
 })
 
 onBeforeUnmount(() => {
   if (onEscape) window.removeEventListener('keydown', onEscape)
   onEscape = null
+  cancelPress()
+  if (container.value) {
+    container.value.removeEventListener('pointerdown', onPointerDown)
+    container.value.removeEventListener('pointermove', onPointerMove)
+    container.value.removeEventListener('pointerup', cancelPress)
+    container.value.removeEventListener('pointercancel', cancelPress)
+    container.value.removeEventListener('pointerleave', cancelPress)
+    container.value.removeEventListener('contextmenu', onContextMenu)
+  }
   resizeObserver?.disconnect()
   resizeObserver = null
+  clearPings()
   clearMarkers()
   draftMarker?.remove()
   draftMarker = null
@@ -328,6 +560,13 @@ watch(() => props.proposals, () => {
   if (!map) return
   renderMarkers()
   fitToProposals()
+}, { deep: true })
+
+watch(() => props.pings, () => {
+  syncPings()
+  // A ping that arrives while the camera is still is otherwise never tested
+  // against the viewport, so it would never produce a chip.
+  viewportVersion.value++
 }, { deep: true })
 
 // The draft is written by the search box and by the parent's manual lat/lng
@@ -409,7 +648,22 @@ defineExpose({ tileError, flyToPlace })
     <div v-if="!tileError" class="absolute top-3 left-3 right-14 sm:right-auto z-10 flex flex-col items-start gap-2">
       <VacationsMapSearch @pick="onSearchPick" />
 
-      <div v-if="!pickMode" class="flex items-center gap-2">
+      <div v-if="!pickMode" class="flex flex-wrap items-center gap-2">
+        <button
+          v-if="canPing"
+          type="button"
+          class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium shadow ring-1 transition-colors"
+          :class="pingArmed
+            ? 'bg-amber-500 text-white ring-amber-500 hover:bg-amber-600'
+            : 'bg-white/90 hover:bg-white ring-gray-200 dark:bg-gray-900/90 dark:hover:bg-gray-900 dark:ring-gray-700'"
+          :aria-pressed="pingArmed"
+          title="Point everyone at a spot without proposing it. You can also press and hold the map."
+          @click="pingArmed = !pingArmed"
+        >
+          <UIcon name="i-lucide-radar" class="w-3.5 h-3.5" />
+          {{ pingArmed ? 'Tap the map' : 'Ping' }}
+        </button>
+
         <button
           v-if="proposals.length > 0"
           type="button"
@@ -440,6 +694,30 @@ defineExpose({ tileError, flyToPlace })
           Follow selection
         </button>
       </div>
+    </div>
+
+    <!-- Off-screen pings. A ping deliberately never moves anyone's camera, so
+         one that landed outside the view says who and roughly which way, and
+         leaves the decision to look to the reader. Sized for a thumb: these are
+         the one control on the map that appears without being asked for. -->
+    <div
+      v-if="!tileError && chipPings.length"
+      class="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex max-w-[92%] flex-wrap justify-center gap-1.5"
+    >
+      <button
+        v-for="ping in chipPings"
+        :key="ping.id"
+        type="button"
+        class="flex min-h-11 items-center gap-1.5 rounded-full bg-amber-500 px-3.5 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-amber-600"
+        @click="flyToPing(ping)"
+      >
+        <span class="text-sm leading-none">{{ arrowTo(ping) }}</span>
+        {{ ping.isSelf ? 'You' : ping.username }} pinged
+      </button>
+      <span
+        v-if="extraChips"
+        class="flex min-h-11 items-center rounded-full bg-amber-500/90 px-3 text-xs font-semibold text-white shadow-lg"
+      >+{{ extraChips }}</span>
     </div>
   </div>
 </template>

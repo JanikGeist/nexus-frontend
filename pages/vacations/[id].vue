@@ -79,7 +79,7 @@ onBeforeUnmount(() => {
   if (reloadTimer) clearTimeout(reloadTimer)
 })
 
-const { members, connected, lost, setView, viewersOf, composersOf } = useTripLive(
+const { members, connected, lost, pings, sendPing, setView, viewersOf, composersOf } = useTripLive(
   tripId.value,
   {
     onEvent: scheduleReload,
@@ -89,6 +89,18 @@ const { members, connected, lost, setView, viewersOf, composersOf } = useTripLiv
     },
   },
 )
+
+// Any member may ping, read-only ones included — it points at a spot rather
+// than changing anything. Withheld once the live channel has given up, when a
+// ping would go out to a page that can no longer show the answer.
+const canPing = computed(() => !!trip.value && !lost.value)
+
+async function handlePing(coords: { lat: number, lng: number }) {
+  const result = await sendPing(coords)
+  if (result === 'failed') {
+    toast.add({ title: 'Could not send that ping', color: 'error' })
+  }
+}
 
 // What this viewer is on, so everyone else's roster can say so. The comment
 // drawer wins over the map selection: it is the thing actually in front of them.
@@ -340,9 +352,12 @@ const ownerMenu = computed(() => [
             :proposals="trip.proposals"
             :selected-id="selectedId"
             :locked-proposal-id="trip.lockedProposalId"
+            :pings="pings"
+            :can-ping="canPing"
             height="100%"
             @select="selectedId = $event"
             @deselect="selectedId = null"
+            @ping="handlePing"
           />
         </div>
 

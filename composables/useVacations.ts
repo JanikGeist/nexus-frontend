@@ -147,6 +147,25 @@ export interface CommentAttachment {
   url: string
 }
 
+/**
+ * A link found in a comment body, unfurled server-side into a preview card.
+ *
+ * `imageUrl` is a route on nexus-vacations, never the origin's own CDN: the
+ * service proxies the image so an expired signature or a hotlink block is its
+ * problem, and so reading a thread never makes the browser talk to Instagram.
+ */
+export interface CommentLinkPreview {
+  id: string
+  /** Where the card goes when clicked — the URL as posted. */
+  url: string
+  /** PENDING while the unfurl is still running, then READY or FAILED. */
+  status: 'PENDING' | 'READY' | 'FAILED'
+  siteName: string | null
+  title: string | null
+  description: string | null
+  imageUrl: string | null
+}
+
 export interface TripComment {
   id: string
   proposalId: string
@@ -156,6 +175,7 @@ export interface TripComment {
   body: string
   createdAt: string
   attachments: CommentAttachment[]
+  links: CommentLinkPreview[]
 }
 
 export interface CreateTripDto {

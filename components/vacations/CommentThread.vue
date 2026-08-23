@@ -4,6 +4,7 @@ import { useVacations, proposalTitle } from '~/composables/useVacations'
 import { errorMessage } from '~/composables/useSharing'
 import { ensureFolderPath } from '~/composables/useFolderPath'
 import { downscaleImage } from '~/composables/useImageDownscale'
+import { linkifyText } from '~/utils/linkifyText'
 
 /** Matches MAX_COMMENT_ATTACHMENTS in nexus-vacations. */
 const MAX_PHOTOS = 4
@@ -131,18 +132,37 @@ function unstage(index: number) {
 
 onBeforeUnmount(clearStaged)
 
-async function load() {
+/**
+ * `silent` re-reads without the spinner, for the preview poll below — showing
+ * the loading state every two seconds would blank a thread the reader is in
+ * the middle of, to refresh one card.
+ */
+// Bumped on every load so a slow earlier request cannot overwrite a newer
+// one's results — the preview poll makes overlapping loads routine.
+let loadSeq = 0
+
+async function load(silent = false, pollAttempt = 0) {
   if (!props.proposal) return
-  loading.value = true
+  const seq = ++loadSeq
+  if (!silent) loading.value = true
   try {
-    comments.value = await listComments(props.tripId, props.proposal.id)
+    const fetched = await listComments(props.tripId, props.proposal.id)
+    if (seq !== loadSeq) return
+    comments.value = fetched
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not load comments', description: errorMessage(err), color: 'error' })
+    if (!silent) {
+      toast.add({ title: 'Could not load comments', description: errorMessage(err), color: 'error' })
+    }
   }
   finally {
-    loading.value = false
+    // Only the load that raised the spinner may lower it: a silent poll
+    // finishing mid-load would otherwise hide it while the real load runs.
+    if (!silent && seq === loadSeq) loading.value = false
   }
+  // Armed from here rather than only from post(), so a card someone *else*
+  // posted resolves in front of a reader who is only watching the thread.
+  if (seq === loadSeq) awaitPendingPreviews(pollAttempt)
 }
 
 watch(() => [props.open, props.proposal?.id], ([open]) => {
@@ -152,6 +172,41 @@ watch(() => [props.open, props.proposal?.id], ([open]) => {
     brokenAttachments.value = new Set()
     load()
   }
+})
+
+/**
+ * Re-reads the thread while a link preview is still being unfurled.
+ *
+ * nexus-vacations stores the comment immediately and resolves the link in the
+ * background, so a link-carrying comment lands as PENDING and would otherwise
+ * sit as a spinner until the thread is closed and reopened. Every load arms
+ * this, not just posting one yourself — most of the time the person watching
+ * a PENDING card is not the person who posted it. A handful of polls covers
+ * the second or two a typical unfurl takes; a slower site's card simply shows
+ * up the next time the thread is opened.
+ */
+const PREVIEW_POLLS = 3
+const PREVIEW_POLL_MS = 2000
+let previewPollTimer: ReturnType<typeof setTimeout> | null = null
+
+function hasPendingPreview(): boolean {
+  return comments.value.some(c => c.links.some(l => l.status === 'PENDING'))
+}
+
+function awaitPendingPreviews(attempt = 0) {
+  if (previewPollTimer) clearTimeout(previewPollTimer)
+  if (attempt >= PREVIEW_POLLS || !hasPendingPreview()) return
+
+  // load() re-arms with the next attempt, so the chain stops after
+  // PREVIEW_POLLS or as soon as nothing is PENDING any more.
+  previewPollTimer = setTimeout(() => {
+    if (!props.open) return
+    void load(true, attempt + 1)
+  }, PREVIEW_POLL_MS)
+}
+
+onBeforeUnmount(() => {
+  if (previewPollTimer) clearTimeout(previewPollTimer)
 })
 
 async function post() {
@@ -246,9 +301,30 @@ function formatWhen(iso: string): string {
                 </div>
               </div>
             </div>
+            <!-- Segments rather than v-html: the body is written by another
+                 member, so it is escaped like any other interpolated text and
+                 only recognised URLs become links. -->
             <p v-if="comment.body" class="text-sm whitespace-pre-wrap break-words">
-              {{ comment.body }}
+              <template v-for="(segment, index) in linkifyText(comment.body)" :key="index">
+                <a
+                  v-if="segment.href"
+                  :href="segment.href"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-primary-500 hover:underline"
+                  @click.stop
+                >{{ segment.text }}</a>
+                <template v-else>{{ segment.text }}</template>
+              </template>
             </p>
+
+            <div v-if="comment.links.length" class="mt-2 space-y-2">
+              <VacationsCommentLinkPreview
+                v-for="link in comment.links"
+                :key="link.id"
+                :link="link"
+              />
+            </div>
 
             <div
               v-if="comment.attachments.length"

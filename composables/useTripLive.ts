@@ -34,6 +34,25 @@ export interface TripLiveEvent {
   linkId?: string
 }
 
+/**
+ * A "look at this spot" marker someone dropped on the map.
+ *
+ * Deliberately not a proposal and not stored anywhere: it exists for as long as
+ * `expiresAt`, on the screens that were open when it was sent, and then it is
+ * gone.
+ */
+export interface TripPing {
+  id: string
+  userId: string
+  username: string
+  lat: number
+  lng: number
+  /** Epoch ms; the marker is dropped when this passes. */
+  expiresAt: number
+  /** True for your own ping — shown too, as confirmation it went out. */
+  isSelf: boolean
+}
+
 export interface UseTripLiveOptions {
   /** A trip mutation landed. The caller decides what to re-fetch. */
   onEvent?: (event: TripLiveEvent) => void
@@ -53,6 +72,7 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
   const { user } = useAuth()
 
   const members = ref<PresenceMember[]>([])
+  const pings = ref<TripPing[]>([])
   /** True while the stream is open and this viewer is on the roster. */
   const connected = ref(false)
   /** True once retries are exhausted: the page is stale and says so. */
@@ -64,6 +84,7 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
   let heartbeatMs = 20_000
   let retries = 0
   let stopped = false
+  const pingTimers = new Set<ReturnType<typeof setTimeout>>()
   let view: PresenceView = { kind: 'trip' }
 
   const isSelf = (userId: string) => userId === user.value?.idp_id
@@ -71,6 +92,31 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
   function stopHeartbeat() {
     if (heartbeat) clearInterval(heartbeat)
     heartbeat = null
+  }
+
+  function dropPing(id: string) {
+    pings.value = pings.value.filter(p => p.id !== id)
+  }
+
+  /**
+   * Sends a ping.
+   *
+   * "throttled" is separated from "failed" because a 429 for pinging twice in a
+   * breath is an ordinary outcome and not worth a toast — the marker from the
+   * previous one is still on screen saying so. Anything else is worth telling
+   * the sender about, since a ping that vanishes silently is indistinguishable
+   * from one nobody reacted to.
+   */
+  async function sendPing(
+    coords: { lat: number, lng: number },
+  ): Promise<'sent' | 'throttled' | 'failed'> {
+    try {
+      await $fetch(`/api/vacations/${tripId}/ping`, { method: 'POST', body: coords })
+      return 'sent'
+    }
+    catch (err: unknown) {
+      return (err as { statusCode?: number }).statusCode === 429 ? 'throttled' : 'failed'
+    }
   }
 
   function close() {
@@ -163,6 +209,33 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
       lost.value = true
     })
 
+    es.addEventListener('ping', (e) => {
+      const data = JSON.parse((e as MessageEvent<string>).data) as {
+        pingId: string
+        actorUserId: string
+        username: string
+        lat: number
+        lng: number
+        ttlMs: number
+      }
+      // Not filtered as a self-echo the way mutations are: seeing your own ping
+      // land is the only confirmation you get that it went out.
+      pings.value = [...pings.value, {
+        id: data.pingId,
+        userId: data.actorUserId,
+        username: data.username,
+        lat: data.lat,
+        lng: data.lng,
+        expiresAt: Date.now() + data.ttlMs,
+        isSelf: isSelf(data.actorUserId),
+      }]
+      const timer = setTimeout(() => {
+        pingTimers.delete(timer)
+        dropPing(data.pingId)
+      }, data.ttlMs)
+      pingTimers.add(timer)
+    })
+
     es.onmessage = (e: MessageEvent<string>) => handleEvent(e.data)
     for (const type of DOMAIN_EVENTS) {
       es.addEventListener(type, e => handleEvent((e as MessageEvent<string>).data))
@@ -211,6 +284,8 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
   onBeforeUnmount(() => {
     stopped = true
     close()
+    for (const timer of pingTimers) clearTimeout(timer)
+    pingTimers.clear()
   })
 
   /** Members other than this viewer with the given proposal open, in any form. */
@@ -228,10 +303,15 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
     )
   }
 
-  return { members, connected, lost, setView, viewersOf, composersOf }
+  return { members, connected, lost, pings, sendPing, setView, viewersOf, composersOf }
 }
 
-/** The named frames the stream sends; `onmessage` never fires for these. */
+/**
+ * The named frames the stream sends that mean "re-read the trip".
+ *
+ * `presence` and `ping` are handled by their own listeners instead: they carry
+ * everything they mean, so neither is worth a fetch.
+ */
 const DOMAIN_EVENTS = [
   'proposal.created',
   'proposal.deleted',

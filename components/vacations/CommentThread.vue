@@ -4,6 +4,7 @@ import { useVacations, proposalTitle } from '~/composables/useVacations'
 import { errorMessage } from '~/composables/useSharing'
 import { ensureFolderPath } from '~/composables/useFolderPath'
 import { downscaleImage } from '~/composables/useImageDownscale'
+import { linkifyText } from '~/utils/linkifyText'
 
 /** Matches MAX_COMMENT_ATTACHMENTS in nexus-vacations. */
 const MAX_PHOTOS = 4
@@ -131,14 +132,21 @@ function unstage(index: number) {
 
 onBeforeUnmount(clearStaged)
 
-async function load() {
+/**
+ * `silent` re-reads without the spinner, for the preview poll below — showing
+ * the loading state every two seconds would blank a thread the reader is in
+ * the middle of, to refresh one card.
+ */
+async function load(silent = false) {
   if (!props.proposal) return
-  loading.value = true
+  if (!silent) loading.value = true
   try {
     comments.value = await listComments(props.tripId, props.proposal.id)
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not load comments', description: errorMessage(err), color: 'error' })
+    if (!silent) {
+      toast.add({ title: 'Could not load comments', description: errorMessage(err), color: 'error' })
+    }
   }
   finally {
     loading.value = false
@@ -154,6 +162,38 @@ watch(() => [props.open, props.proposal?.id], ([open]) => {
   }
 })
 
+/**
+ * Re-reads the thread while a link preview is still being unfurled.
+ *
+ * nexus-vacations stores the comment immediately and resolves the link in the
+ * background, so a link-carrying comment lands as PENDING and would otherwise
+ * sit that way until the next manual open. A handful of polls covers the
+ * second or two a typical unfurl takes; if the site is slower than that the
+ * card simply appears the next time the thread is opened.
+ */
+const PREVIEW_POLLS = 3
+const PREVIEW_POLL_MS = 2000
+let previewPollTimer: ReturnType<typeof setTimeout> | null = null
+
+function hasPendingPreview(): boolean {
+  return comments.value.some(c => c.links.some(l => l.status === 'PENDING'))
+}
+
+function awaitPendingPreviews(attempt = 0) {
+  if (previewPollTimer) clearTimeout(previewPollTimer)
+  if (attempt >= PREVIEW_POLLS || !hasPendingPreview()) return
+
+  previewPollTimer = setTimeout(async () => {
+    if (!props.open) return
+    await load(true)
+    awaitPendingPreviews(attempt + 1)
+  }, PREVIEW_POLL_MS)
+}
+
+onBeforeUnmount(() => {
+  if (previewPollTimer) clearTimeout(previewPollTimer)
+})
+
 async function post() {
   const body = draft.value.trim()
   // A photo needs no caption, but a comment with neither is nothing.
@@ -165,6 +205,7 @@ async function post() {
     clearStaged()
     await load()
     emit('changed')
+    awaitPendingPreviews()
   }
   catch (err: unknown) {
     toast.add({ title: 'Could not post comment', description: errorMessage(err), color: 'error' })
@@ -246,9 +287,30 @@ function formatWhen(iso: string): string {
                 </div>
               </div>
             </div>
+            <!-- Segments rather than v-html: the body is written by another
+                 member, so it is escaped like any other interpolated text and
+                 only recognised URLs become links. -->
             <p v-if="comment.body" class="text-sm whitespace-pre-wrap break-words">
-              {{ comment.body }}
+              <template v-for="(segment, index) in linkifyText(comment.body)" :key="index">
+                <a
+                  v-if="segment.href"
+                  :href="segment.href"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-primary-500 hover:underline"
+                  @click.stop
+                >{{ segment.text }}</a>
+                <template v-else>{{ segment.text }}</template>
+              </template>
             </p>
+
+            <div v-if="comment.links.length" class="mt-2 space-y-2">
+              <VacationsCommentLinkPreview
+                v-for="link in comment.links"
+                :key="link.id"
+                :link="link"
+              />
+            </div>
 
             <div
               v-if="comment.attachments.length"

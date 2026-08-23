@@ -1,7 +1,19 @@
 <script setup lang="ts">
-import type { Proposal, TripComment } from '~/composables/useVacations'
+import type { CommentAttachment, Proposal, TripComment } from '~/composables/useVacations'
 import { useVacations, proposalTitle } from '~/composables/useVacations'
 import { errorMessage } from '~/composables/useSharing'
+import { ensureFolderPath } from '~/composables/useFolderPath'
+import { downscaleImage } from '~/composables/useImageDownscale'
+
+/** Matches MAX_COMMENT_ATTACHMENTS in nexus-vacations. */
+const MAX_PHOTOS = 4
+
+/** A photo already uploaded to nexus-files, waiting to be posted. */
+interface StagedPhoto {
+  fileId: string
+  name: string
+  previewUrl: string
+}
 
 const props = defineProps<{
   open: boolean
@@ -24,6 +36,101 @@ const loading = ref(false)
 const draft = ref('')
 const posting = ref(false)
 
+const photoInput = ref<HTMLInputElement | null>(null)
+const staged = ref<StagedPhoto[]>([])
+const uploading = ref(false)
+// Attachments whose file the uploader has since deleted from their own drive.
+// The thread still renders; only the missing photo turns into a placeholder.
+const brokenAttachments = ref(new Set<string>())
+
+// ── Photo viewer ────────────────────────────────────────────────────────────
+
+const viewerOpen = ref(false)
+const viewerPhotos = ref<CommentAttachment[]>([])
+const viewerIndex = ref(0)
+
+/**
+ * Opens the tapped photo full-view, paging over that one comment's photos.
+ *
+ * Broken attachments are left out of the set so paging cannot land on an image
+ * the thread already knows will not load.
+ */
+function openPhoto(comment: TripComment, attachment: CommentAttachment) {
+  const photos = comment.attachments.filter(a => !brokenAttachments.value.has(a.id))
+  const index = photos.findIndex(a => a.id === attachment.id)
+  if (index === -1) return
+  viewerPhotos.value = photos
+  viewerIndex.value = index
+  viewerOpen.value = true
+}
+
+function clearStaged() {
+  for (const photo of staged.value) URL.revokeObjectURL(photo.previewUrl)
+  staged.value = []
+}
+
+/**
+ * Uploads straight to nexus-files in the user's own session, exactly as the
+ * plant photo uploader does, and keeps only the returned id. nexus-vacations
+ * re-checks that the id belongs to us before it accepts the comment.
+ */
+async function stagePhotos(event: Event) {
+  const input = event.target as HTMLInputElement
+  const picked = Array.from(input.files ?? [])
+  input.value = ''
+  if (picked.length === 0) return
+
+  const room = MAX_PHOTOS - staged.value.length
+  if (picked.length > room) {
+    toast.add({ title: `Up to ${MAX_PHOTOS} photos per comment`, color: 'warning' })
+  }
+
+  uploading.value = true
+  try {
+    const folderId = await ensureFolderPath(['nexus', 'vacations'])
+
+    for (const original of picked.slice(0, room)) {
+      const file = await downscaleImage(original)
+      const qs = new URLSearchParams({ filename: file.name, folderId })
+      const res = await fetch(`/api/files/uploads?${qs}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': file.type || 'application/octet-stream',
+          'Content-Length': String(file.size),
+        },
+        body: file,
+      })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({})) as { message?: string }
+        throw new Error(body.message ?? `Upload failed with status ${res.status}`)
+      }
+      const uploaded = await res.json() as { id: string }
+      staged.value.push({
+        fileId: uploaded.id,
+        name: file.name,
+        previewUrl: URL.createObjectURL(file),
+      })
+    }
+  }
+  catch (err: unknown) {
+    toast.add({ title: 'Could not upload photo', description: errorMessage(err), color: 'error' })
+  }
+  finally {
+    uploading.value = false
+  }
+}
+
+/**
+ * Drops the photo from the draft only. The file itself stays in the uploader's
+ * drive, where it is theirs to delete like any other file.
+ */
+function unstage(index: number) {
+  const [removed] = staged.value.splice(index, 1)
+  if (removed) URL.revokeObjectURL(removed.previewUrl)
+}
+
+onBeforeUnmount(clearStaged)
+
 async function load() {
   if (!props.proposal) return
   loading.value = true
@@ -41,17 +148,21 @@ async function load() {
 watch(() => [props.open, props.proposal?.id], ([open]) => {
   if (open) {
     draft.value = ''
+    clearStaged()
+    brokenAttachments.value = new Set()
     load()
   }
 })
 
 async function post() {
   const body = draft.value.trim()
-  if (!body || !props.proposal) return
+  // A photo needs no caption, but a comment with neither is nothing.
+  if ((!body && staged.value.length === 0) || !props.proposal) return
   posting.value = true
   try {
-    await addComment(props.tripId, props.proposal.id, body)
+    await addComment(props.tripId, props.proposal.id, body, staged.value.map(p => p.fileId))
     draft.value = ''
+    clearStaged()
     await load()
     emit('changed')
   }
@@ -135,9 +246,42 @@ function formatWhen(iso: string): string {
                 </div>
               </div>
             </div>
-            <p class="text-sm whitespace-pre-wrap break-words">
+            <p v-if="comment.body" class="text-sm whitespace-pre-wrap break-words">
               {{ comment.body }}
             </p>
+
+            <div
+              v-if="comment.attachments.length"
+              class="grid grid-cols-2 gap-2"
+              :class="comment.body ? 'mt-2' : ''"
+            >
+              <template v-for="attachment in comment.attachments" :key="attachment.id">
+                <!-- The uploader can delete the file from their drive at any
+                     time; the rest of the thread has to survive that. -->
+                <div
+                  v-if="brokenAttachments.has(attachment.id)"
+                  class="flex items-center justify-center gap-1 aspect-square rounded-md bg-gray-100 dark:bg-gray-900 text-xs text-gray-400"
+                >
+                  <UIcon name="i-lucide-image-off" />
+                  <span>Unavailable</span>
+                </div>
+                <button
+                  v-else
+                  type="button"
+                  :aria-label="`View ${attachment.filename}`"
+                  class="block aspect-square rounded-md overflow-hidden bg-gray-100 dark:bg-gray-900"
+                  @click="openPhoto(comment, attachment)"
+                >
+                  <img
+                    :src="attachment.url"
+                    :alt="attachment.filename"
+                    loading="lazy"
+                    class="w-full h-full object-cover"
+                    @error="brokenAttachments.add(attachment.id)"
+                  >
+                </button>
+              </template>
+            </div>
           </div>
         </div>
 
@@ -151,13 +295,64 @@ function formatWhen(iso: string): string {
             @keydown.meta.enter="post"
             @keydown.ctrl.enter="post"
           />
-          <div class="flex justify-end mt-2">
-            <UButton :loading="posting" :disabled="!draft.trim()" size="sm" @click="post">
+
+          <div v-if="staged.length" class="flex flex-wrap gap-2 mt-2">
+            <div
+              v-for="(photo, index) in staged"
+              :key="photo.fileId"
+              class="relative w-16 h-16 rounded-md overflow-hidden"
+            >
+              <img :src="photo.previewUrl" :alt="photo.name" class="w-full h-full object-cover">
+              <UButton
+                icon="i-lucide-x"
+                color="neutral"
+                variant="solid"
+                size="xs"
+                :aria-label="`Remove ${photo.name}`"
+                class="absolute top-0.5 right-0.5 p-0 opacity-90"
+                @click="unstage(index)"
+              />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 mt-2">
+            <UButton
+              icon="i-lucide-image-plus"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              :loading="uploading"
+              :disabled="staged.length >= MAX_PHOTOS"
+              :aria-label="`Add a photo (up to ${MAX_PHOTOS})`"
+              @click="photoInput?.click()"
+            >
+              Photo
+            </UButton>
+            <UButton
+              :loading="posting"
+              :disabled="!draft.trim() && staged.length === 0"
+              size="sm"
+              @click="post"
+            >
               Comment
             </UButton>
           </div>
+          <input
+            ref="photoInput"
+            type="file"
+            accept="image/*"
+            multiple
+            class="hidden"
+            @change="stagePhotos"
+          >
         </div>
       </div>
     </template>
   </USlideover>
+
+  <VacationsCommentPhotoViewer
+    v-model:open="viewerOpen"
+    :photos="viewerPhotos"
+    :start-index="viewerIndex"
+  />
 </template>

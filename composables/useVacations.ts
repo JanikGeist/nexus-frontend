@@ -135,13 +135,27 @@ export interface TripMember {
   owner: boolean
 }
 
+/**
+ * The bytes live in nexus-files, but only the member who posted the photo can
+ * fetch them from there — `url` points at nexus-vacations, which checks trip
+ * membership and proxies. It is an <img> src, not something to $fetch.
+ */
+export interface CommentAttachment {
+  id: string
+  filename: string
+  contentType: string
+  url: string
+}
+
 export interface TripComment {
   id: string
   proposalId: string
   userId: string
   username: string
+  /** Empty for a photo-only comment. */
   body: string
   createdAt: string
+  attachments: CommentAttachment[]
 }
 
 export interface CreateTripDto {
@@ -212,10 +226,10 @@ export function useVacations() {
   // ── Comments ────────────────────────────────────────────────────────────────
   const listComments = (tripId: string, proposalId: string) =>
     $fetch<TripComment[]>(`/api/vacations/${tripId}/proposals/${proposalId}/comments`)
-  const addComment = (tripId: string, proposalId: string, body: string) =>
+  const addComment = (tripId: string, proposalId: string, body: string, photoFileIds: string[] = []) =>
     $fetch<TripComment>(`/api/vacations/${tripId}/proposals/${proposalId}/comments`, {
       method: 'POST',
-      body: { body },
+      body: { body, photoFileIds },
     })
   const deleteComment = (tripId: string, proposalId: string, commentId: string) =>
     $fetch(`/api/vacations/${tripId}/proposals/${proposalId}/comments/${commentId}`, {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Proposal, TripComment } from '~/composables/useVacations'
+import type { CommentAttachment, Proposal, TripComment } from '~/composables/useVacations'
 import { useVacations, proposalTitle } from '~/composables/useVacations'
 import { errorMessage } from '~/composables/useSharing'
 import { ensureFolderPath } from '~/composables/useFolderPath'
@@ -42,6 +42,27 @@ const uploading = ref(false)
 // Attachments whose file the uploader has since deleted from their own drive.
 // The thread still renders; only the missing photo turns into a placeholder.
 const brokenAttachments = ref(new Set<string>())
+
+// ── Photo viewer ────────────────────────────────────────────────────────────
+
+const viewerOpen = ref(false)
+const viewerPhotos = ref<CommentAttachment[]>([])
+const viewerIndex = ref(0)
+
+/**
+ * Opens the tapped photo full-view, paging over that one comment's photos.
+ *
+ * Broken attachments are left out of the set so paging cannot land on an image
+ * the thread already knows will not load.
+ */
+function openPhoto(comment: TripComment, attachment: CommentAttachment) {
+  const photos = comment.attachments.filter(a => !brokenAttachments.value.has(a.id))
+  const index = photos.findIndex(a => a.id === attachment.id)
+  if (index === -1) return
+  viewerPhotos.value = photos
+  viewerIndex.value = index
+  viewerOpen.value = true
+}
 
 function clearStaged() {
   for (const photo of staged.value) URL.revokeObjectURL(photo.previewUrl)
@@ -244,12 +265,12 @@ function formatWhen(iso: string): string {
                   <UIcon name="i-lucide-image-off" />
                   <span>Unavailable</span>
                 </div>
-                <a
+                <button
                   v-else
-                  :href="attachment.url"
-                  target="_blank"
-                  rel="noopener"
+                  type="button"
+                  :aria-label="`View ${attachment.filename}`"
                   class="block aspect-square rounded-md overflow-hidden bg-gray-100 dark:bg-gray-900"
+                  @click="openPhoto(comment, attachment)"
                 >
                   <img
                     :src="attachment.url"
@@ -258,7 +279,7 @@ function formatWhen(iso: string): string {
                     class="w-full h-full object-cover"
                     @error="brokenAttachments.add(attachment.id)"
                   >
-                </a>
+                </button>
               </template>
             </div>
           </div>
@@ -328,4 +349,10 @@ function formatWhen(iso: string): string {
       </div>
     </template>
   </USlideover>
+
+  <VacationsCommentPhotoViewer
+    v-model:open="viewerOpen"
+    :photos="viewerPhotos"
+    :start-index="viewerIndex"
+  />
 </template>

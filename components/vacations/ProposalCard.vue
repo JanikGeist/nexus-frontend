@@ -10,6 +10,8 @@ const props = defineProps<{
   canDelete?: boolean
   isWinner?: boolean
   busy?: boolean
+  /** Other members currently looking at this proposal, already formatted. */
+  viewerLabel?: string
 }>()
 
 const emit = defineEmits<{
@@ -96,6 +98,9 @@ function onVote(value: 'up' | 'down') {
           <UBadge v-if="isWinner" color="primary" size="xs" variant="subtle">
             Chosen
           </UBadge>
+          <UTooltip v-if="viewerLabel" :text="`${viewerLabel} looking at this`">
+            <UIcon name="i-lucide-eye" class="w-3.5 h-3.5 text-primary-500 flex-shrink-0" />
+          </UTooltip>
         </div>
 
         <!-- Passive stats only. The comment control used to live in this row at

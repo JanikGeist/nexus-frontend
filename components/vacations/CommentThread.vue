@@ -22,11 +22,18 @@ const props = defineProps<{
   proposal: Proposal | null
   currentUserId: string
   isOwner?: boolean
+  /** Other members with an unsent draft in this thread, already formatted. */
+  typingLabel?: string
 }>()
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
   'changed': []
+  /**
+   * True while this viewer has something unsent here, so the rest of the trip
+   * can be told. Only the transition is emitted, not every keystroke.
+   */
+  'composing': [value: boolean]
 }>()
 
 const { listComments, addComment, deleteComment } = useVacations()
@@ -43,6 +50,14 @@ const uploading = ref(false)
 // Attachments whose file the uploader has since deleted from their own drive.
 // The thread still renders; only the missing photo turns into a placeholder.
 const brokenAttachments = ref(new Set<string>())
+
+// Whether anything is unsent — the signal behind everyone else's "is typing…".
+// Watched rather than emitted from the input handler so a staged photo with no
+// text counts too, and so clearing the box reports the same way as posting it.
+watch(
+  () => draft.value.trim().length > 0 || staged.value.length > 0,
+  composing => emit('composing', composing),
+)
 
 // ── Photo viewer ────────────────────────────────────────────────────────────
 
@@ -362,6 +377,10 @@ function formatWhen(iso: string): string {
         </div>
 
         <div class="pt-3 mt-3 border-t border-gray-200 dark:border-gray-800">
+          <p v-if="typingLabel" class="text-xs text-gray-500 mb-1.5 flex items-center gap-1.5">
+            <UIcon name="i-lucide-pencil-line" class="w-3 h-3 animate-pulse" />
+            {{ typingLabel }} {{ typingLabel.includes(' and ') ? 'are' : 'is' }} writing…
+          </p>
           <UTextarea
             v-model="draft"
             :rows="3"

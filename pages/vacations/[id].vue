@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Proposal, TripDetail } from '~/composables/useVacations'
 import { useVacations, useOriginOverride, netScore, proposalTitle } from '~/composables/useVacations'
+import { useTripLive, presenceLabel } from '~/composables/useTripLive'
 import { errorMessage } from '~/composables/useSharing'
 
 // The map is the whole point of this page, so it uses the full screen width
@@ -26,6 +27,17 @@ const loading = ref(true)
 const busy = ref(false)
 const selectedId = ref<string | null>(null)
 
+// ── Overlays ──────────────────────────────────────────────────────────────────
+// Declared up here rather than beside their handlers because the live channel's
+// presence reporting reads them.
+
+const proposalOpen = ref(false)
+const settingsOpen = ref(false)
+const accessOpen = ref(false)
+const lockOpen = ref(false)
+const commentsOpen = ref(false)
+const commentProposal = ref<Proposal | null>(null)
+
 async function load() {
   try {
     trip.value = await getTrip(tripId.value, originOverride.value ?? undefined)
@@ -43,6 +55,54 @@ onMounted(load)
 // Re-fetch (distances + search links only — country/airport info is
 // override-independent) whenever the viewer changes their departure country.
 watch(originOverride, load)
+
+// ── Live channel ──────────────────────────────────────────────────────────────
+
+// Someone else's vote, proposal or comment lands as an event; the response is
+// simply to re-read the trip. Reloading rather than patching state by hand is
+// what keeps the per-viewer shaping the API does — myVote, voters withheld
+// under anonymousVoting, distances against this viewer's own origin override —
+// from having to be reimplemented on the client.
+let reloadTimer: ReturnType<typeof setTimeout> | null = null
+
+function scheduleReload() {
+  // A burst (a member posting a comment that then unfurls, or catching up after
+  // a reconnect) should cost one fetch, not one per event.
+  if (reloadTimer) clearTimeout(reloadTimer)
+  reloadTimer = setTimeout(() => {
+    reloadTimer = null
+    void load()
+  }, 250)
+}
+
+onBeforeUnmount(() => {
+  if (reloadTimer) clearTimeout(reloadTimer)
+})
+
+const { members, connected, lost, setView, viewersOf, composersOf } = useTripLive(
+  tripId.value,
+  {
+    onEvent: scheduleReload,
+    onDeleted: () => {
+      toast.add({ title: 'This trip was deleted by its owner', color: 'warning' })
+      router.push('/vacations')
+    },
+  },
+)
+
+// What this viewer is on, so everyone else's roster can say so. The comment
+// drawer wins over the map selection: it is the thing actually in front of them.
+watchEffect(() => {
+  if (commentsOpen.value && commentProposal.value) {
+    setView({ kind: 'comments', id: commentProposal.value.id })
+  }
+  else if (selectedId.value) {
+    setView({ kind: 'proposal', id: selectedId.value })
+  }
+  else {
+    setView({ kind: 'trip' })
+  }
+})
 
 // ── Derived state ─────────────────────────────────────────────────────────────
 
@@ -108,14 +168,12 @@ async function removeProposal(proposal: Proposal) {
   }
 }
 
-// ── Overlays ──────────────────────────────────────────────────────────────────
-
-const proposalOpen = ref(false)
-const settingsOpen = ref(false)
-const accessOpen = ref(false)
-const lockOpen = ref(false)
-const commentsOpen = ref(false)
-const commentProposal = ref<Proposal | null>(null)
+/** Mirrors the thread's unsent-draft state into this viewer's reported view. */
+function reportComposing(composing: boolean) {
+  const proposal = commentProposal.value
+  if (!proposal || !commentsOpen.value) return
+  setView({ kind: composing ? 'composing' : 'comments', id: proposal.id })
+}
 
 function openComments(proposal: Proposal) {
   commentProposal.value = proposal
@@ -224,6 +282,12 @@ const ownerMenu = computed(() => [
         </div>
 
         <div class="flex items-center gap-2">
+          <VacationsPresenceBar
+            :members="members"
+            :current-user-id="user?.idp_id"
+            :connected="connected"
+            :lost="lost"
+          />
           <UButton icon="i-lucide-users" variant="ghost" color="neutral" size="sm" @click="accessOpen = true">
             Access
           </UButton>
@@ -320,6 +384,7 @@ const ownerMenu = computed(() => [
               :can-delete="canDeleteProposal(proposal)"
               :is-winner="proposal.id === trip.lockedProposalId"
               :busy="busy"
+              :viewer-label="presenceLabel(viewersOf(proposal.id))"
               @select="selectedId = selectedId === proposal.id ? null : proposal.id"
               @vote="vote(proposal, $event)"
               @unvote="unvote(proposal)"
@@ -361,7 +426,9 @@ const ownerMenu = computed(() => [
         :proposal="commentProposal"
         :current-user-id="user?.idp_id ?? ''"
         :is-owner="isOwner"
+        :typing-label="commentProposal ? presenceLabel(composersOf(commentProposal.id)) : ''"
         @changed="load"
+        @composing="reportComposing"
       />
 
       <UModal v-model:open="renameOpen" title="Rename trip">

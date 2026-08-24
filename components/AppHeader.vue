@@ -26,6 +26,7 @@ const navLinks = [
   { label: 'Plants', to: '/plants', icon: 'i-lucide-sprout' },
   { label: 'Todos', to: '/todos', icon: 'i-lucide-list-checks' },
   { label: 'Vacations', to: '/vacations', icon: 'i-lucide-palmtree' },
+  { label: 'Chat', to: '/chat', icon: 'i-lucide-message-circle' },
 ]
 
 const mobileOpen = ref(false)

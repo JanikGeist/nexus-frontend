@@ -30,8 +30,17 @@ const scroller = ref<HTMLElement | null>(null)
  */
 const readSeq = ref<Record<string, string>>({})
 
+const membersOpen = ref(false)
+const membersBusy = ref(false)
+
 const isSelf = (userId: string) => userId === user.value?.idp_id
 const canWrite = computed(() => members.value.find(m => isSelf(m.userId))?.write ?? true)
+/** Only a group room has a roster of its own, and only an admin may change it. */
+const canManage = computed(() =>
+  room.value?.kind === 'GROUP'
+  && (room.value.createdBy === user.value?.idp_id
+    || (members.value.find(m => isSelf(m.userId))?.admin ?? false)),
+)
 const label = computed(() => (room.value ? roomLabel(room.value, members.value) : 'Chat'))
 const typing = computed(() => composersIn(topic.value))
 const watching = computed(() => othersIn(topic.value))
@@ -152,7 +161,7 @@ function onEvent(event: RealtimeEvent) {
       void chat.fetchRoom(roomId.value).then((r) => { room.value = r })
       break
     case 'room.members.changed':
-      void chat.fetchMembers(roomId.value).then((m) => { members.value = m })
+      void reloadMembers()
       break
     case 'resync':
       void catchUp()
@@ -202,6 +211,65 @@ async function remove(message: Message) {
   }
 }
 
+async function reloadMembers() {
+  try {
+    members.value = await chat.fetchMembers(roomId.value)
+  }
+  catch (err) {
+    toast.add({ title: 'Could not load members', description: extractMessage(err), color: 'red' })
+  }
+}
+
+/** Runs a roster change, then re-reads it — the server is the authority. */
+async function manageMembers(action: () => Promise<unknown>, failure: string) {
+  membersBusy.value = true
+  try {
+    await action()
+    await reloadMembers()
+  }
+  catch (err) {
+    toast.add({ title: failure, description: extractMessage(err), color: 'red' })
+  }
+  finally {
+    membersBusy.value = false
+  }
+}
+
+function invite({ username, canInvite }: { username: string, canInvite: boolean }) {
+  void manageMembers(
+    () => chat.addMember(roomId.value, username, canInvite),
+    'Could not invite',
+  )
+}
+
+function setAccess({ userId, canInvite }: { userId: string, canInvite: boolean }) {
+  void manageMembers(
+    () => chat.setMemberAccess(roomId.value, userId, canInvite),
+    'Could not change access',
+  )
+}
+
+function removeMember(member: RoomMember) {
+  void manageMembers(
+    () => chat.leaveRoom(roomId.value, member.userId),
+    'Could not remove member',
+  )
+}
+
+async function leave() {
+  const me = user.value?.idp_id
+  if (!me) return
+  membersBusy.value = true
+  try {
+    await chat.leaveRoom(roomId.value, me)
+    await navigateTo('/chat')
+  }
+  catch (err) {
+    toast.add({ title: 'Could not leave', description: extractMessage(err), color: 'red' })
+    membersBusy.value = false
+  }
+}
+
 function onComposing(active: boolean) {
   setView(topic.value, active ? 'composing' : 'viewing')
 }
@@ -240,6 +308,15 @@ onBeforeUnmount(() => {
       </div>
 
       <ChatPresenceBar :members="watching" />
+
+      <UButton
+        icon="i-lucide-users"
+        variant="ghost"
+        color="gray"
+        size="sm"
+        title="Members"
+        @click="membersOpen = true"
+      />
 
       <!-- The dot is about this page's liveness, not the network's: it says
            whether what you are reading is still updating itself. -->
@@ -291,6 +368,20 @@ onBeforeUnmount(() => {
       @save="save"
       @composing="onComposing"
       @cancel="replyTo = null; editing = null"
+    />
+
+    <ChatMembersPanel
+      v-if="room"
+      v-model:open="membersOpen"
+      :room="room"
+      :members="members"
+      :self-id="user?.idp_id ?? ''"
+      :can-manage="canManage"
+      :busy="membersBusy"
+      @invite="invite"
+      @set-access="setAccess"
+      @remove="removeMember"
+      @leave="leave"
     />
   </div>
 </template>

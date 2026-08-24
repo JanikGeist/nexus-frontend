@@ -60,6 +60,19 @@ export function useChat() {
 
   const fetchMembers = (id: string) => $fetch<RoomMember[]>(`/api/chat/rooms/${id}/members`)
 
+  const addMember = (id: string, username: string, canInvite = false) =>
+    $fetch(`/api/chat/rooms/${id}/members`, {
+      method: 'POST',
+      body: { username, canInvite },
+    })
+
+  const setMemberAccess = (id: string, userId: string, canInvite: boolean) =>
+    $fetch(`/api/chat/rooms/${id}/members/${userId}`, {
+      method: 'PATCH',
+      body: { canInvite },
+    })
+
+  /** Also how you leave: pass your own id. */
   const leaveRoom = (id: string, userId: string) =>
     $fetch(`/api/chat/rooms/${id}/members/${userId}`, { method: 'DELETE' })
 
@@ -92,6 +105,8 @@ export function useChat() {
     openDm,
     renameRoom,
     fetchMembers,
+    addMember,
+    setMemberAccess,
     leaveRoom,
     fetchMessages,
     sendMessage,

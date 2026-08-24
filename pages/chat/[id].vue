@@ -21,29 +21,45 @@ const pending = ref(true)
 const replyTo = ref<Message | null>(null)
 const editing = ref<Message | null>(null)
 const scroller = ref<HTMLElement | null>(null)
+const shell = ref<HTMLElement | null>(null)
+const membersOpen = ref(false)
+const membersBusy = ref(false)
 
 /**
  * Read cursors by user, so a message can show who has seen it.
  *
- * Kept as seq rather than message id: comparing "has this person read at least
- * this far" is an ordering question, and ids do not order.
+ * Kept as seq rather than message id: "has this person read at least this far"
+ * is an ordering question, and ids do not order.
  */
 const readSeq = ref<Record<string, string>>({})
 
-const membersOpen = ref(false)
-const membersBusy = ref(false)
-
 const isSelf = (userId: string) => userId === user.value?.idp_id
 const canWrite = computed(() => members.value.find(m => isSelf(m.userId))?.write ?? true)
+
 /** Only a group room has a roster of its own, and only an admin may change it. */
 const canManage = computed(() =>
   room.value?.kind === 'GROUP'
   && (room.value.createdBy === user.value?.idp_id
     || (members.value.find(m => isSelf(m.userId))?.admin ?? false)),
 )
+
 const label = computed(() => (room.value ? roomLabel(room.value, members.value) : 'Chat'))
 const typing = computed(() => composersIn(topic.value))
 const watching = computed(() => othersIn(topic.value))
+
+/**
+ * Fills from the shell's own top to the bottom of the viewport.
+ *
+ * Measured rather than a hard-coded offset because the app header wraps to a
+ * different height on small screens, and dvh rather than vh because a mobile
+ * address bar collapsing must not leave the composer off-screen.
+ */
+const shellStyle = ref({ height: '100dvh' })
+function fitViewport() {
+  const el = shell.value
+  if (!el) return
+  shellStyle.value = { height: `calc(100dvh - ${Math.round(el.getBoundingClientRect().top)}px)` }
+}
 
 function nameFor(userId: string): string {
   if (isSelf(userId)) return 'You'
@@ -63,7 +79,28 @@ function messageById(id: string | null): Message | null {
   return id ? (messages.value.find(m => m.id === id) ?? null) : null
 }
 
-async function scrollToBottom() {
+/**
+ * Whether this message needs its sender's name above it.
+ *
+ * Consecutive messages from one person within a few minutes read as one turn,
+ * so repeating the name on each would be noise.
+ */
+function startsTurn(message: Message, index: number): boolean {
+  const previous = messages.value[index - 1]
+  if (!previous || previous.senderId !== message.senderId) return true
+  const gap = new Date(message.createdAt).getTime() - new Date(previous.createdAt).getTime()
+  return gap > 5 * 60 * 1000
+}
+
+/** True when the reader is at the bottom, so new messages should follow them down. */
+function atBottom(): boolean {
+  const el = scroller.value
+  if (!el) return true
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 120
+}
+
+async function scrollToBottom(force = false) {
+  if (!force && !atBottom()) return
   await nextTick()
   if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
 }
@@ -91,23 +128,25 @@ async function load() {
     room.value = r
     members.value = m
     messages.value = msgs
-    await scrollToBottom()
+    await scrollToBottom(true)
     await markNewestRead()
   }
   catch (err) {
-    toast.add({ title: 'Could not open chat', description: extractMessage(err), color: 'red' })
+    toast.add({ title: 'Could not open chat', description: extractMessage(err), color: 'error' })
   }
   finally {
     pending.value = false
+    await nextTick()
+    fitViewport()
   }
 }
 
 /**
  * Pulls in whatever arrived after the newest message on screen.
  *
- * Used both for a live event and for the hub's `resync`, which is what it sends
- * when its replay buffer could not cover a reconnect — the two need the same
- * answer, and this is the only complete one.
+ * Used for a live event and for the hub's `resync`, which it sends when its
+ * replay buffer could not cover a reconnect. Both need the same answer, and
+ * this is the only complete one.
  */
 async function catchUp() {
   const newest = messages.value[messages.value.length - 1]
@@ -143,6 +182,15 @@ async function refreshMessage(messageId: string) {
   }
 }
 
+async function reloadMembers() {
+  try {
+    members.value = await chat.fetchMembers(roomId.value)
+  }
+  catch (err) {
+    toast.add({ title: 'Could not load members', description: extractMessage(err), color: 'error' })
+  }
+}
+
 function onEvent(event: RealtimeEvent) {
   switch (event.type) {
     case 'message.created':
@@ -167,7 +215,7 @@ function onEvent(event: RealtimeEvent) {
       void catchUp()
       break
     case 'revoked':
-      toast.add({ title: 'You no longer have access to this conversation', color: 'orange' })
+      toast.add({ title: 'You no longer have access to this conversation', color: 'warning' })
       void navigateTo('/chat')
       break
   }
@@ -181,10 +229,10 @@ async function send(body: string) {
     // Appended locally: the sender's own event is suppressed as a self-echo, so
     // nothing else would put it on screen.
     messages.value = [...messages.value, message]
-    await scrollToBottom()
+    await scrollToBottom(true)
   }
   catch (err) {
-    toast.add({ title: 'Message not sent', description: extractMessage(err), color: 'red' })
+    toast.add({ title: 'Message not sent', description: extractMessage(err), color: 'error' })
   }
 }
 
@@ -195,7 +243,7 @@ async function save(message: Message, body: string) {
     messages.value = messages.value.map(m => (m.id === updated.id ? updated : m))
   }
   catch (err) {
-    toast.add({ title: 'Could not save edit', description: extractMessage(err), color: 'red' })
+    toast.add({ title: 'Could not save edit', description: extractMessage(err), color: 'error' })
   }
 }
 
@@ -207,16 +255,7 @@ async function remove(message: Message) {
     )
   }
   catch (err) {
-    toast.add({ title: 'Could not delete', description: extractMessage(err), color: 'red' })
-  }
-}
-
-async function reloadMembers() {
-  try {
-    members.value = await chat.fetchMembers(roomId.value)
-  }
-  catch (err) {
-    toast.add({ title: 'Could not load members', description: extractMessage(err), color: 'red' })
+    toast.add({ title: 'Could not delete', description: extractMessage(err), color: 'error' })
   }
 }
 
@@ -228,7 +267,7 @@ async function manageMembers(action: () => Promise<unknown>, failure: string) {
     await reloadMembers()
   }
   catch (err) {
-    toast.add({ title: failure, description: extractMessage(err), color: 'red' })
+    toast.add({ title: failure, description: extractMessage(err), color: 'error' })
   }
   finally {
     membersBusy.value = false
@@ -236,10 +275,7 @@ async function manageMembers(action: () => Promise<unknown>, failure: string) {
 }
 
 function invite({ username, canInvite }: { username: string, canInvite: boolean }) {
-  void manageMembers(
-    () => chat.addMember(roomId.value, username, canInvite),
-    'Could not invite',
-  )
+  void manageMembers(() => chat.addMember(roomId.value, username, canInvite), 'Could not invite')
 }
 
 function setAccess({ userId, canInvite }: { userId: string, canInvite: boolean }) {
@@ -265,7 +301,7 @@ async function leave() {
     await navigateTo('/chat')
   }
   catch (err) {
-    toast.add({ title: 'Could not leave', description: extractMessage(err), color: 'red' })
+    toast.add({ title: 'Could not leave', description: extractMessage(err), color: 'error' })
     membersBusy.value = false
   }
 }
@@ -274,67 +310,79 @@ function onComposing(active: boolean) {
   setView(topic.value, active ? 'composing' : 'viewing')
 }
 
+function startReply(message: Message) {
+  editing.value = null
+  replyTo.value = message
+}
+
+function startEdit(message: Message) {
+  replyTo.value = null
+  editing.value = message
+}
+
 let unsubscribe: (() => void) | null = null
 
 onMounted(() => {
   unsubscribe = subscribe(topic.value, onEvent)
+  fitViewport()
+  window.addEventListener('resize', fitViewport)
   void load()
 })
 
 onBeforeUnmount(() => {
   unsubscribe?.()
+  window.removeEventListener('resize', fitViewport)
 })
 </script>
 
 <template>
-  <div class="mx-auto flex h-[calc(100vh-4rem)] max-w-3xl flex-col">
-    <header
-      class="flex items-center gap-3 border-b border-gray-200 px-4 py-3 dark:border-white/10"
-    >
+  <div ref="shell" :style="shellStyle" class="mx-auto flex w-full max-w-3xl flex-col overflow-hidden">
+    <header class="flex shrink-0 items-center gap-2 border-b border-gray-200 pb-3 dark:border-white/10">
       <UButton
         to="/chat"
         icon="i-lucide-arrow-left"
         variant="ghost"
-        color="gray"
-        size="sm"
+        color="neutral"
+        aria-label="Back to chats"
       />
+
       <div class="min-w-0 flex-1">
-        <h1 class="truncate text-base font-semibold">
+        <h1 class="truncate text-base font-semibold leading-tight">
           {{ label }}
         </h1>
-        <p class="text-xs text-gray-400">
-          {{ members.length }} {{ members.length === 1 ? 'member' : 'members' }}
+        <p class="truncate text-xs text-gray-400">
+          <span v-if="typing.length">{{ typing.map(t => t.username).join(', ') }} typing…</span>
+          <span v-else>{{ members.length }} {{ members.length === 1 ? 'member' : 'members' }}</span>
         </p>
       </div>
 
-      <ChatPresenceBar :members="watching" />
+      <ChatPresenceBar :members="watching" class="hidden sm:flex" />
+
+      <!-- The dot is about this page's liveness, not the network's: whether
+           what you are reading is still updating itself. -->
+      <span
+        class="h-2 w-2 shrink-0 rounded-full"
+        :class="connected ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'"
+        :title="connected ? 'Live' : 'Reconnecting…'"
+      />
 
       <UButton
         icon="i-lucide-users"
         variant="ghost"
-        color="gray"
-        size="sm"
-        title="Members"
+        color="neutral"
+        aria-label="Members"
         @click="membersOpen = true"
-      />
-
-      <!-- The dot is about this page's liveness, not the network's: it says
-           whether what you are reading is still updating itself. -->
-      <span
-        class="h-2 w-2 shrink-0 rounded-full"
-        :class="connected ? 'bg-green-500' : 'bg-gray-300'"
-        :title="connected ? 'Live' : 'Reconnecting…'"
       />
     </header>
 
-    <div
+    <p
       v-if="lost"
-      class="bg-orange-50 px-4 py-2 text-xs text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
+      class="shrink-0 bg-orange-50 px-4 py-2 text-center text-xs text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
     >
       Live updates stopped. Reload to catch up.
-    </div>
+    </p>
 
-    <div ref="scroller" class="flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
+    <div ref="scroller" class="min-h-0 flex-1 space-y-2 overflow-y-auto px-1 py-4 sm:px-2">
       <div v-if="pending" class="space-y-3">
         <USkeleton v-for="i in 5" :key="i" class="h-10 w-2/3" />
       </div>
@@ -343,32 +391,38 @@ onBeforeUnmount(() => {
         No messages yet. Say something.
       </p>
 
-      <ChatMessageItem
-        v-for="message in messages"
-        v-else
-        :key="message.id"
-        :message="message"
-        :is-self="isSelf(message.senderId)"
-        :reply-to="messageById(message.replyToId)"
-        :sender-name="nameFor(message.senderId)"
-        :read-by="readersOf(message)"
-        :editable="isSelf(message.senderId)"
-        @edit="editing = $event"
-        @remove="remove"
-      />
+      <!-- v-for lives on its own element: Vue gives v-if higher priority, so
+           the two on one tag do not mean what they look like. -->
+      <template v-else>
+        <ChatMessageItem
+          v-for="(message, index) in messages"
+          :key="message.id"
+          :message="message"
+          :is-self="isSelf(message.senderId)"
+          :reply-to="messageById(message.replyToId)"
+          :sender-name="nameFor(message.senderId)"
+          :show-sender="startsTurn(message, index)"
+          :read-by="readersOf(message)"
+          @edit="startEdit"
+          @remove="remove"
+          @reply="startReply"
+        />
+      </template>
     </div>
 
-    <ChatTypingIndicator :members="typing" />
+    <ChatTypingIndicator :members="typing" class="shrink-0 sm:hidden" />
 
-    <ChatComposer
-      :reply-to="replyTo"
-      :editing="editing"
-      :disabled="!canWrite"
-      @send="send"
-      @save="save"
-      @composing="onComposing"
-      @cancel="replyTo = null; editing = null"
-    />
+    <div class="shrink-0">
+      <ChatComposer
+        :reply-to="replyTo"
+        :editing="editing"
+        :disabled="!canWrite"
+        @send="send"
+        @save="save"
+        @composing="onComposing"
+        @cancel="replyTo = null; editing = null"
+      />
+    </div>
 
     <ChatMembersPanel
       v-if="room"

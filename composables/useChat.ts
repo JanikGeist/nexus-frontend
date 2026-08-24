@@ -17,6 +17,10 @@ export interface Room {
   updatedAt: string
   /** Messages from other people since this viewer's read cursor. */
   unread: number
+  /** Total people in the room — `members` only carries enough to draw. */
+  memberCount: number
+  /** The first few, for the list's facepile. */
+  members: RoomMember[]
 }
 
 export interface RoomMember {

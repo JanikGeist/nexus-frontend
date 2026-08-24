@@ -18,21 +18,33 @@ const emit = defineEmits<{
 const body = ref('')
 const textarea = ref<HTMLTextAreaElement | null>(null)
 
-// An edit loads the existing text rather than opening an empty box next to it.
+/** Grows with the text up to a cap, so a long message is not typed through a slit. */
+function autoGrow() {
+  const el = textarea.value
+  if (!el) return
+  el.style.height = 'auto'
+  el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+}
+
+// An edit loads the existing text rather than opening an empty box beside it.
 watch(
   () => props.editing,
-  (message) => {
+  async (message) => {
     body.value = message?.body ?? ''
-    if (message) void nextTick(() => textarea.value?.focus())
+    await nextTick()
+    autoGrow()
+    if (message) textarea.value?.focus()
   },
 )
+
+watch(body, () => void nextTick(autoGrow))
 
 /**
  * Reported as a level, not an event.
  *
  * The server holds "composing" until the next heartbeat says otherwise, so this
- * only has to fire on the transitions — emitting per keystroke would put a POST
- * on every character.
+ * only fires on the transitions — emitting per keystroke would put a POST on
+ * every character.
  */
 watch(
   () => body.value.trim().length > 0,
@@ -48,19 +60,21 @@ function submit() {
 
   body.value = ''
   emit('composing', false)
+  void nextTick(autoGrow)
 }
 
 function onKeydown(event: KeyboardEvent) {
-  // Enter sends, Shift+Enter breaks the line — the convention every chat has,
-  // and the one people's hands already expect.
-  if (event.key === 'Enter' && !event.shiftKey) {
-    event.preventDefault()
-    submit()
+  // Enter sends and Shift+Enter breaks the line on a physical keyboard. On a
+  // touch keyboard Enter must insert a newline instead: phones have no Shift
+  // chord, so sending on Enter would make a multi-line message impossible.
+  if (event.key !== 'Enter' || event.shiftKey) {
+    if (event.key === 'Escape' && (props.editing || props.replyTo)) cancel()
+    return
   }
-  if (event.key === 'Escape' && (props.editing || props.replyTo)) {
-    body.value = ''
-    emit('cancel')
-  }
+  const touch = window.matchMedia('(hover: none)').matches
+  if (touch) return
+  event.preventDefault()
+  submit()
 }
 
 function cancel() {
@@ -71,7 +85,10 @@ function cancel() {
 </script>
 
 <template>
-  <div class="border-t border-gray-200 bg-white/80 p-3 backdrop-blur dark:border-white/10 dark:bg-gray-900/60">
+  <div
+    class="border-t border-gray-200 bg-white/80 px-3 pt-3 backdrop-blur dark:border-white/10 dark:bg-gray-900/60"
+    style="padding-bottom: calc(0.75rem + env(safe-area-inset-bottom))"
+  >
     <div
       v-if="replyTo || editing"
       class="mb-2 flex items-center gap-2 rounded-lg bg-gray-100 px-3 py-1.5 text-xs dark:bg-gray-800"
@@ -81,15 +98,16 @@ function cancel() {
         class="h-3.5 w-3.5 shrink-0 text-gray-400"
       />
       <span class="truncate text-gray-600 dark:text-gray-300">
-        {{ editing ? 'Editing' : `Replying to: ${replyTo?.body ?? ''}` }}
+        {{ editing ? 'Editing message' : `Replying to: ${replyTo?.body ?? ''}` }}
       </span>
-      <button
-        type="button"
-        class="ml-auto shrink-0 text-gray-400 hover:text-gray-600"
+      <UButton
+        icon="i-lucide-x"
+        variant="ghost"
+        color="neutral"
+        size="xs"
+        class="ml-auto shrink-0"
         @click="cancel"
-      >
-        <UIcon name="i-lucide-x" class="h-3.5 w-3.5" />
-      </button>
+      />
     </div>
 
     <div class="flex items-end gap-2">
@@ -99,13 +117,16 @@ function cancel() {
         rows="1"
         :disabled="disabled"
         :placeholder="disabled ? 'You cannot post in this room' : 'Write a message…'"
-        class="max-h-40 flex-1 resize-none rounded-2xl border border-gray-200 bg-white px-3.5 py-2 text-sm outline-none transition focus:border-primary-400 disabled:opacity-50 dark:border-white/10 dark:bg-gray-800"
+        class="max-h-40 min-h-[2.5rem] flex-1 resize-none rounded-2xl border border-gray-200 bg-white px-3.5 py-2 text-base outline-none transition focus:border-primary-400 disabled:opacity-50 sm:text-sm dark:border-white/10 dark:bg-gray-800"
         @keydown="onKeydown"
       />
       <UButton
         icon="i-lucide-send"
         color="primary"
+        size="lg"
+        class="shrink-0 rounded-full"
         :disabled="disabled || !body.trim()"
+        aria-label="Send"
         @click="submit"
       />
     </div>

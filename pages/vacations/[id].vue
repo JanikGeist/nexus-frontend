@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Proposal, TripDetail } from '~/composables/useVacations'
-import { useVacations, useOriginOverride, netScore, proposalTitle } from '~/composables/useVacations'
+import { useVacations, useOriginOverride, netScore, proposalTitle, tripStatusBadge } from '~/composables/useVacations'
 import { useTripLive, presenceLabel } from '~/composables/useTripLive'
 import { errorMessage } from '~/composables/useSharing'
 
@@ -15,6 +15,7 @@ const { user } = useAuth()
 const {
   getTrip, renameTrip, deleteTrip, unlockTrip,
   deleteProposal, castVote, removeVote,
+  cancelRunoff, castRunoffVote, removeRunoffVote,
 } = useVacations()
 
 const tripId = computed(() => route.params.id as string)
@@ -35,6 +36,7 @@ const proposalOpen = ref(false)
 const settingsOpen = ref(false)
 const accessOpen = ref(false)
 const lockOpen = ref(false)
+const runoffOpen = ref(false)
 const commentsOpen = ref(false)
 const commentProposal = ref<Proposal | null>(null)
 
@@ -120,19 +122,38 @@ watchEffect(() => {
 
 const isOwner = computed(() => trip.value?.myAccess.owner ?? false)
 const locked = computed(() => trip.value?.status === 'LOCKED')
-// Locked trips reject proposals/votes with a 409, so don't offer the controls.
-const canAct = computed(() => (trip.value?.myAccess.write ?? false) && !locked.value)
+const inRunoff = computed(() => trip.value?.status === 'RUNOFF')
+const runoff = computed(() => trip.value?.runoff ?? null)
+// Locked and runoff trips reject proposals/votes with a 409, so don't offer
+// the controls.
+const canAct = computed(() => (trip.value?.myAccess.write ?? false) && trip.value?.status === 'PLANNING')
+const canRunoffVote = computed(() => (trip.value?.myAccess.write ?? false) && inRunoff.value)
+const statusBadge = computed(() => tripStatusBadge(trip.value?.status ?? 'PLANNING'))
 
+const runoffVotes = (p: Proposal) => runoff.value?.tallies?.[p.id]
+
+// With a runoff on record the finalists lead, ordered by their runoff tally
+// wherever this viewer may see it; everything else keeps the up/down order.
 const ranked = computed(() =>
-  [...(trip.value?.proposals ?? [])].sort((a, b) => netScore(b) - netScore(a)),
+  [...(trip.value?.proposals ?? [])].sort((a, b) => {
+    if (runoff.value && a.isFinalist !== b.isFinalist) return a.isFinalist ? -1 : 1
+    const byRunoff = (runoffVotes(b) ?? 0) - (runoffVotes(a) ?? 0)
+    return byRunoff || netScore(b) - netScore(a)
+  }),
 )
+
+function runoffVotersOf(proposal: Proposal): string[] {
+  return (runoff.value?.results ?? [])
+    .filter(r => r.proposalId === proposal.id)
+    .map(r => r.username)
+}
 
 const winner = computed(() =>
   trip.value?.proposals.find(p => p.id === trip.value?.lockedProposalId) ?? null,
 )
 
 function canDeleteProposal(proposal: Proposal): boolean {
-  return !locked.value && (proposal.createdBy === user.value?.idp_id || isOwner.value)
+  return trip.value?.status === 'PLANNING' && (proposal.createdBy === user.value?.idp_id || isOwner.value)
 }
 
 // ── Voting ────────────────────────────────────────────────────────────────────
@@ -164,6 +185,59 @@ async function unvote(proposal: Proposal) {
     busy.value = false
   }
 }
+
+// ── Runoff ────────────────────────────────────────────────────────────────────
+
+async function runoffVote(proposal: Proposal) {
+  busy.value = true
+  try {
+    await castRunoffVote(tripId.value, proposal.id)
+    await load()
+  }
+  catch (err: unknown) {
+    toast.add({ title: 'Vote failed', description: errorMessage(err), color: 'error' })
+  }
+  finally {
+    busy.value = false
+  }
+}
+
+async function runoffUnvote() {
+  busy.value = true
+  try {
+    await removeRunoffVote(tripId.value)
+    await load()
+  }
+  catch (err: unknown) {
+    toast.add({ title: 'Could not remove vote', description: errorMessage(err), color: 'error' })
+  }
+  finally {
+    busy.value = false
+  }
+}
+
+async function handleCancelRunoff() {
+  busy.value = true
+  try {
+    await cancelRunoff(tripId.value)
+    await load()
+    toast.add({ title: 'Runoff cancelled', color: 'success' })
+  }
+  catch (err: unknown) {
+    toast.add({ title: 'Could not cancel the runoff', description: errorMessage(err), color: 'error' })
+  }
+  finally {
+    busy.value = false
+  }
+}
+
+const runoffSummary = computed(() => {
+  const r = runoff.value
+  if (!r) return ''
+  const cast = r.votesCast === 1 ? '1 vote cast' : `${r.votesCast} votes cast`
+  const names = r.voters?.map(v => v.username).join(', ')
+  return names ? `${cast} so far: ${names}.` : `${cast} so far.`
+})
 
 async function removeProposal(proposal: Proposal) {
   busy.value = true
@@ -282,8 +356,8 @@ const ownerMenu = computed(() => [
             <h1 class="text-2xl font-bold truncate">
               {{ trip.name }}
             </h1>
-            <UBadge :color="locked ? 'primary' : 'neutral'" variant="subtle" size="sm">
-              {{ locked ? 'Decided' : 'Planning' }}
+            <UBadge :color="statusBadge.color" variant="subtle" size="sm">
+              {{ statusBadge.label }}
             </UBadge>
           </div>
           <p v-if="trip.maxProposalsPerUser || trip.anonymousVoting" class="text-xs text-gray-500 ml-9">
@@ -304,6 +378,27 @@ const ownerMenu = computed(() => [
             Access
           </UButton>
           <template v-if="isOwner">
+            <UButton
+              v-if="trip.status === 'PLANNING'"
+              icon="i-lucide-swords"
+              variant="ghost"
+              size="sm"
+              :disabled="trip.proposals.length < 2"
+              @click="runoffOpen = true"
+            >
+              Runoff
+            </UButton>
+            <UButton
+              v-if="inRunoff"
+              icon="i-lucide-x"
+              variant="ghost"
+              color="neutral"
+              size="sm"
+              :loading="busy"
+              @click="handleCancelRunoff"
+            >
+              Cancel runoff
+            </UButton>
             <UButton
               v-if="!locked"
               icon="i-lucide-lock"
@@ -330,6 +425,16 @@ const ownerMenu = computed(() => [
           </template>
         </div>
       </div>
+
+      <UAlert
+        v-if="inRunoff && runoff"
+        icon="i-lucide-swords"
+        color="warning"
+        variant="subtle"
+        :title="`Runoff: ${runoff.finalistIds.length} finalists, one vote each`"
+        :description="`${runoffSummary} The result stays hidden until the trip is locked. Comments are still open.`"
+        class="mb-5"
+      />
 
       <UAlert
         v-if="locked && winner"
@@ -398,11 +503,19 @@ const ownerMenu = computed(() => [
               :can-vote="canAct"
               :can-delete="canDeleteProposal(proposal)"
               :is-winner="proposal.id === trip.lockedProposalId"
+              :finalist="proposal.isFinalist"
+              :can-runoff-vote="canRunoffVote && proposal.isFinalist"
+              :runoff-picked="runoff?.myVote === proposal.id"
+              :runoff-votes="proposal.isFinalist ? runoffVotes(proposal) : undefined"
+              :runoff-voters="runoffVotersOf(proposal)"
+              :class="inRunoff && !proposal.isFinalist ? 'opacity-50' : ''"
               :busy="busy"
               :viewer-label="presenceLabel(viewersOf(proposal.id))"
               @select="selectedId = selectedId === proposal.id ? null : proposal.id"
               @vote="vote(proposal, $event)"
               @unvote="unvote(proposal)"
+              @runoff-vote="runoffVote(proposal)"
+              @runoff-unvote="runoffUnvote"
               @comments="openComments(proposal)"
               @remove="removeProposal(proposal)"
             />
@@ -433,7 +546,15 @@ const ownerMenu = computed(() => [
         v-model:open="lockOpen"
         :trip-id="trip.id"
         :proposals="trip.proposals"
+        :runoff="inRunoff ? runoff : null"
         @locked="load"
+      />
+      <VacationsStartRunoffModal
+        v-if="isOwner"
+        v-model:open="runoffOpen"
+        :trip-id="trip.id"
+        :proposals="trip.proposals"
+        @started="load"
       />
       <VacationsCommentThread
         v-model:open="commentsOpen"

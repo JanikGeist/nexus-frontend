@@ -16,7 +16,7 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { PlaceResult, Proposal } from '~/composables/useVacations'
 import type { TripPing } from '~/composables/useTripLive'
-import { netScore, proposalTitle, useMapFollowSelection } from '~/composables/useVacations'
+import { netScore, proposalTitle, useMapBasemap, useMapFollowSelection } from '~/composables/useVacations'
 
 const props = withDefaults(defineProps<{
   proposals?: Proposal[]
@@ -58,6 +58,8 @@ const container = ref<HTMLDivElement | null>(null)
 const tileError = ref(false)
 /** Session-scoped display preference; see useMapFollowSelection(). */
 const followSelection = useMapFollowSelection()
+/** Street map or satellite imagery; persisted, see useMapBasemap(). */
+const basemap = useMapBasemap()
 
 let map: MapLibreMap | null = null
 let markers = new Map<string, Marker>()
@@ -361,6 +363,67 @@ const MAX_CHIPS = 3
 const chipPings = computed(() => offscreenPings.value.slice(0, MAX_CHIPS))
 const extraChips = computed(() => Math.max(0, offscreenPings.value.length - MAX_CHIPS))
 
+// ── Satellite basemap ─────────────────────────────────────────────────────────
+
+const SATELLITE_ID = 'satellite'
+
+/**
+ * Adds the imagery as a raster layer inside the vector style rather than
+ * swapping styles. A setStyle() round trip would throw away the style's roads
+ * and labels, which are exactly what makes imagery readable, and flash the map
+ * blank on every toggle. Markers are DOM overlays, so they are untouched either
+ * way.
+ *
+ * The layer goes in beneath the first road, building or label layer, so it
+ * covers the style's own land, landuse and water fills — nothing to hide there
+ * — while roads, borders and names draw on top of the photo.
+ */
+function addSatelliteLayer() {
+  if (!map || map.getSource(SATELLITE_ID)) return
+  const config = useRuntimeConfig().public
+
+  map.addSource(SATELLITE_ID, {
+    type: 'raster',
+    tiles: [config.mapSatelliteUrl as string],
+    tileSize: 256,
+    maxzoom: 19,
+    attribution: config.mapSatelliteAttribution as string,
+  })
+
+  const beforeId = map.getStyle().layers.find(layer =>
+    layer.type === 'symbol'
+    || ('source-layer' in layer
+      && (layer['source-layer'] === 'transportation' || layer['source-layer'] === 'building')),
+  )?.id
+
+  // Added hidden; applyBasemap() decides. A hidden layer requests no tiles, so
+  // the imagery host is never contacted unless someone switches it on.
+  map.addLayer({
+    id: SATELLITE_ID,
+    type: 'raster',
+    source: SATELLITE_ID,
+    layout: { visibility: 'none' },
+  }, beforeId)
+
+  applyBasemap()
+}
+
+function applyBasemap() {
+  if (!map?.getLayer(SATELLITE_ID)) return
+  const satellite = basemap.value === 'satellite'
+  map.setLayoutProperty(SATELLITE_ID, 'visibility', satellite ? 'visible' : 'none')
+
+  // Building footprints sit above the roads in the style, and flat grey (or
+  // extruded) blocks on top of a photo of the same buildings just hide them.
+  for (const layer of map.getStyle().layers) {
+    if ('source-layer' in layer && layer['source-layer'] === 'building') {
+      map.setLayoutProperty(layer.id, 'visibility', satellite ? 'none' : 'visible')
+    }
+  }
+}
+
+watch(basemap, applyBasemap)
+
 // ── Camera ────────────────────────────────────────────────────────────────────
 
 function fitToProposals() {
@@ -445,10 +508,16 @@ onMounted(() => {
 
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
 
+  // 'style.load' rather than 'load': the layer only needs the style, not the
+  // first batch of vector tiles, so the toggle works as soon as there is a map.
+  map.on('style.load', addSatelliteLayer)
+
   // Tiles come from a host outside the VPS, so treat unreachable as expected,
   // not exceptional: the parent falls back to manual coordinate entry. Only a
   // failure before the style loads is fatal — a single missing tile mid-pan
-  // also fires 'error' and must not blank a working map.
+  // also fires 'error' and must not blank a working map. The satellite layer
+  // is only ever added after the style has loaded, so an unreachable imagery
+  // host lands on the non-fatal side: the photo is missing, the map still works.
   map.on('error', () => {
     if (!map?.isStyleLoaded()) tileError.value = true
   })
@@ -696,13 +765,40 @@ defineExpose({ tileError, flyToPlace })
       </div>
     </div>
 
+    <!-- Basemap toggle, bottom-right with the other map chrome, lifted clear
+         of the compact attribution button in the corner. The icon shows what
+         is on screen now; the filled primary state repeats it, so the toggle
+         still reads if the icon set fails to load. Kept in pick mode: spotting
+         the right building or beach is half of placing a proposal. -->
+    <button
+      v-if="!tileError"
+      type="button"
+      class="absolute bottom-10 right-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-lg shadow ring-1 transition-colors"
+      :class="basemap === 'satellite'
+        ? 'bg-primary-500 text-white ring-primary-500 hover:bg-primary-600'
+        : 'bg-white/90 hover:bg-white ring-gray-200 text-gray-700 dark:bg-gray-900/90 dark:hover:bg-gray-900 dark:ring-gray-700 dark:text-gray-200'"
+      :aria-pressed="basemap === 'satellite'"
+      :aria-label="basemap === 'satellite' ? 'Satellite view on' : 'Satellite view off'"
+      :title="basemap === 'satellite'
+        ? 'Showing satellite imagery. Click for the street map.'
+        : 'Showing the street map. Click for satellite imagery.'"
+      @click="basemap = basemap === 'satellite' ? 'map' : 'satellite'"
+    >
+      <UIcon
+        :name="basemap === 'satellite' ? 'i-lucide-satellite' : 'i-lucide-map'"
+        class="w-4.5 h-4.5"
+      />
+    </button>
+
     <!-- Off-screen pings. A ping deliberately never moves anyone's camera, so
          one that landed outside the view says who and roughly which way, and
          leaves the decision to look to the reader. Sized for a thumb: these are
-         the one control on the map that appears without being asked for. -->
+         the one control on the map that appears without being asked for. The
+         row stops 3.5rem short of either edge so, centred, it can never run
+         under the basemap toggle in the bottom-right corner. -->
     <div
       v-if="!tileError && chipPings.length"
-      class="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex max-w-[92%] flex-wrap justify-center gap-1.5"
+      class="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex max-w-[calc(100%-7rem)] flex-wrap justify-center gap-1.5"
     >
       <button
         v-for="ping in chipPings"

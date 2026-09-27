@@ -355,7 +355,44 @@ export function useMapFollowSelection() {
   return follow
 }
 
-const ORIGIN_OVERRIDE_STORAGE_PREFIX = 'nexus-vacations-origin-override:'
+export type MapBasemap = 'map' | 'satellite'
+
+const BASEMAP_KEY = 'nexus-vacations-basemap'
+let basemapWatcherArmed = false
+
+/**
+ * Street map or satellite imagery for the trip map.
+ *
+ * Unlike following, this is a lasting taste rather than a per-session mood, so
+ * it lives in localStorage. Storage can be unavailable (private windows,
+ * blocked site data), hence the try/catch: the map then just opens on the
+ * street map and the toggle still works for the visit.
+ */
+export function useMapBasemap() {
+  const basemap = useState<MapBasemap>('vacations-basemap', () => {
+    if (import.meta.client) {
+      try {
+        if (localStorage.getItem(BASEMAP_KEY) === 'satellite') return 'satellite'
+      }
+      catch { /* storage unavailable — fall through to the default */ }
+    }
+    return 'map'
+  })
+
+  if (import.meta.client && !basemapWatcherArmed) {
+    basemapWatcherArmed = true
+    watch(basemap, (v) => {
+      try {
+        localStorage.setItem(BASEMAP_KEY, v)
+      }
+      catch { /* not persisted; the choice still holds for this visit */ }
+    })
+  }
+
+  return basemap
+}
+
+const ORIGIN_OVERRIDE_STORAGE_PREFIX ='nexus-vacations-origin-override:'
 const originOverrideWatchersArmed = new Set<string>()
 
 /**

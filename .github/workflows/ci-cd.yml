@@ -73,6 +73,8 @@ jobs:
     name: Deploy
     needs: build-image
     runs-on: ubuntu-latest
+    permissions:
+      packages: read
     steps:
       - name: Deploy to VPS
         uses: appleboy/ssh-action@v1
@@ -86,6 +88,8 @@ jobs:
             cd ${{ secrets.VPS_DEPLOY_PATH }}
             git fetch --tags origin
             git checkout ${{ github.ref_name }}
+            trap 'docker logout ghcr.io' EXIT
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
             OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
             export FRONTEND_IMAGE=ghcr.io/${OWNER}/nexus-frontend:${{ needs.build-image.outputs.version }}
             docker compose -f compose.yaml -f compose.prod.yaml pull nexus-frontend

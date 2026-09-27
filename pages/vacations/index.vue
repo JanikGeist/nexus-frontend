@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Trip } from '~/composables/useVacations'
-import { useVacations, proposalTitle } from '~/composables/useVacations'
+import { useVacations, proposalTitle, tripStatusBadge } from '~/composables/useVacations'
 import { errorMessage } from '~/composables/useSharing'
 
 const { fetchTrips, createTrip } = useVacations()
@@ -101,11 +101,11 @@ function isOwner(trip: Trip): boolean {
                 {{ trip.name }}
               </h2>
               <UBadge
-                :color="trip.status === 'LOCKED' ? 'primary' : 'neutral'"
+                :color="tripStatusBadge(trip.status).color"
                 variant="subtle"
                 size="xs"
               >
-                {{ trip.status === 'LOCKED' ? 'Decided' : 'Planning' }}
+                {{ tripStatusBadge(trip.status).label }}
               </UBadge>
             </div>
           </template>

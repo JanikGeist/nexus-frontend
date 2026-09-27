@@ -323,6 +323,9 @@ const DOMAIN_EVENTS = [
   'trip.settings.changed',
   'trip.locked',
   'trip.unlocked',
+  'runoff.started',
+  'runoff.cancelled',
+  'runoff.vote.changed',
   'trip.deleted',
   'access.changed',
 ]

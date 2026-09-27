@@ -12,12 +12,24 @@ const props = defineProps<{
   busy?: boolean
   /** Other members currently looking at this proposal, already formatted. */
   viewerLabel?: string
+  /** This proposal is a finalist in the trip's runoff (running or decided). */
+  finalist?: boolean
+  /** The viewer may cast a runoff vote right now. */
+  canRunoffVote?: boolean
+  /** The viewer's runoff vote is on this proposal. */
+  runoffPicked?: boolean
+  /** Runoff votes for this finalist; undefined while the tally is hidden. */
+  runoffVotes?: number
+  /** Who picked this finalist — only once decided, and never when anonymous. */
+  runoffVoters?: string[]
 }>()
 
 const emit = defineEmits<{
   select: []
   vote: [value: 'up' | 'down']
   unvote: []
+  'runoff-vote': []
+  'runoff-unvote': []
   comments: []
   remove: []
 }>()
@@ -98,6 +110,18 @@ function onVote(value: 'up' | 'down') {
           <UBadge v-if="isWinner" color="primary" size="xs" variant="subtle">
             Chosen
           </UBadge>
+          <UBadge v-else-if="finalist" color="warning" size="xs" variant="subtle">
+            Finalist
+          </UBadge>
+          <UBadge
+            v-if="runoffVotes !== undefined"
+            color="warning"
+            size="xs"
+            variant="outline"
+            class="tabular-nums"
+          >
+            {{ runoffVotes }} runoff vote{{ runoffVotes === 1 ? '' : 's' }}
+          </UBadge>
           <UTooltip v-if="viewerLabel" :text="`${viewerLabel} looking at this`">
             <UIcon name="i-lucide-eye" class="w-3.5 h-3.5 text-primary-500 flex-shrink-0" />
           </UTooltip>
@@ -149,6 +173,33 @@ function onVote(value: 'up' | 'down') {
           Check flights
           <UIcon name="i-lucide-external-link" class="w-3 h-3" />
         </a>
+
+        <!-- The one vote a member gets in a runoff. Picking it again takes it
+             back; picking another finalist moves it there. -->
+        <div v-if="canRunoffVote" class="mt-2" @click.stop>
+          <UButton
+            :icon="runoffPicked ? 'i-lucide-check' : 'i-lucide-vote'"
+            :color="runoffPicked ? 'warning' : 'neutral'"
+            :variant="runoffPicked ? 'solid' : 'outline'"
+            size="xs"
+            :disabled="busy"
+            @click="runoffPicked ? emit('runoff-unvote') : emit('runoff-vote')"
+          >
+            {{ runoffPicked ? 'Your pick' : 'Vote for this' }}
+          </UButton>
+        </div>
+
+        <div v-if="runoffVoters?.length" class="flex flex-wrap gap-1 mt-2">
+          <UBadge
+            v-for="name in runoffVoters"
+            :key="name"
+            size="xs"
+            variant="subtle"
+            color="warning"
+          >
+            {{ name }}
+          </UBadge>
+        </div>
 
         <!-- Comments get their own row and a real button shape: a bordered pill
              with a full-size tap target, so it reads as something you press.

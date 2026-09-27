@@ -6,7 +6,7 @@
 // createShare() call (see composables/useSharing.ts); this service only reads
 // the resulting roster back via /access.
 
-export type TripStatus = 'PLANNING' | 'LOCKED'
+export type TripStatus = 'PLANNING' | 'RUNOFF' | 'LOCKED'
 export type VoteValue = 'UP' | 'DOWN'
 
 /** An ISO 3166-1 alpha-2 country, resolved to its name — used both for a
@@ -76,6 +76,8 @@ export interface Proposal {
   downvotes: number
   myVote: VoteValue | null
   commentCount: number
+  /** Picked by the owner for the trip's runoff; stays set once locked. */
+  isFinalist: boolean
   destination: DestinationInfo
   /** Absent when the trip has anonymousVoting on — the API omits it entirely. */
   voters?: Voter[]
@@ -112,9 +114,28 @@ export interface TripAccess {
   write: boolean
 }
 
+/**
+ * The runoff as this viewer is allowed to see it. The API decides what is
+ * hidden: `tallies` is null for members until the trip is locked, and
+ * `voters`/`results` are absent under anonymousVoting.
+ */
+export interface TripRunoff {
+  finalistIds: string[]
+  votesCast: number
+  /** The finalist this viewer picked. */
+  myVote: string | null
+  tallies: Record<string, number> | null
+  /** Who has voted, not for what. */
+  voters?: { userId: string, username: string }[]
+  /** Who voted for what — only once the trip is locked. */
+  results?: { userId: string, username: string, proposalId: string }[]
+}
+
 export interface TripDetail extends Trip {
   myAccess: TripAccess
   proposals: Proposal[]
+  /** Null unless the trip is in a runoff, or was locked out of one. */
+  runoff: TripRunoff | null
   /** The trip's stored departure country (owner-set), independent of any
    *  ?origin= override used to fetch this response. */
   originCountry: CountryOption | null
@@ -227,6 +248,17 @@ export function useVacations() {
   const unlockTrip = (id: string) =>
     $fetch<Trip>(`/api/vacations/${id}/unlock`, { method: 'POST' })
 
+  // ── Runoff ──────────────────────────────────────────────────────────────────
+  // One vote per member among the finalists; re-voting moves it.
+  const startRunoff = (id: string, proposalIds: string[]) =>
+    $fetch<Trip>(`/api/vacations/${id}/runoff`, { method: 'POST', body: { proposalIds } })
+  const cancelRunoff = (id: string) =>
+    $fetch(`/api/vacations/${id}/runoff`, { method: 'DELETE' })
+  const castRunoffVote = (id: string, proposalId: string) =>
+    $fetch(`/api/vacations/${id}/runoff/vote`, { method: 'PUT', body: { proposalId } })
+  const removeRunoffVote = (id: string) =>
+    $fetch(`/api/vacations/${id}/runoff/vote`, { method: 'DELETE' })
+
   // ── Proposals ───────────────────────────────────────────────────────────────
   const createProposal = (tripId: string, dto: CreateProposalDto) =>
     $fetch<Proposal>(`/api/vacations/${tripId}/proposals`, { method: 'POST', body: dto })
@@ -274,6 +306,10 @@ export function useVacations() {
     updateSettings,
     lockTrip,
     unlockTrip,
+    startRunoff,
+    cancelRunoff,
+    castRunoffVote,
+    removeRunoffVote,
     createProposal,
     deleteProposal,
     castVote,
@@ -370,6 +406,13 @@ export function proposalTitle(
   proposal: Pick<Proposal, 'label' | 'lat' | 'lng'>,
 ): string {
   return proposal.label || formatCoords(proposal.lat, proposal.lng)
+}
+
+/** The badge a trip wears in the list and on its own page. */
+export function tripStatusBadge(status: TripStatus): { label: string, color: 'primary' | 'warning' | 'neutral' } {
+  if (status === 'LOCKED') return { label: 'Decided', color: 'primary' }
+  if (status === 'RUNOFF') return { label: 'Runoff', color: 'warning' }
+  return { label: 'Planning', color: 'neutral' }
 }
 
 export function netScore(proposal: Proposal): number {

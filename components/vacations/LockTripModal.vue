@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Proposal } from '~/composables/useVacations'
+import type { Proposal, TripRunoff } from '~/composables/useVacations'
 import { useVacations, netScore, proposalTitle } from '~/composables/useVacations'
 import { errorMessage } from '~/composables/useSharing'
 
@@ -7,6 +7,8 @@ const props = defineProps<{
   open: boolean
   tripId: string
   proposals: Proposal[]
+  /** Set while a runoff is running: only its finalists can be locked in. */
+  runoff?: TripRunoff | null
 }>()
 
 const emit = defineEmits<{
@@ -20,11 +22,18 @@ const toast = useToast()
 const chosenId = ref<string | null>(null)
 const saving = ref(false)
 
+const runoffVotes = (p: Proposal) => props.runoff?.tallies?.[p.id] ?? 0
+
 // Ranked so the group's favourite is the obvious default, but the owner has
-// the final say — they can pick any proposal.
-const ranked = computed(() =>
-  [...props.proposals].sort((a, b) => netScore(b) - netScore(a)),
-)
+// the final say — they can pick any proposal, or any finalist in a runoff.
+const ranked = computed(() => {
+  if (props.runoff) {
+    return props.proposals
+      .filter(p => p.isFinalist)
+      .sort((a, b) => runoffVotes(b) - runoffVotes(a) || netScore(b) - netScore(a))
+  }
+  return [...props.proposals].sort((a, b) => netScore(b) - netScore(a))
+})
 
 watch(() => props.open, (open) => {
   if (open) chosenId.value = ranked.value[0]?.id ?? null
@@ -80,12 +89,15 @@ async function confirm() {
             <p class="text-sm font-medium truncate">
               {{ proposalTitle(proposal) }}
             </p>
-            <p class="text-xs text-gray-500">
+            <p v-if="runoff" class="text-xs text-gray-500">
+              {{ runoffVotes(proposal) }} runoff vote{{ runoffVotes(proposal) === 1 ? '' : 's' }}
+            </p>
+            <p v-else class="text-xs text-gray-500">
               {{ proposal.upvotes }} up · {{ proposal.downvotes }} down
             </p>
           </div>
-          <UBadge v-if="i === 0" size="xs" variant="subtle">
-            Most votes
+          <UBadge v-if="i === 0 && (!runoff || runoffVotes(proposal) > 0)" size="xs" variant="subtle">
+            {{ runoff ? 'Runoff leader' : 'Most votes' }}
           </UBadge>
         </button>
       </div>

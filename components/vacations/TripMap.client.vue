@@ -708,10 +708,8 @@ defineExpose({ tileError, flyToPlace })
 
     <!-- Search box, then the map controls. Hidden wholesale on a tile error:
          there is no basemap to fly, and the parent's manual coordinate inputs
-         are the fallback there. Ping and the selection controls are only
-         meaningful where there is a selection to follow, so they drop out in
-         pick mode; the satellite toggle stays, since spotting the right
-         building or beach is half of placing a proposal. State is
+         are the fallback there. The controls are only meaningful where there is
+         a selection to follow, so they alone drop out in pick mode. State is
          shown with plain elements rather than icons so the controls still read
          correctly if the icon set fails to load. -->
     <!-- right-14 on phones so the full-width search field stops short of the
@@ -719,27 +717,9 @@ defineExpose({ tileError, flyToPlace })
     <div v-if="!tileError" class="absolute top-3 left-3 right-14 sm:right-auto z-10 flex flex-col items-start gap-2">
       <VacationsMapSearch @pick="onSearchPick" />
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div v-if="!pickMode" class="flex flex-wrap items-center gap-2">
         <button
-          type="button"
-          class="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium shadow ring-1 transition-colors bg-white/90 hover:bg-white ring-gray-200 dark:bg-gray-900/90 dark:hover:bg-gray-900 dark:ring-gray-700"
-          :aria-pressed="basemap === 'satellite'"
-          :title="basemap === 'satellite'
-            ? 'Showing satellite imagery. Click for the street map.'
-            : 'Showing the street map. Click for satellite imagery.'"
-          @click="basemap = basemap === 'satellite' ? 'map' : 'satellite'"
-        >
-          <span
-            class="w-3 h-3 rounded-full border-2 flex-shrink-0 transition-colors"
-            :class="basemap === 'satellite'
-              ? 'bg-primary-500 border-primary-500'
-              : 'border-gray-400 dark:border-gray-500'"
-          />
-          Satellite
-        </button>
-
-        <button
-          v-if="canPing && !pickMode"
+          v-if="canPing"
           type="button"
           class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium shadow ring-1 transition-colors"
           :class="pingArmed
@@ -754,7 +734,7 @@ defineExpose({ tileError, flyToPlace })
         </button>
 
         <button
-          v-if="!pickMode && proposals.length > 0"
+          v-if="proposals.length > 0"
           type="button"
           class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium shadow ring-1 transition-colors bg-white/90 hover:bg-white ring-gray-200 dark:bg-gray-900/90 dark:hover:bg-gray-900 dark:ring-gray-700"
           :title="selectedId
@@ -766,7 +746,6 @@ defineExpose({ tileError, flyToPlace })
         </button>
 
         <button
-          v-if="!pickMode"
           type="button"
           class="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium shadow ring-1 transition-colors bg-white/90 hover:bg-white ring-gray-200 dark:bg-gray-900/90 dark:hover:bg-gray-900 dark:ring-gray-700"
           :aria-pressed="followSelection"
@@ -786,13 +765,40 @@ defineExpose({ tileError, flyToPlace })
       </div>
     </div>
 
+    <!-- Basemap toggle, bottom-right with the other map chrome, lifted clear
+         of the compact attribution button in the corner. The icon shows what
+         is on screen now; the filled primary state repeats it, so the toggle
+         still reads if the icon set fails to load. Kept in pick mode: spotting
+         the right building or beach is half of placing a proposal. -->
+    <button
+      v-if="!tileError"
+      type="button"
+      class="absolute bottom-10 right-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-lg shadow ring-1 transition-colors"
+      :class="basemap === 'satellite'
+        ? 'bg-primary-500 text-white ring-primary-500 hover:bg-primary-600'
+        : 'bg-white/90 hover:bg-white ring-gray-200 text-gray-700 dark:bg-gray-900/90 dark:hover:bg-gray-900 dark:ring-gray-700 dark:text-gray-200'"
+      :aria-pressed="basemap === 'satellite'"
+      :aria-label="basemap === 'satellite' ? 'Satellite view on' : 'Satellite view off'"
+      :title="basemap === 'satellite'
+        ? 'Showing satellite imagery. Click for the street map.'
+        : 'Showing the street map. Click for satellite imagery.'"
+      @click="basemap = basemap === 'satellite' ? 'map' : 'satellite'"
+    >
+      <UIcon
+        :name="basemap === 'satellite' ? 'i-lucide-satellite' : 'i-lucide-map'"
+        class="w-4.5 h-4.5"
+      />
+    </button>
+
     <!-- Off-screen pings. A ping deliberately never moves anyone's camera, so
          one that landed outside the view says who and roughly which way, and
          leaves the decision to look to the reader. Sized for a thumb: these are
-         the one control on the map that appears without being asked for. -->
+         the one control on the map that appears without being asked for. The
+         row stops 3.5rem short of either edge so, centred, it can never run
+         under the basemap toggle in the bottom-right corner. -->
     <div
       v-if="!tileError && chipPings.length"
-      class="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex max-w-[92%] flex-wrap justify-center gap-1.5"
+      class="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex max-w-[calc(100%-7rem)] flex-wrap justify-center gap-1.5"
     >
       <button
         v-for="ping in chipPings"

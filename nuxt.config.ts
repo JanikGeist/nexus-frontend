@@ -18,14 +18,24 @@ export default defineNuxtConfig({
       // logout (chained after /oauth2/sign_out). Override in production:
       // NUXT_PUBLIC_OIDC_LOGOUT_URL=https://auth.nexusofconstructs.de/realms/nexus/protocol/openid-connect/logout
       oidcLogoutUrl: 'http://keycloak.localhost/realms/nexus/protocol/openid-connect/logout',
-      // MapLibre vector-tile style for the vacations trip map. This is the only
-      // asset in the stack the browser fetches from outside the VPS — the tile
-      // host sees roughly which area is being viewed (a bbox, not who or why).
+      // MapLibre vector-tile style for the vacations trip map. This and the
+      // satellite imagery below are the only assets in the stack the browser
+      // fetches from outside the VPS — the tile host sees roughly which area is
+      // being viewed (a bbox, not who or why).
       // Default is OpenFreeMap: free, no API key, no rate limit, and the same
       // open-source stack you would self-host. To keep tiles in-house, point
       // this at your own PMTiles/style URL — no component code changes:
       // NUXT_PUBLIC_MAP_STYLE_URL=https://nexusofconstructs.de/tiles/style.json
       mapStyleUrl: 'https://tiles.openfreemap.org/styles/liberty',
+      // Raster imagery for the trip map's Satellite toggle, drawn beneath the
+      // vector style's roads and labels. It is a second external host, and it
+      // is only contacted while someone has Satellite switched on. Esri World
+      // Imagery needs no key; attribution is required and set below. Note the
+      // {y}/{x} order. To swap providers (e.g. MapTiler with an origin-restricted key):
+      // NUXT_PUBLIC_MAP_SATELLITE_URL=https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=...
+      // NUXT_PUBLIC_MAP_SATELLITE_ATTRIBUTION=© MapTiler © OpenStreetMap contributors
+      mapSatelliteUrl: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      mapSatelliteAttribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
     },
   },
 

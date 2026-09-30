@@ -23,7 +23,6 @@ function onBellOpen(open: boolean) {
 const navLinks = [
   { label: 'Dashboard', to: '/', icon: 'i-lucide-layout-dashboard' },
   { label: 'Files', to: '/files', icon: 'i-lucide-folder' },
-  { label: 'Plants', to: '/plants', icon: 'i-lucide-sprout' },
   { label: 'Todos', to: '/todos', icon: 'i-lucide-list-checks' },
   { label: 'Vacations', to: '/vacations', icon: 'i-lucide-palmtree' },
   { label: 'Chat', to: '/chat', icon: 'i-lucide-message-circle' },

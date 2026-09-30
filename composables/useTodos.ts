@@ -1,5 +1,5 @@
 // Data layer for the nexus-todos service (/api/todos/*).
-// Thin $fetch wrappers, same-origin cookie auth (no tokens) — mirrors usePlants.ts.
+// Thin $fetch wrappers, same-origin cookie auth (no tokens).
 // Dates on the wire are date-only "YYYY-MM-DD" strings (see utils/todoDate.ts).
 
 export interface Label {

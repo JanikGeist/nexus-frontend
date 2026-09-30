@@ -86,9 +86,9 @@ function clearStaged() {
 }
 
 /**
- * Uploads straight to nexus-files in the user's own session, exactly as the
- * plant photo uploader does, and keeps only the returned id. nexus-vacations
- * re-checks that the id belongs to us before it accepts the comment.
+ * Uploads straight to nexus-files in the user's own session and keeps only
+ * the returned id. nexus-vacations re-checks that the id belongs to us before
+ * it accepts the comment.
  */
 async function stagePhotos(event: Event) {
   const input = event.target as HTMLInputElement

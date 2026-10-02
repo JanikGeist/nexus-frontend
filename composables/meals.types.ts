@@ -220,3 +220,24 @@ export interface UpdateEntryDto {
 export const MAX_PORTIONS = 20
 export const ONE_OFF_NAME_MAX_LENGTH = 120
 export const ONE_OFF_KCAL_MAX = 10000
+
+export interface Suggestion {
+  recipeId: string
+  title: string
+  kcalPerPortion: number
+  /** Proposed whole portions, 1–3. */
+  portions: number
+  kcal: number
+  deviation: number
+  /** Within 90–110 % of the target. */
+  inBand: boolean
+  plannedThisWeek: number
+}
+
+export interface SuggestionList {
+  /** What this meal can still take. */
+  targetKcal: number
+  dayRemainingKcal: number
+  reservedKcal: number
+  items: Suggestion[]
+}

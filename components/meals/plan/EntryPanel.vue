@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // Adds to a meal on a day (a recipe with portions, or a one-off item), or
-// edits an existing entry. Slide-over on desktop, full width on phones.
+// edits an existing entry. Suggestions rank the user's recipes by how well
+// 1–3 portions fit what this meal can still take. Slide-over on desktop, full width on phones.
 // `resolveSlot` materializes the week first when needed and returns the
 // week slot's id for a slot index.
-import type { PlanEntry, RecipeSummary, WeekPlan } from '~/composables/meals.types'
+import type { PlanEntry, RecipeSummary, SuggestionList, WeekPlan } from '~/composables/meals.types'
 import { MAX_PORTIONS, ONE_OFF_KCAL_MAX, ONE_OFF_NAME_MAX_LENGTH } from '~/composables/meals.types'
 import { extractMessage } from '~/composables/useTodos'
 import { DAY_NAMES, shortDate } from '~/utils/isoWeek'
@@ -20,7 +21,7 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: [] }>()
 
-const { listRecipes, createEntry, updateEntry, deleteEntry } = useMeals()
+const { listRecipes, getSuggestions, createEntry, updateEntry, deleteEntry } = useMeals()
 const toast = useToast()
 
 const slot = computed(() => props.week.slots[props.slotIndex])
@@ -29,10 +30,31 @@ const dayCell = computed(() => props.week.totals.days[props.day - 1])
 const dayRemaining = computed(() => dayCell.value ? dayCell.value.target - dayCell.value.kcal : 0)
 
 const tabs = [
+  { label: 'Suggestions', value: 'suggestions', icon: 'i-lucide-sparkles' },
   { label: 'All recipes', value: 'recipes', icon: 'i-lucide-book-open' },
   { label: 'One-off', value: 'oneoff', icon: 'i-lucide-sticky-note' },
 ]
-const tab = ref('recipes')
+const tab = ref('suggestions')
+
+// ── Suggestions ──────────────────────────────────────────────────────────────
+const suggestions = ref<SuggestionList | null>(null)
+const suggesting = ref(false)
+/** Portions per suggested recipe, prefilled with the proposal. */
+const suggestedPortions = reactive<Record<string, number>>({})
+
+async function loadSuggestions() {
+  suggestions.value = null
+  suggesting.value = true
+  try {
+    const list = await getSuggestions(props.week.isoYear, props.week.isoWeek, props.day, props.slotIndex)
+    for (const s of list.items) suggestedPortions[s.recipeId] = s.portions
+    suggestions.value = list
+  } catch (err: unknown) {
+    toast.add({ title: 'Could not load suggestions', description: extractMessage(err), color: 'error' })
+  } finally {
+    suggesting.value = false
+  }
+}
 
 // ── Recipes ──────────────────────────────────────────────────────────────────
 const q = ref('')
@@ -82,10 +104,11 @@ watch(open, (isOpen) => {
     editName.value = props.entry.title
     editKcal.value = props.entry.kcal
   } else {
-    tab.value = 'recipes'
+    tab.value = 'suggestions'
     q.value = ''
     oneOffName.value = ''
     oneOffKcal.value = null
+    loadSuggestions()
     search()
   }
 }, { immediate: true })
@@ -105,10 +128,10 @@ async function run(action: () => Promise<unknown>, failTitle: string) {
   }
 }
 
-function addRecipe(r: RecipeSummary) {
+function addRecipe(recipeId: string, count: number) {
   return run(async () => {
     const weekSlotId = await props.resolveSlot(props.slotIndex)
-    await createEntry({ weekSlotId, day: props.day, recipeId: r.id, portions: portions[r.id] ?? 1 })
+    await createEntry({ weekSlotId, day: props.day, recipeId, portions: count })
   }, 'Could not add the recipe')
 }
 
@@ -196,9 +219,50 @@ const title = computed(() => {
 
       <!-- Add -->
       <div v-else>
-        <UTabs v-model="tab" :items="tabs" :content="false" class="mb-4" />
+        <UTabs v-model="tab" :items="tabs" :content="false" class="mb-4" :ui="{ leadingIcon: 'hidden sm:inline-flex' }" />
 
-        <div v-if="tab === 'recipes'" data-tab-recipes>
+        <div v-if="tab === 'suggestions'" data-tab-suggestions>
+          <div v-if="suggesting" class="flex justify-center py-6">
+            <UIcon name="i-lucide-loader-circle" class="animate-spin text-xl text-gray-400" />
+          </div>
+          <template v-else-if="suggestions">
+            <p class="text-sm mb-3" data-suggestion-target>
+              Aims at <strong class="tabular-nums">{{ formatKcal(suggestions.targetKcal) }} kcal</strong>
+              <span v-if="suggestions.reservedKcal > 0" class="text-gray-500">
+                · keeps {{ formatKcal(suggestions.reservedKcal) }} kcal for the day's other meals
+              </span>
+            </p>
+            <p v-if="suggestions.items.length === 0" class="text-sm text-gray-500 py-4 text-center">
+              No recipes with kcal yet. Add one to get suggestions.
+            </p>
+            <ul v-else class="divide-y divide-gray-100 dark:divide-gray-800">
+              <li v-for="s in suggestions.items" :key="s.recipeId" class="py-2.5 flex items-center gap-2" data-suggestion>
+                <div class="flex-1 min-w-0">
+                  <p class="font-medium truncate">
+                    {{ s.title }}
+                  </p>
+                  <p class="text-xs text-gray-500 tabular-nums">
+                    {{ suggestedPortions[s.recipeId] }} × {{ formatKcal(s.kcalPerPortion) }} = <strong>{{ formatKcal((suggestedPortions[s.recipeId] ?? 1) * s.kcalPerPortion) }} kcal</strong>
+                  </p>
+                  <div v-if="s.inBand || s.plannedThisWeek > 0" class="flex flex-wrap gap-1 mt-1">
+                    <span v-if="s.inBand" class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-300" data-in-band>
+                      <UIcon name="i-lucide-check" class="w-3 h-3" />Fits
+                    </span>
+                    <span v-if="s.plannedThisWeek > 0" class="rounded px-1.5 py-0.5 text-[11px] bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300" data-planned-badge>
+                      Planned {{ s.plannedThisWeek }}× this week
+                    </span>
+                  </div>
+                </div>
+                <UInputNumber v-model="suggestedPortions[s.recipeId]" :min="1" :max="MAX_PORTIONS" :step="1" size="sm" class="w-24" :aria-label="`Portions of ${s.title}`" />
+                <UButton size="sm" :loading="busy" :aria-label="`Add ${s.title}`" @click="addRecipe(s.recipeId, suggestedPortions[s.recipeId] ?? s.portions)">
+                  Add
+                </UButton>
+              </li>
+            </ul>
+          </template>
+        </div>
+
+        <div v-else-if="tab === 'recipes'" data-tab-recipes>
           <UInput v-model="q" icon="i-lucide-search" placeholder="Search your recipes" class="w-full mb-3" autofocus aria-label="Search recipes" />
           <div v-if="searching && recipes.length === 0" class="flex justify-center py-6">
             <UIcon name="i-lucide-loader-circle" class="animate-spin text-xl text-gray-400" />
@@ -217,7 +281,7 @@ const title = computed(() => {
                 </p>
               </div>
               <UInputNumber v-model="portions[r.id]" :min="1" :max="MAX_PORTIONS" :step="1" size="sm" class="w-24" :aria-label="`Portions of ${r.title}`" />
-              <UButton size="sm" :loading="busy" :aria-label="`Add ${r.title}`" @click="addRecipe(r)">
+              <UButton size="sm" :loading="busy" :aria-label="`Add ${r.title}`" @click="addRecipe(r.id, portions[r.id] ?? 1)">
                 Add
               </UButton>
             </li>

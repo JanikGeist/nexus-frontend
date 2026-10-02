@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // "Add to shopping list" from the week plan: pick days, see the recipes
 // planned in them with their planned portions, change the portions per
-// recipe (more = cook the whole pot, 0 = leftovers), and add. Recipes that
+// recipe (more = cook the whole pot, 0 = leftovers), and add. One-offs go on
+// the list as custom items ("Apple (2×)"). Recipes that
 // were all added before start unchecked with a note; they can be ticked on
 // purpose. The plan view itself shows no marker (decided 2026-10-02).
-import type { PlanCandidate, WeekPlan } from '~/composables/meals.types'
+import type { PlanCandidate, PlanOneOffCandidate, WeekPlan } from '~/composables/meals.types'
 import { MAX_SHOPPING_PORTIONS } from '~/composables/meals.types'
 import { extractMessage } from '~/composables/useTodos'
 import { DAY_SHORT } from '~/utils/isoWeek'
@@ -17,21 +18,23 @@ const toast = useToast()
 
 const days = ref<number[]>([])
 const recipes = ref<PlanCandidate[]>([])
-const oneOffCount = ref(0)
+const oneOffs = ref<PlanOneOffCandidate[]>([])
+/** One-offs chosen to add, by name. */
+const oneOffInclude = ref<Record<string, boolean>>({})
 const loading = ref(false)
 const busy = ref(false)
 
 interface Row { include: boolean, portions: number }
 const rows = ref<Record<string, Row>>({})
 
-const allAdded = (c: PlanCandidate) => c.entryIds.length > 0 && c.alreadyAddedEntryIds.length === c.entryIds.length
+const allAdded = (c: PlanCandidate | PlanOneOffCandidate) => c.entryIds.length > 0 && c.alreadyAddedEntryIds.length === c.entryIds.length
 
 let seq = 0
 async function load() {
   const mine = ++seq
   if (days.value.length === 0) {
     recipes.value = []
-    oneOffCount.value = 0
+    oneOffs.value = []
     return
   }
   loading.value = true
@@ -41,8 +44,9 @@ async function load() {
     for (const r of c.recipes) {
       rows.value[r.recipeId] ??= { include: !allAdded(r), portions: r.plannedPortions }
     }
+    for (const o of c.oneOffs) oneOffInclude.value[o.name] ??= !allAdded(o)
     recipes.value = c.recipes
-    oneOffCount.value = c.oneOffCount
+    oneOffs.value = c.oneOffs
   } catch (err: unknown) {
     toast.add({ title: 'Could not load the planned meals', description: extractMessage(err), color: 'error' })
   } finally {
@@ -59,8 +63,9 @@ watch(open, (o) => {
   fullscreen.value = window.matchMedia('(max-width: 639px)').matches
   // Start fresh: an old list must never render against the cleared rows.
   rows.value = {}
+  oneOffInclude.value = {}
   recipes.value = []
-  oneOffCount.value = 0
+  oneOffs.value = []
   const todayIndex = props.week.days.indexOf(props.today)
   days.value = [1, 2, 3, 4, 5, 6, 7].filter((d) => todayIndex < 0 || d > todayIndex)
   load()
@@ -77,22 +82,25 @@ const shown = computed(() => recipes.value.flatMap((r) => {
   return row ? [{ r, row }] : []
 }))
 const chosen = computed(() => shown.value.filter((x) => x.row.include).map((x) => x.r))
+const chosenOneOffs = computed(() => oneOffs.value.filter((o) => oneOffInclude.value[o.name]))
+const chosenCount = computed(() => chosen.value.length + chosenOneOffs.value.length)
 
 const itemsLabel = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`
 
+/** Merged contributions raise amounts of lines already on the list; say so. */
 function resultText(added: number, merged: number): string {
   if (added === 0 && merged === 0) return 'Nothing to buy; the meals count as added.'
   if (merged === 0) return `${itemsLabel(added)} added.`
-  if (added === 0) return `${itemsLabel(merged)} merged with what was already there.`
-  return `${itemsLabel(added)} added, ${merged} merged with what was already there.`
+  if (added === 0) return `Amounts of ${itemsLabel(merged)} on the list went up.`
+  return `${itemsLabel(added)} added; amounts of ${merged} more on the list went up.`
 }
 
 async function confirm() {
-  if (chosen.value.length === 0) return
+  if (chosenCount.value === 0) return
   busy.value = true
   try {
     const { linesAdded, linesMerged } = await addFromPlan(
-      chosen.value.flatMap((r) => r.entryIds),
+      [...chosen.value.flatMap((r) => r.entryIds), ...chosenOneOffs.value.flatMap((o) => o.entryIds)],
       chosen.value.map((r) => ({ recipeId: r.recipeId, portions: rows.value[r.recipeId]!.portions })),
     )
     open.value = false
@@ -142,10 +150,10 @@ async function confirm() {
       <p v-else-if="days.length === 0" class="text-sm text-gray-500 py-4 text-center">
         Pick at least one day.
       </p>
-      <p v-else-if="recipes.length === 0" class="text-sm text-gray-500 py-4 text-center" data-no-recipes>
-        No recipes planned on these days.
+      <p v-else-if="recipes.length === 0 && oneOffs.length === 0" class="text-sm text-gray-500 py-4 text-center" data-no-recipes>
+        Nothing planned on these days.
       </p>
-      <ul v-else class="divide-y divide-gray-100 dark:divide-gray-800" data-candidates>
+      <ul v-if="shown.length > 0" class="divide-y divide-gray-100 dark:divide-gray-800" data-candidates>
         <li v-for="{ r, row } in shown" :key="r.recipeId" class="py-2.5 flex items-center gap-3" data-candidate>
           <UCheckbox v-model="row.include" :aria-label="`Add ${r.title}`" />
           <div class="flex-1 min-w-0" :class="{ 'opacity-60': !row.include }">
@@ -171,17 +179,35 @@ async function confirm() {
           />
         </li>
       </ul>
-      <p v-if="oneOffCount > 0" class="text-xs text-gray-500 mt-3" data-one-offs>
-        {{ oneOffCount }} one-off {{ oneOffCount === 1 ? 'item isn’t' : 'items aren’t' }} added; they have no ingredients.
-      </p>
+      <template v-if="oneOffs.length > 0 && days.length > 0">
+        <p class="text-xs font-medium text-gray-500 mt-4 mb-1">
+          One-offs, added as custom items
+        </p>
+        <ul class="divide-y divide-gray-100 dark:divide-gray-800" data-one-offs>
+          <li v-for="o in oneOffs" :key="o.name" class="py-2.5 flex items-center gap-3" data-one-off>
+            <UCheckbox v-model="oneOffInclude[o.name]" :aria-label="`Add ${o.name}`" />
+            <div class="flex-1 min-w-0" :class="{ 'opacity-60': !oneOffInclude[o.name] }">
+              <p class="font-medium truncate">
+                {{ o.count > 1 ? `${o.name} (${o.count}×)` : o.name }}
+              </p>
+              <p class="text-xs text-gray-500">
+                {{ o.days }}
+              </p>
+              <p v-if="o.alreadyAddedEntryIds.length > 0" class="text-xs text-amber-700 dark:text-amber-300" data-already-added>
+                {{ allAdded(o) ? 'Already added' : `${o.alreadyAddedEntryIds.length} of ${o.entryIds.length} already added` }}
+              </p>
+            </div>
+          </li>
+        </ul>
+      </template>
     </template>
     <template #footer>
       <div class="flex justify-end gap-2 w-full">
         <UButton variant="ghost" :disabled="busy" @click="open = false">
           Cancel
         </UButton>
-        <UButton icon="i-lucide-shopping-cart" :loading="busy" :disabled="chosen.length === 0" data-confirm-add @click="confirm">
-          Add {{ chosen.length > 0 ? `${chosen.length} ${chosen.length === 1 ? 'recipe' : 'recipes'}` : '' }}
+        <UButton icon="i-lucide-shopping-cart" :loading="busy" :disabled="chosenCount === 0" data-confirm-add @click="confirm">
+          Add{{ chosenCount > 0 ? ` (${chosenCount})` : '' }}
         </UButton>
       </div>
     </template>

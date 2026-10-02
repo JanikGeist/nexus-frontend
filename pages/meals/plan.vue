@@ -192,7 +192,7 @@ const shoppingOpen = ref(false)
           color="neutral"
           variant="outline"
           size="sm"
-          :disabled="!week.entries.some((e) => e.kind === 'RECIPE')"
+          :disabled="week.entries.length === 0"
           data-add-to-shopping
           @click="shoppingOpen = true"
         >

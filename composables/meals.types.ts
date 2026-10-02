@@ -293,9 +293,18 @@ export interface PlanCandidate {
   days: string
 }
 
+/** One-offs with the same name in the selected days; added as a custom item. */
+export interface PlanOneOffCandidate {
+  name: string
+  count: number
+  entryIds: string[]
+  alreadyAddedEntryIds: string[]
+  days: string
+}
+
 export interface PlanCandidates {
   recipes: PlanCandidate[]
-  oneOffCount: number
+  oneOffs: PlanOneOffCandidate[]
 }
 
 export const MAX_SHOPPING_PORTIONS = 100

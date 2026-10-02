@@ -4,7 +4,7 @@ import type { Recipe } from '~/composables/meals.types'
 import { extractMessage } from '~/composables/useTodos'
 
 const route = useRoute()
-const { getRecipe, duplicateRecipe, deleteRecipe } = useMeals()
+const { getRecipe, duplicateRecipe, deleteRecipe, recipePlanUsage } = useMeals()
 const toast = useToast()
 
 const id = computed(() => String(route.params.id))
@@ -74,6 +74,19 @@ async function duplicate() {
 
 const deleteOpen = ref(false)
 const closeDelete = () => { deleteOpen.value = false }
+/** Plan entries that become one-off items; null while loading or unknown. */
+const planUsage = ref<number | null>(null)
+
+watch(deleteOpen, async (open) => {
+  if (!open || !recipe.value) return
+  planUsage.value = null
+  try {
+    planUsage.value = (await recipePlanUsage(recipe.value.id)).entries
+  }
+  catch {
+    // The note is a courtesy; deleting works without it.
+  }
+})
 
 async function confirmDelete() {
   if (!recipe.value) return
@@ -290,6 +303,11 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [
     </article>
 
     <UModal v-model:open="deleteOpen" title="Delete recipe?" :description="recipe ? `“${recipe.title}” will be deleted for good.` : ''">
+      <template v-if="planUsage" #body>
+        <p class="text-sm" data-plan-usage>
+          Used in {{ planUsage }} plan {{ planUsage === 1 ? 'entry' : 'entries' }}; they’ll be kept as one-off items.
+        </p>
+      </template>
       <template #footer>
         <div class="flex justify-end gap-2 w-full">
           <UButton variant="ghost" :disabled="busy" @click="closeDelete">

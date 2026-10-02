@@ -154,3 +154,68 @@ export interface MealSlotList {
 export const MAX_MEAL_SLOTS = 8
 export const SLOT_NAME_MAX_LENGTH = 40
 export const SLOT_KCAL_MAX = 5000
+
+// ── Week plan ────────────────────────────────────────────────────────────────
+
+export type BudgetStatus = 'EMPTY' | 'UNDER' | 'OK' | 'OVER'
+
+export interface WeekSlot {
+  /** null while the week is not materialized (the slot is a template). */
+  id: string | null
+  name: string
+  kcalTarget: number
+  position: number
+}
+
+export interface PlanEntry {
+  id: string
+  weekSlotId: string
+  /** 1 = Monday … 7 = Sunday. */
+  day: number
+  position: number
+  kind: 'RECIPE' | 'ONE_OFF'
+  recipeId: string | null
+  title: string
+  kcalPerPortion: number | null
+  portions: number | null
+  kcal: number
+}
+
+export interface BudgetCell {
+  kcal: number
+  target: number
+  status: BudgetStatus
+}
+
+export interface WeekPlan {
+  materialized: boolean
+  isoYear: number
+  isoWeek: number
+  weekStart: string
+  days: string[]
+  slots: WeekSlot[]
+  entries: PlanEntry[]
+  totals: {
+    /** [slot index][day index 0–6] */
+    slots: BudgetCell[][]
+    days: BudgetCell[]
+    week: BudgetCell & { avgPerDay: number }
+  }
+}
+
+export type CreateEntryDto
+  = | { weekSlotId: string, day: number, recipeId: string, portions: number }
+    | { weekSlotId: string, day: number, oneOffName: string, oneOffKcal: number }
+
+export interface UpdateEntryDto {
+  portions?: number
+  oneOffName?: string
+  oneOffKcal?: number
+  weekSlotId?: string
+  day?: number
+  position?: number
+}
+
+export const MAX_PORTIONS = 20
+export const ONE_OFF_NAME_MAX_LENGTH = 120
+export const ONE_OFF_KCAL_MAX = 10000

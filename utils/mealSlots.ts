@@ -1,6 +1,6 @@
 // Validation and formatting for meal slots (Meals → Settings). The limits
 // mirror nexus-meals; the server checks them again.
-import { SLOT_KCAL_MAX, SLOT_NAME_MAX_LENGTH } from '~/composables/meals.types'
+import { SLOT_KCAL_MAX, SLOT_NAME_MAX_LENGTH, type BudgetStatus } from '~/composables/meals.types'
 
 export interface SlotInput {
   name: string
@@ -37,4 +37,21 @@ export function parseSlot(input: SlotInput): { value?: { name: string, kcalTarge
 export function slotSaveError(err: unknown, fallback: string): SlotErrors {
   if ((err as { statusCode?: number }).statusCode === 409) return { name: 'You already have a meal with that name.' }
   return { name: fallback }
+}
+
+/** Colors of a budget status: green within ±10 %, amber under, red over, grey empty. */
+export function budgetClass(status: BudgetStatus): string {
+  switch (status) {
+    case 'OK': return 'bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-300'
+    case 'UNDER': return 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+    case 'OVER': return 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300'
+    default: return 'bg-gray-50 text-gray-500 dark:bg-gray-900 dark:text-gray-400'
+  }
+}
+
+export const budgetLabel: Record<BudgetStatus, string> = {
+  EMPTY: 'Nothing planned',
+  UNDER: 'Under target',
+  OK: 'On target',
+  OVER: 'Over target',
 }

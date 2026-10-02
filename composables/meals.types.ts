@@ -20,6 +20,10 @@ export interface Recipe {
   basePortions: number
   kcalPerPortion: number
   timeMinutes: number | null
+  /** The cover's file in the owner's Files; sent back on save to keep it. */
+  imageFileId: string | null
+  imageUrl: string | null
+  thumbnailUrl: string | null
   ingredients: RecipeLine[]
   steps: string[]
   createdAt: string
@@ -32,6 +36,7 @@ export interface RecipeSummary {
   kcalPerPortion: number
   basePortions: number
   timeMinutes: number | null
+  thumbnailUrl: string | null
   updatedAt: string
 }
 
@@ -64,6 +69,8 @@ export interface SaveRecipeDto {
   basePortions: number
   kcalPerPortion: number
   timeMinutes?: number | null
+  /** Omitted or null: no cover (PUT replaces the whole recipe). */
+  imageFileId?: string | null
   ingredients?: SaveRecipeLine[]
   steps?: string[]
 }

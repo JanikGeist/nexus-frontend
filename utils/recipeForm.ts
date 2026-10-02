@@ -19,6 +19,12 @@ export interface StepDraft {
   text: string
 }
 
+/** The cover image as the form holds it: a file in the user's Files and something to preview. */
+export interface CoverDraft {
+  fileId: string
+  previewUrl: string
+}
+
 export interface RecipeDraft {
   title: string
   // v-model on <input type="number"> yields numbers, so these may be either.
@@ -26,6 +32,7 @@ export interface RecipeDraft {
   kcalPerPortion: string | number
   timeMinutes: string | number
   descriptionMd: string
+  cover: CoverDraft | null
   lines: LineDraft[]
   steps: StepDraft[]
 }
@@ -44,6 +51,7 @@ export function emptyDraft(): RecipeDraft {
     kcalPerPortion: '',
     timeMinutes: '',
     descriptionMd: '',
+    cover: null,
     lines: [emptyLine()],
     steps: [{ key: newKey(), text: '' }],
   }
@@ -56,6 +64,7 @@ export function draftFromRecipe(r: Recipe): RecipeDraft {
     kcalPerPortion: String(r.kcalPerPortion),
     timeMinutes: r.timeMinutes === null ? '' : String(r.timeMinutes),
     descriptionMd: r.descriptionMd ?? '',
+    cover: r.imageFileId && r.imageUrl ? { fileId: r.imageFileId, previewUrl: r.imageUrl } : null,
     lines: r.ingredients.map((l) => ({
       key: newKey(),
       ingredient: { id: l.ingredientId, name: l.name, scope: l.scope, defaultUnit: null },
@@ -160,6 +169,7 @@ export function validateDraft(d: RecipeDraft): ValidationResult {
           kcalPerPortion: kcal!,
           timeMinutes,
           descriptionMd: d.descriptionMd.trim() || null,
+          imageFileId: d.cover?.fileId ?? null,
           ingredients: lines,
           steps,
         }

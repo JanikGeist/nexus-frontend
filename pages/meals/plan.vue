@@ -162,6 +162,9 @@ const itemsLabel = (n: number) => `${n} planned ${n === 1 ? 'item' : 'items'}`
 
 // ── Week meals ───────────────────────────────────────────────────────────────
 const slotsOpen = ref(false)
+
+// ── Add to shopping list ─────────────────────────────────────────────────────
+const shoppingOpen = ref(false)
 </script>
 
 <template>
@@ -184,6 +187,17 @@ const slotsOpen = ref(false)
         </UButton>
       </div>
       <div v-if="week && week.slots.length > 0" class="flex items-center gap-1">
+        <UButton
+          icon="i-lucide-shopping-cart"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          :disabled="!week.entries.some((e) => e.kind === 'RECIPE')"
+          data-add-to-shopping
+          @click="shoppingOpen = true"
+        >
+          Add to shopping list
+        </UButton>
         <UButton icon="i-lucide-list-ordered" color="neutral" variant="outline" size="sm" data-edit-week-slots @click="slotsOpen = true">
           Meals this week
         </UButton>
@@ -243,6 +257,7 @@ const slotsOpen = ref(false)
           @saved="load"
         />
         <MealsPlanWeekSlotsDialog v-model:open="slotsOpen" :week="week" :ensure="ensure" @changed="load" />
+        <MealsShoppingAddFromPlanDialog v-model:open="shoppingOpen" :week="week" :today="today" />
       </template>
     </template>
 

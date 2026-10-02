@@ -281,3 +281,21 @@ export type AddShoppingItemDto
     | { text: string }
 
 export const SHOPPING_TEXT_MAX_LENGTH = 120
+
+export interface PlanCandidate {
+  recipeId: string
+  title: string
+  basePortions: number
+  plannedPortions: number
+  entryIds: string[]
+  alreadyAddedEntryIds: string[]
+  /** e.g. "Mon, Wed" */
+  days: string
+}
+
+export interface PlanCandidates {
+  recipes: PlanCandidate[]
+  oneOffCount: number
+}
+
+export const MAX_SHOPPING_PORTIONS = 100

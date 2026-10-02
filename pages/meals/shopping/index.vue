@@ -279,9 +279,12 @@ async function confirmClear() {
       <p class="font-medium mb-1">
         Your list is empty
       </p>
-      <p class="text-sm text-gray-500">
-        Use “Add item” to put something on it.
+      <p class="text-sm text-gray-500 mb-4">
+        Add your planned meals from the plan, or use “Add item”.
       </p>
+      <UButton to="/meals/plan" variant="outline" icon="i-lucide-calendar-days">
+        Go to the plan
+      </UButton>
     </div>
 
     <ul v-else class="border-t border-gray-100 dark:border-gray-800" data-shopping-list>

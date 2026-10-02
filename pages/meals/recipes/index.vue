@@ -121,7 +121,7 @@ const searching = computed(() => q.value.trim() !== '')
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" :class="{ 'opacity-60': loading }">
         <NuxtLink v-for="recipe in result.items" :key="recipe.id" :to="`/meals/recipes/${recipe.id}`" class="block">
           <UCard class="h-full hover:ring-2 hover:ring-primary-500 transition-shadow cursor-pointer overflow-hidden" :ui="{ body: 'p-0 sm:p-0' }">
-            <div class="aspect-[16/9] bg-gray-100 dark:bg-gray-800 flex items-center justify-center" data-card-cover>
+            <div class="h-40 bg-gray-100 dark:bg-gray-800 flex items-center justify-center" data-card-cover>
               <img
                 v-if="recipe.thumbnailUrl"
                 :src="recipe.thumbnailUrl"
@@ -132,9 +132,12 @@ const searching = computed(() => q.value.trim() !== '')
               <UIcon v-else name="i-lucide-chef-hat" class="w-10 h-10 text-gray-300 dark:text-gray-600" />
             </div>
             <div class="p-4 sm:p-6">
-            <h2 class="font-medium line-clamp-2 mb-3">
+            <h2 class="font-medium line-clamp-2" :class="recipe.excerpt ? 'mb-1' : 'mb-3'">
               {{ recipe.title }}
             </h2>
+            <p v-if="recipe.excerpt" class="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 mb-3" data-card-excerpt>
+              {{ recipe.excerpt }}
+            </p>
             <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500">
               <span class="flex items-center gap-1">
                 <UIcon name="i-lucide-flame" class="w-4 h-4" />

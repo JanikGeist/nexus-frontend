@@ -88,7 +88,7 @@ function remove() {
   <div>
     <input ref="input" type="file" :accept="ACCEPTED.join(',')" class="hidden" data-cover-input @change="onPicked">
 
-    <div v-if="cover" class="relative overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800 aspect-[21/9] bg-gray-100 dark:bg-gray-800">
+    <div v-if="cover" class="relative overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800 h-48 sm:h-56 bg-gray-100 dark:bg-gray-800">
       <img :src="cover.previewUrl" alt="Cover photo" class="w-full h-full object-cover" data-cover-preview>
       <div class="absolute top-2 right-2 flex gap-2">
         <UButton icon="i-lucide-image-up" size="sm" color="neutral" variant="solid" :loading="uploading" @click="pick">
@@ -103,7 +103,7 @@ function remove() {
     <button
       v-else
       type="button"
-      class="w-full aspect-[21/9] rounded-lg border-2 border-dashed flex flex-col items-center justify-center gap-2 text-sm transition-colors"
+      class="w-full h-48 sm:h-56 rounded-lg border-2 border-dashed flex flex-col items-center justify-center gap-2 text-sm transition-colors"
       :class="dragging
         ? 'border-primary-500 bg-primary-50 dark:bg-primary-950 text-primary-600'
         : 'border-gray-300 dark:border-gray-700 text-gray-500 hover:border-primary-400 hover:text-primary-600'"

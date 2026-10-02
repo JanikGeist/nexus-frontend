@@ -239,8 +239,9 @@ async function confirmClear() {
 </script>
 
 <template>
-  <div>
-    <div class="flex items-center gap-2 mb-4 max-w-2xl">
+  <!-- One centered column: toolbar, list and empty state. -->
+  <div class="max-w-2xl mx-auto">
+    <div class="flex items-center gap-2 mb-4">
       <UButton icon="i-lucide-plus" size="sm" data-add-item @click="openAdd">
         Add item
       </UButton>
@@ -286,7 +287,7 @@ async function confirmClear() {
       </p>
     </div>
 
-    <ul v-else class="max-w-2xl border-t border-gray-100 dark:border-gray-800" data-shopping-list>
+    <ul v-else class="border-t border-gray-100 dark:border-gray-800" data-shopping-list>
       <MealsShoppingLine
         v-for="line in lines"
         :key="line.id"

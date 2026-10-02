@@ -84,6 +84,20 @@ definePageMeta({
       <UCard>
         <template #header>
           <h3 class="font-medium">
+            Ingredient Catalog
+          </h3>
+        </template>
+        <p class="text-sm text-gray-500 mb-4">
+          Curate the global ingredients used in recipes
+        </p>
+        <UButton to="/admin/ingredients" size="sm">
+          Manage Catalog
+        </UButton>
+      </UCard>
+
+      <UCard>
+        <template #header>
+          <h3 class="font-medium">
             API Documentation
           </h3>
         </template>

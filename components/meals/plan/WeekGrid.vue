@@ -15,6 +15,7 @@ const emit = defineEmits<{
 }>()
 
 const days = [1, 2, 3, 4, 5, 6, 7]
+const slotOrder = computed(() => props.week.slots.map((s) => s.id ?? s.name).join('|'))
 
 function cellEntries(slotIndex: number, day: number): PlanEntry[] {
   const slot = props.week.slots[slotIndex]
@@ -46,7 +47,10 @@ const dayMenu = (day: number) => [[{
 
 <template>
   <div class="overflow-x-auto" data-week-grid>
-    <div class="grid min-w-[60rem] grid-cols-[8.5rem_repeat(7,minmax(0,1fr))] border-t border-l border-gray-200 dark:border-gray-800 text-sm">
+    <!-- Keyed by the meal order: a reorder renders the grid anew instead of
+         moving rows (moving them re-mounted cached button vnodes, which Vue then
+         tried to hydrate and the page broke). -->
+    <div :key="slotOrder" class="grid min-w-[60rem] grid-cols-[8.5rem_repeat(7,minmax(0,1fr))] border-t border-l border-gray-200 dark:border-gray-800 text-sm">
       <!-- Header -->
       <div class="border-r border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/60" />
       <div

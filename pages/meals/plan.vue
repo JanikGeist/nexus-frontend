@@ -46,11 +46,14 @@ async function load() {
     loading.value = false
   }
 }
+// Loaded in the browser only, like the other Meals pages (on the server the
+// relative /api URL doesn't reach nexus-meals).
+onMounted(load)
 watch(selected, () => {
   loading.value = true
   week.value = null
   load()
-}, { immediate: true })
+})
 
 /** The week, materialized first if nobody has edited it yet. */
 async function ensure(): Promise<WeekPlan> {

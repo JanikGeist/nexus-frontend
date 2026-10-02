@@ -14,6 +14,7 @@ const emit = defineEmits<{
 }>()
 
 const days = [1, 2, 3, 4, 5, 6, 7]
+const slotOrder = computed(() => props.week.slots.map((s) => s.id ?? s.name).join('|'))
 
 function cellEntries(slotIndex: number): PlanEntry[] {
   const slot = props.week.slots[slotIndex]
@@ -73,7 +74,8 @@ class="mt-0.5 h-1.5 w-1.5 rounded-full" :class="{
       </div>
     </div>
 
-    <div class="space-y-3">
+    <!-- Keyed by the meal order, like WeekGrid: a reorder renders anew. -->
+    <div :key="slotOrder" class="space-y-3">
       <div
         v-for="(slot, si) in week.slots"
         :key="slot.id ?? `t${si}`"

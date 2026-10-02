@@ -17,11 +17,13 @@ const emit = defineEmits<{ changed: [] }>()
 const { addWeekSlot, updateWeekSlot, deleteWeekSlot, reorderWeekSlots } = useMeals()
 const toast = useToast()
 
-interface Row { position: number, name: string, kcalTarget: string, errors: SlotErrors, saving: boolean }
+interface Row { key: string, position: number, name: string, kcalTarget: string, errors: SlotErrors, saving: boolean }
 const rows = ref<Row[]>([])
 
 function reset() {
   rows.value = props.week.slots.map((s) => ({
+    // Keyed by slot, so a reorder moves the inputs with their meal.
+    key: s.id ?? `template-${s.name}`,
     position: s.position,
     name: s.name,
     kcalTarget: String(s.kcalTarget),
@@ -148,7 +150,7 @@ async function add() {
   >
     <template #body>
       <ul class="divide-y divide-gray-100 dark:divide-gray-800" data-week-slots>
-        <li v-for="(row, i) in rows" :key="row.position" class="py-2 flex items-start gap-2" data-week-slot-row>
+        <li v-for="(row, i) in rows" :key="row.key" class="py-2 flex items-start gap-2" data-week-slot-row>
           <div class="flex flex-col -my-1">
             <UButton icon="i-lucide-chevron-up" variant="ghost" color="neutral" size="xs" :disabled="i === 0 || busy" :aria-label="`Move ${row.name} up`" @click="move(i, -1)" />
             <UButton icon="i-lucide-chevron-down" variant="ghost" color="neutral" size="xs" :disabled="i === rows.length - 1 || busy" :aria-label="`Move ${row.name} down`" @click="move(i, 1)" />

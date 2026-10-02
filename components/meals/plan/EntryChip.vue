@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One planned item in a cell: a recipe (portions × title, kcal) or a one-off
-// (dashed, with its own name). Draggable on desktop when `draggable` is set.
+// (dashed border, with its own name). Draggable on desktop when `draggable` is set.
 import type { PlanEntry } from '~/composables/meals.types'
 import { formatKcal } from '~/utils/mealSlots'
 
@@ -33,7 +33,6 @@ function onDragStart(e: DragEvent) {
       @click="emit('edit')"
     >
       <span class="flex items-center gap-1 font-medium leading-snug">
-        <UIcon v-if="entry.kind === 'ONE_OFF'" name="i-lucide-sticky-note" class="w-3 h-3 shrink-0 text-gray-400" />
         <span class="line-clamp-2 break-words">
           <span v-if="entry.portions && entry.portions > 1" class="text-gray-500">{{ entry.portions }}× </span>{{ entry.title }}
         </span>

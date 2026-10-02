@@ -92,6 +92,11 @@ async function confirmDelete() {
   }
 }
 
+// Meta chips: translucent on the photo, solid on the tinted header.
+const chipClass = computed(() => recipe.value?.imageUrl
+  ? 'bg-white/20 text-white backdrop-blur-sm'
+  : 'bg-white/70 text-gray-700 dark:bg-gray-900/60 dark:text-gray-300')
+
 const menuItems = computed<DropdownMenuItem[][]>(() => [
   [
     { label: 'Edit', icon: 'i-lucide-pencil', to: recipe.value ? `/meals/recipes/${recipe.value.id}/edit` : undefined },
@@ -160,15 +165,15 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [
             {{ recipe.title }}
           </h2>
           <div class="flex flex-wrap gap-2 mt-3 text-sm">
-            <span class="meta-chip" :class="recipe.imageUrl ? 'meta-chip--on-image' : ''">
+            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1" :class="chipClass">
               <UIcon name="i-lucide-flame" class="w-4 h-4" />
               {{ formatAmount(recipe.kcalPerPortion) }} kcal / portion
             </span>
-            <span class="meta-chip" :class="recipe.imageUrl ? 'meta-chip--on-image' : ''">
+            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1" :class="chipClass">
               <UIcon name="i-lucide-users" class="w-4 h-4" />
               Makes {{ recipe.basePortions }} {{ recipe.basePortions === 1 ? 'portion' : 'portions' }}
             </span>
-            <span v-if="recipe.timeMinutes !== null" class="meta-chip" :class="recipe.imageUrl ? 'meta-chip--on-image' : ''">
+            <span v-if="recipe.timeMinutes !== null" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1" :class="chipClass">
               <UIcon name="i-lucide-clock" class="w-4 h-4" />
               {{ recipe.timeMinutes }} min
             </span>
@@ -299,24 +304,3 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [
   </div>
 </template>
 
-<style scoped>
-.meta-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.25rem 0.625rem;
-  border-radius: 9999px;
-  background: rgb(255 255 255 / 0.7);
-  color: rgb(55 65 81);
-}
-:global(.dark) .meta-chip {
-  background: rgb(17 24 39 / 0.6);
-  color: rgb(209 213 219);
-}
-.meta-chip--on-image,
-:global(.dark) .meta-chip--on-image {
-  background: rgb(255 255 255 / 0.18);
-  color: white;
-  backdrop-filter: blur(6px);
-}
-</style>

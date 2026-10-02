@@ -241,3 +241,43 @@ export interface SuggestionList {
   reservedKcal: number
   items: Suggestion[]
 }
+
+// ── Shopping list ────────────────────────────────────────────────────────────
+
+export interface ShoppingLineSource {
+  kind: 'PLAN' | 'OWN'
+  recipeTitle: string | null
+  portions: number | null
+  days: string | null
+  /** Exact amount and unit code as added. */
+  quantity: string | null
+  unit: string | null
+}
+
+export interface ShoppingLine {
+  id: string
+  ingredientId: string | null
+  /** Ingredient name, or the free text. */
+  name: string
+  /** Rounded for display (decimal string); null without an amount. */
+  quantity: string | null
+  /** Unit code of `quantity`. */
+  unit: string | null
+  exactQuantity: string | null
+  dimensionKey: string | null
+  ticked: boolean
+  /** Free text, or only own items: amount and unit can be edited. */
+  isOwnItem: boolean
+  sources: ShoppingLineSource[]
+}
+
+export interface ShoppingList {
+  lines: ShoppingLine[]
+  counts: { total: number, ticked: number }
+}
+
+export type AddShoppingItemDto
+  = | { ingredientId: string, amount?: string, unit?: UnitCode }
+    | { text: string }
+
+export const SHOPPING_TEXT_MAX_LENGTH = 120

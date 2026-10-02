@@ -82,6 +82,14 @@ export interface IngredientHit {
   nameEn?: string
 }
 
+/** What the ingredient picker holds for a recipe line. */
+export interface PickedIngredient {
+  id: string
+  name: string
+  scope: IngredientScope
+  defaultUnit: UnitCode | null
+}
+
 export interface IngredientSearch {
   q?: string
   scope?: 'all' | 'global' | 'private'

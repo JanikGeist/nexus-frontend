@@ -85,6 +85,9 @@ const searching = computed(() => q.value.trim() !== '')
         :maxlength="200"
       />
       <USelect v-model="sort" :items="sortOptions" class="sm:w-48" />
+      <UButton to="/meals/recipes/new" icon="i-lucide-plus" class="justify-center">
+        New recipe
+      </UButton>
     </div>
 
     <div v-if="loading && !result" class="flex justify-center py-12">
@@ -105,9 +108,12 @@ const searching = computed(() => q.value.trim() !== '')
         <p class="font-medium mb-1">
           No recipes yet
         </p>
-        <p class="text-sm text-gray-500">
+        <p class="text-sm text-gray-500 mb-4">
           Your recipes will show up here.
         </p>
+        <UButton to="/meals/recipes/new" icon="i-lucide-plus">
+          New recipe
+        </UButton>
       </template>
     </div>
 

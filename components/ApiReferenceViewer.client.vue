@@ -11,6 +11,7 @@ const configuration = {
     { title: 'Files', slug: 'files', url: '/api/files/openapi.json', default: true },
     { title: 'Sharing', slug: 'sharing', url: '/api/sharing/openapi.json' },
     { title: 'Notifications', slug: 'notifications', url: '/api/notifications/openapi.json' },
+    { title: 'Meals', slug: 'meals', url: '/api/meals/openapi.json' },
   ],
 }
 </script>

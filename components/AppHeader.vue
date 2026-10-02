@@ -25,6 +25,7 @@ const navLinks = [
   { label: 'Files', to: '/files', icon: 'i-lucide-folder' },
   { label: 'Todos', to: '/todos', icon: 'i-lucide-list-checks' },
   { label: 'Vacations', to: '/vacations', icon: 'i-lucide-palmtree' },
+  { label: 'Meals', to: '/meals', icon: 'i-lucide-chef-hat' },
   { label: 'Chat', to: '/chat', icon: 'i-lucide-message-circle' },
 ]
 
@@ -55,7 +56,7 @@ onUnmounted(() => disconnectStream())
       <NuxtLink to="/" class="text-xl font-bold">
         Nexus
       </NuxtLink>
-      <!-- Hidden below md, where seven links cannot fit: they used to squeeze
+      <!-- Hidden below md, where eight links cannot fit: they used to squeeze
            into the width, leaving unreadable, untappable targets. Phones get
            the slideover below instead. -->
       <nav class="hidden md:flex items-center gap-2 overflow-x-auto">

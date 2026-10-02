@@ -2,9 +2,8 @@
 // "Add to shopping list" from the week plan: pick days, see the recipes
 // planned in them with their planned portions, change the portions per
 // recipe (more = cook the whole pot, 0 = leftovers), and add. One-offs go on
-// the list as custom items ("Apple (2×)"). Recipes that
-// were all added before start unchecked with a note; they can be ticked on
-// purpose. The plan view itself shows no marker (decided 2026-10-02).
+// the list as custom items ("Apple (2×)"). Nothing remembers what was added
+// before (dropped in review 2026-10-02): everything starts checked.
 import type { PlanCandidate, PlanOneOffCandidate, WeekPlan } from '~/composables/meals.types'
 import { MAX_SHOPPING_PORTIONS } from '~/composables/meals.types'
 import { extractMessage } from '~/composables/useTodos'
@@ -27,7 +26,6 @@ const busy = ref(false)
 interface Row { include: boolean, portions: number }
 const rows = ref<Record<string, Row>>({})
 
-const allAdded = (c: PlanCandidate | PlanOneOffCandidate) => c.entryIds.length > 0 && c.alreadyAddedEntryIds.length === c.entryIds.length
 
 let seq = 0
 async function load() {
@@ -42,9 +40,9 @@ async function load() {
     const c = await planCandidates(props.week.isoYear, props.week.isoWeek, [...days.value].sort())
     if (mine !== seq) return
     for (const r of c.recipes) {
-      rows.value[r.recipeId] ??= { include: !allAdded(r), portions: r.plannedPortions }
+      rows.value[r.recipeId] ??= { include: true, portions: r.plannedPortions }
     }
-    for (const o of c.oneOffs) oneOffInclude.value[o.name] ??= !allAdded(o)
+    for (const o of c.oneOffs) oneOffInclude.value[o.name] ??= true
     recipes.value = c.recipes
     oneOffs.value = c.oneOffs
   } catch (err: unknown) {
@@ -163,9 +161,6 @@ async function confirm() {
             <p class="text-xs text-gray-500">
               {{ r.days }} · planned {{ r.plannedPortions }} · recipe makes {{ r.basePortions }}
             </p>
-            <p v-if="r.alreadyAddedEntryIds.length > 0" class="text-xs text-amber-700 dark:text-amber-300" data-already-added>
-              {{ allAdded(r) ? 'Already added' : `${r.alreadyAddedEntryIds.length} of ${r.entryIds.length} already added` }}
-            </p>
           </div>
           <UInputNumber
             v-model="row.portions"
@@ -192,9 +187,6 @@ async function confirm() {
               </p>
               <p class="text-xs text-gray-500">
                 {{ o.days }}
-              </p>
-              <p v-if="o.alreadyAddedEntryIds.length > 0" class="text-xs text-amber-700 dark:text-amber-300" data-already-added>
-                {{ allAdded(o) ? 'Already added' : `${o.alreadyAddedEntryIds.length} of ${o.entryIds.length} already added` }}
               </p>
             </div>
           </li>

@@ -288,7 +288,6 @@ export interface PlanCandidate {
   basePortions: number
   plannedPortions: number
   entryIds: string[]
-  alreadyAddedEntryIds: string[]
   /** e.g. "Mon, Wed" */
   days: string
 }
@@ -298,7 +297,6 @@ export interface PlanOneOffCandidate {
   name: string
   count: number
   entryIds: string[]
-  alreadyAddedEntryIds: string[]
   days: string
 }
 

@@ -204,26 +204,34 @@ async function confirmEdit() {
   }
 }
 
-// ── Remove ticked / clear ────────────────────────────────────────────────────
-const confirming = ref<'ticked' | 'all' | null>(null)
-const confirmOpen = computed({
-  get: () => confirming.value !== null,
-  set: (o) => { if (!o) confirming.value = null },
-})
-const busy = ref(false)
+// ── Remove ticked (instant) / clear (asks first) ─────────────────────────────
 const itemsLabel = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`
 
-async function confirmRemove() {
-  const what = confirming.value
-  if (!what) return
+/** One click: the ticked rows go at once and come back if the request fails. */
+async function removeTicked() {
+  const before = lines.value
+  lines.value = lines.value.filter((l) => !l.ticked)
+  try {
+    const { removed } = await removeTickedLines()
+    toast.add({ title: `Removed ${itemsLabel(removed)}`, color: 'success' })
+  } catch (err: unknown) {
+    lines.value = before
+    toast.add({ title: 'Could not remove the ticked items', description: extractMessage(err), color: 'error' })
+  }
+}
+
+const clearOpen = ref(false)
+const busy = ref(false)
+
+async function confirmClear() {
   busy.value = true
   try {
-    const { removed } = what === 'ticked' ? await removeTickedLines() : await clearShopping()
-    confirming.value = null
+    const { removed } = await clearShopping()
+    clearOpen.value = false
     toast.add({ title: `Removed ${itemsLabel(removed)}`, color: 'success' })
     await load()
   } catch (err: unknown) {
-    toast.add({ title: 'Could not remove', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not clear the list', description: extractMessage(err), color: 'error' })
   } finally {
     busy.value = false
   }
@@ -231,12 +239,12 @@ async function confirmRemove() {
 </script>
 
 <template>
-  <div class="max-w-2xl">
-    <div class="flex items-center gap-2 mb-4">
+  <div>
+    <div class="flex items-center gap-2 mb-4 max-w-2xl">
       <UButton icon="i-lucide-plus" size="sm" data-add-item @click="openAdd">
         Add item
       </UButton>
-      <div class="ml-auto flex items-center">
+      <div v-if="lines.length > 0" class="ml-auto flex items-center">
         <UButton
           icon="i-lucide-list-checks"
           color="neutral"
@@ -244,7 +252,7 @@ async function confirmRemove() {
           size="sm"
           :disabled="tickedCount === 0"
           data-remove-ticked
-          @click="confirming = 'ticked'"
+          @click="removeTicked"
         >
           Remove ticked ({{ tickedCount }})
         </UButton>
@@ -255,7 +263,7 @@ async function confirmRemove() {
           size="sm"
           :disabled="lines.length === 0"
           data-clear
-          @click="confirming = 'all'"
+          @click="clearOpen = true"
         >
           Clear list
         </UButton>
@@ -273,15 +281,12 @@ async function confirmRemove() {
       <p class="font-medium mb-1">
         Your list is empty
       </p>
-      <p class="text-sm text-gray-500 mb-4">
-        Add meals from the plan, or add items yourself.
+      <p class="text-sm text-gray-500">
+        Use “Add item” to put something on it.
       </p>
-      <UButton to="/meals/plan" variant="outline" icon="i-lucide-calendar-days">
-        Go to the plan
-      </UButton>
     </div>
 
-    <ul v-else class="border-t border-gray-100 dark:border-gray-800" data-shopping-list>
+    <ul v-else class="max-w-2xl border-t border-gray-100 dark:border-gray-800" data-shopping-list>
       <MealsShoppingLine
         v-for="line in lines"
         :key="line.id"
@@ -358,22 +363,19 @@ async function confirmRemove() {
       </template>
     </UModal>
 
-    <!-- Remove ticked / clear -->
-    <UModal
-      v-model:open="confirmOpen"
-      :title="confirming === 'ticked' ? 'Remove ticked items?' : 'Clear the whole list?'"
-    >
+    <!-- Clear -->
+    <UModal v-model:open="clearOpen" title="Clear the whole list?">
       <template #body>
         <p class="text-sm">
-          This removes {{ itemsLabel(confirming === 'ticked' ? tickedCount : lines.length) }} from the list. Your plan stays as it is.
+          This removes {{ itemsLabel(lines.length) }} from the list. Your plan stays as it is.
         </p>
       </template>
       <template #footer>
         <div class="flex justify-end gap-2 w-full">
-          <UButton variant="ghost" :disabled="busy" @click="confirming = null">
+          <UButton variant="ghost" :disabled="busy" @click="clearOpen = false">
             Cancel
           </UButton>
-          <UButton color="error" :loading="busy" data-confirm-remove @click="confirmRemove">
+          <UButton color="error" :loading="busy" data-confirm-remove @click="confirmClear">
             Remove
           </UButton>
         </div>

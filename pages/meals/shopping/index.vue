@@ -151,10 +151,22 @@ async function confirmAdd() {
   }
 }
 
-// ── Edit an own item ─────────────────────────────────────────────────────────
+// ── Inline amount (own items) ────────────────────────────────────────────────
+const unitCodes = computed(() => units.value.map((u) => u.code))
+
+/** Saves an amount edited in a line; the line may merge into another one. */
+async function saveAmount(line: ShoppingLine, amount: string | null, unit: UnitCode | null): Promise<string | null> {
+  try {
+    await updateShoppingLine(line.id, { amount, unit })
+    await load()
+    return null
+  } catch (err: unknown) {
+    return extractMessage(err)
+  }
+}
+
+// ── Edit a free-text item ────────────────────────────────────────────────────
 const editing = ref<ShoppingLine | null>(null)
-const editAmount = ref('')
-const editUnit = ref<string>(NO_UNIT)
 const editText = ref('')
 const editError = ref('')
 const saving = ref(false)
@@ -163,38 +175,23 @@ const editOpen = computed({
   set: (o) => { if (!o) editing.value = null },
 })
 
-function openEdit(line: ShoppingLine) {
+function openEditText(line: ShoppingLine) {
   editing.value = line
   editError.value = ''
-  editText.value = line.ingredientId ? '' : line.name
-  // Own-only lines hold one own source per add; edit shows the line's total.
-  editAmount.value = line.quantity ?? ''
-  editUnit.value = line.unit ?? NO_UNIT
+  editText.value = line.name
 }
 
 async function confirmEdit() {
   const line = editing.value
   if (!line) return
-  editError.value = ''
-  let dto
-  if (!line.ingredientId) {
-    const text = editText.value.trim()
-    if (!text) {
-      editError.value = 'Enter what to buy.'
-      return
-    }
-    dto = { text }
-  } else {
-    const a = readAmount(editAmount.value, editUnit.value)
-    if (a.error) {
-      editError.value = a.error
-      return
-    }
-    dto = { amount: a.amount ?? null, unit: a.unit ?? null }
+  const text = editText.value.trim()
+  if (!text) {
+    editError.value = 'Enter what to buy.'
+    return
   }
   saving.value = true
   try {
-    await updateShoppingLine(line.id, dto)
+    await updateShoppingLine(line.id, { text })
     editing.value = null
     await load()
   } catch (err: unknown) {
@@ -292,8 +289,10 @@ async function confirmClear() {
         v-for="line in lines"
         :key="line.id"
         :line="line"
+        :units="unitCodes"
+        :save-amount="(amount, unit) => saveAmount(line, amount, unit)"
         @toggle="toggle(line)"
-        @edit="openEdit(line)"
+        @edit-text="openEditText(line)"
         @remove="remove(line)"
       />
     </ul>
@@ -334,19 +333,11 @@ async function confirmClear() {
       </template>
     </UModal>
 
-    <!-- Edit an own item -->
+    <!-- Edit a free-text item -->
     <UModal v-model:open="editOpen" :title="editing ? `Edit “${editing.name}”` : ''" :ui="{ content: 'sm:max-w-md' }">
       <template #body>
         <form class="space-y-4" @submit.prevent="confirmEdit">
-          <div v-if="editing?.ingredientId" class="flex gap-2">
-            <UFormField label="Amount" class="flex-1">
-              <UInput v-model="editAmount" inputmode="decimal" class="w-full" aria-label="Amount" autofocus />
-            </UFormField>
-            <UFormField label="Unit" class="w-32">
-              <USelect v-model="editUnit" :items="unitItems" class="w-full" aria-label="Unit" />
-            </UFormField>
-          </div>
-          <UFormField v-else label="What to buy">
+          <UFormField label="What to buy">
             <UInput v-model="editText" :maxlength="SHOPPING_TEXT_MAX_LENGTH" class="w-full" aria-label="Item text" autofocus />
           </UFormField>
           <p v-if="editError" class="text-sm text-red-600 dark:text-red-400">

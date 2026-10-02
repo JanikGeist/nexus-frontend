@@ -48,7 +48,7 @@ const dayCount = computed(() => props.week.entries.filter((e) => e.day === day.v
         <span
 class="mt-0.5 h-1.5 w-1.5 rounded-full" :class="{
           'bg-green-500': week.totals.days[d - 1]!.status === 'OK',
-          'bg-amber-500': week.totals.days[d - 1]!.status === 'UNDER',
+          'bg-amber-500': week.totals.days[d - 1]!.status === 'WARN',
           'bg-red-500': week.totals.days[d - 1]!.status === 'OVER',
           'bg-gray-300 dark:bg-gray-700': week.totals.days[d - 1]!.status === 'EMPTY',
         }"

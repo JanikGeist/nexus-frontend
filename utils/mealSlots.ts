@@ -39,11 +39,11 @@ export function slotSaveError(err: unknown, fallback: string): SlotErrors {
   return { name: fallback }
 }
 
-/** Colors of a budget status: green within ±10 %, amber under, red over, grey empty. */
+/** Colors of a budget status: green up to the target, yellow up to 10 % over, red beyond, grey empty. */
 export function budgetClass(status: BudgetStatus): string {
   switch (status) {
     case 'OK': return 'bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-300'
-    case 'UNDER': return 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+    case 'WARN': return 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
     case 'OVER': return 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300'
     default: return 'bg-gray-50 text-gray-500 dark:bg-gray-900 dark:text-gray-400'
   }
@@ -51,7 +51,7 @@ export function budgetClass(status: BudgetStatus): string {
 
 export const budgetLabel: Record<BudgetStatus, string> = {
   EMPTY: 'Nothing planned',
-  UNDER: 'Under target',
-  OK: 'On target',
-  OVER: 'Over target',
+  OK: 'Within target',
+  WARN: 'Up to 10 % over target',
+  OVER: 'More than 10 % over target',
 }

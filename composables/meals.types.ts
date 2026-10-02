@@ -157,7 +157,8 @@ export const SLOT_KCAL_MAX = 5000
 
 // ── Week plan ────────────────────────────────────────────────────────────────
 
-export type BudgetStatus = 'EMPTY' | 'UNDER' | 'OK' | 'OVER'
+/** OK up to the target, WARN up to 10 % over, OVER beyond, EMPTY when nothing is planned. */
+export type BudgetStatus = 'EMPTY' | 'OK' | 'WARN' | 'OVER'
 
 export interface WeekSlot {
   /** null while the week is not materialized (the slot is a template). */

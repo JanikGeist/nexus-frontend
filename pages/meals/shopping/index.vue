@@ -238,11 +238,12 @@ async function confirmClear() {
 <template>
   <!-- One centered column: toolbar, list and empty state. -->
   <div class="max-w-2xl mx-auto">
-    <div class="flex items-center gap-2 mb-4">
+    <!-- An empty list carries its own buttons in the empty state. -->
+    <div v-if="lines.length > 0" class="flex items-center gap-2 mb-4">
       <UButton icon="i-lucide-plus" size="sm" data-add-item @click="openAdd">
         Add item
       </UButton>
-      <div v-if="lines.length > 0" class="ml-auto flex items-center">
+      <div class="ml-auto flex items-center">
         <UButton
           icon="i-lucide-list-checks"
           color="neutral"
@@ -259,7 +260,6 @@ async function confirmClear() {
           color="neutral"
           variant="ghost"
           size="sm"
-          :disabled="lines.length === 0"
           data-clear
           @click="clearOpen = true"
         >
@@ -280,11 +280,16 @@ async function confirmClear() {
         Your list is empty
       </p>
       <p class="text-sm text-gray-500 mb-4">
-        Add your planned meals from the plan, or use “Add item”.
+        Add your planned meals from the plan, or add an item yourself.
       </p>
-      <UButton to="/meals/plan" variant="outline" icon="i-lucide-calendar-days">
-        Go to the plan
-      </UButton>
+      <div class="flex flex-wrap justify-center gap-2">
+        <UButton to="/meals/plan" variant="outline" icon="i-lucide-calendar-days">
+          Go to the plan
+        </UButton>
+        <UButton icon="i-lucide-plus" data-add-item @click="openAdd">
+          Add item
+        </UButton>
+      </div>
     </div>
 
     <ul v-else class="border-t border-gray-100 dark:border-gray-800" data-shopping-list>

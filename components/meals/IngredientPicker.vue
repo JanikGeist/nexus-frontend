@@ -5,7 +5,11 @@
 import type { IngredientHit, PickedIngredient } from '~/composables/meals.types'
 import { extractMessage } from '~/composables/useTodos'
 
-const props = defineProps<{ modelValue: PickedIngredient | null }>()
+const props = withDefaults(defineProps<{
+  modelValue: PickedIngredient | null
+  /** 'global' limits the picker to the catalog and offers no inline creation. */
+  scope?: 'all' | 'global'
+}>(), { scope: 'all' })
 const emit = defineEmits<{ 'update:modelValue': [value: PickedIngredient | null] }>()
 
 const { searchIngredients, createIngredient, myIngredients } = useMeals()
@@ -26,7 +30,7 @@ watch(searchTerm, (term) => {
     const mine = ++requestNo
     loading.value = true
     try {
-      const result = await searchIngredients({ q: term.trim() || undefined, limit: 20 })
+      const result = await searchIngredients({ q: term.trim() || undefined, scope: props.scope, limit: 20 })
       if (mine === requestNo) hits.value = result
     } catch {
       if (mine === requestNo) hits.value = []
@@ -102,7 +106,7 @@ async function onCreate(name: string) {
     :loading="loading"
     ignore-filter
     open-on-focus
-    :create-item="searchTerm.trim() ? 'always' : false"
+    :create-item="scope === 'all' && searchTerm.trim() ? 'always' : false"
     placeholder="Ingredient"
     icon="i-lucide-search"
     class="w-full"
@@ -114,6 +118,9 @@ async function onCreate(name: string) {
     </template>
     <template #create-item-label="{ item }">
       Create “{{ item }}” as my ingredient
+    </template>
+    <template #content-bottom>
+      <MealsBlsCredit class="px-2 py-1.5 border-t border-gray-100 dark:border-gray-800" />
     </template>
     <template #empty>
       {{ searchTerm.trim() ? 'No match' : 'Type to search' }}

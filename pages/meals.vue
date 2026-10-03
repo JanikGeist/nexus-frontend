@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // Parent of the Meals area: header, tab bar, and the active tab's page.
-// Tabs are added as their pages land (Ingredients, later Plan and Shopping).
+// Tabs are added as their pages land (Plan and Shopping come in later phases).
 const route = useRoute()
 
 const tabs = [
   { label: 'Recipes', to: '/meals/recipes', icon: 'i-lucide-book-open' },
+  { label: 'My ingredients', to: '/meals/ingredients', icon: 'i-lucide-carrot' },
 ]
 
 const isActive = (to: string) => route.path === to || route.path.startsWith(`${to}/`)

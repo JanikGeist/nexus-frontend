@@ -9,6 +9,11 @@ import type {
   IngredientUsage,
   MealSlot,
   MealSlotList,
+  CreateEntryDto,
+  PlanEntry,
+  UpdateEntryDto,
+  WeekPlan,
+  WeekSlot,
   PrivateIngredient,
   Recipe,
   RecipePage,
@@ -75,6 +80,26 @@ export function useMeals() {
   const reorderSlots = (ids: string[]) =>
     api<MealSlotList>('/settings/slots/order', { method: 'PUT', body: { ids } })
 
+  // ── Week plan ──────────────────────────────────────────────────────────────
+  const weekPath = (y: number, w: number) => `/plan/weeks/${y}/${w}`
+  const getWeek = (y: number, w: number) => api<WeekPlan>(weekPath(y, w))
+  const materializeWeek = (y: number, w: number) => api<WeekPlan>(weekPath(y, w), { method: 'PUT' })
+  const addWeekSlot = (y: number, w: number, dto: { name: string, kcalTarget: number }) =>
+    api<WeekSlot>(`${weekPath(y, w)}/slots`, { method: 'POST', body: dto })
+  const updateWeekSlot = (id: string, dto: { name?: string, kcalTarget?: number }) =>
+    api<WeekSlot>(`/plan/week-slots/${id}`, { method: 'PATCH', body: dto })
+  const deleteWeekSlot = (id: string, force = false) =>
+    api(`/plan/week-slots/${id}`, { method: 'DELETE', query: force ? { force: 'true' } : {} })
+  const reorderWeekSlots = (y: number, w: number, ids: string[]) =>
+    api<WeekPlan>(`${weekPath(y, w)}/slots/order`, { method: 'PUT', body: { ids } })
+  const clearEntries = (y: number, w: number, day?: number) =>
+    api<{ removed: number }>(`${weekPath(y, w)}/entries`, { method: 'DELETE', query: day ? { day } : {} })
+  const createEntry = (dto: CreateEntryDto) => api<PlanEntry>('/plan/entries', { method: 'POST', body: dto })
+  const updateEntry = (id: string, dto: UpdateEntryDto) =>
+    api<PlanEntry>(`/plan/entries/${id}`, { method: 'PATCH', body: dto })
+  const deleteEntry = (id: string) => api(`/plan/entries/${id}`, { method: 'DELETE' })
+  const recipePlanUsage = (id: string) => api<{ entries: number }>(`/recipes/${id}/plan-usage`)
+
   // ── Units ──────────────────────────────────────────────────────────────────
   async function ensureUnits(): Promise<Unit[]> {
     if (units.value.length === 0) units.value = await api<Unit[]>('/units')
@@ -104,6 +129,17 @@ export function useMeals() {
     updateSlot,
     deleteSlot,
     reorderSlots,
+    getWeek,
+    materializeWeek,
+    addWeekSlot,
+    updateWeekSlot,
+    deleteWeekSlot,
+    reorderWeekSlots,
+    clearEntries,
+    createEntry,
+    updateEntry,
+    deleteEntry,
+    recipePlanUsage,
     ensureUnits,
   }
 }

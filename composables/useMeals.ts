@@ -2,6 +2,7 @@
 // Thin $fetch wrappers, same-origin cookie auth (no tokens). A 401 means the
 // session is gone, so it goes to /login like the other live composables.
 import type {
+  AddShoppingItemDto,
   AdminIngredient,
   AdminIngredientPage,
   IngredientHit,
@@ -19,6 +20,8 @@ import type {
   Recipe,
   RecipePage,
   RecipeQuery,
+  ShoppingLine,
+  ShoppingList,
   SaveRecipeDto,
   Unit,
 } from './meals.types'
@@ -103,6 +106,18 @@ export function useMeals() {
     api<SuggestionList>(`${weekPath(y, w)}/suggestions`, { query: { day, slotPosition } })
   const recipePlanUsage = (id: string) => api<{ entries: number }>(`/recipes/${id}/plan-usage`)
 
+  // ── Shopping list ──────────────────────────────────────────────────────────
+  const getShopping = () => api<ShoppingList>('/shopping')
+  const addShoppingItem = (dto: AddShoppingItemDto) =>
+    api<ShoppingLine>('/shopping/items', { method: 'POST', body: dto })
+  const updateShoppingLine = (
+    id: string,
+    dto: { ticked?: boolean, amount?: string | null, unit?: UnitCode | null, text?: string },
+  ) => api<ShoppingLine>(`/shopping/lines/${id}`, { method: 'PATCH', body: dto })
+  const deleteShoppingLine = (id: string) => api(`/shopping/lines/${id}`, { method: 'DELETE' })
+  const removeTickedLines = () => api<{ removed: number }>('/shopping/remove-ticked', { method: 'POST' })
+  const clearShopping = () => api<{ removed: number }>('/shopping/lines', { method: 'DELETE' })
+
   // ── Units ──────────────────────────────────────────────────────────────────
   async function ensureUnits(): Promise<Unit[]> {
     if (units.value.length === 0) units.value = await api<Unit[]>('/units')
@@ -144,6 +159,12 @@ export function useMeals() {
     deleteEntry,
     recipePlanUsage,
     getSuggestions,
+    getShopping,
+    addShoppingItem,
+    updateShoppingLine,
+    deleteShoppingLine,
+    removeTickedLines,
+    clearShopping,
     ensureUnits,
   }
 }

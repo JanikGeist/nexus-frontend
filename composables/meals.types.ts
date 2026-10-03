@@ -134,3 +134,23 @@ export interface AdminIngredientPage {
   page: number
   pageSize: number
 }
+
+// ── Meal slots (Settings) ────────────────────────────────────────────────────
+
+/** One of the user's meals (Breakfast, Lunch, …) with its kcal target. */
+export interface MealSlot {
+  id: string
+  name: string
+  kcalTarget: number
+  position: number
+}
+
+export interface MealSlotList {
+  slots: MealSlot[]
+  /** Sum of the targets: the budget of every day. */
+  dayTargetKcal: number
+}
+
+export const MAX_MEAL_SLOTS = 8
+export const SLOT_NAME_MAX_LENGTH = 40
+export const SLOT_KCAL_MAX = 5000

@@ -7,6 +7,8 @@ import type {
   IngredientHit,
   IngredientSearch,
   IngredientUsage,
+  MealSlot,
+  MealSlotList,
   PrivateIngredient,
   Recipe,
   RecipePage,
@@ -63,6 +65,16 @@ export function useMeals() {
     dto: { nameDe?: string, nameEn?: string, defaultUnit?: UnitCode | null },
   ) => api<AdminIngredient>(`/admin/ingredients/${id}`, { method: 'PATCH', body: dto })
 
+  // ── Meal slots (Settings) ──────────────────────────────────────────────────
+  const listSlots = () => api<MealSlotList>('/settings/slots')
+  const createSlot = (dto: { name: string, kcalTarget: number }) =>
+    api<MealSlot>('/settings/slots', { method: 'POST', body: dto })
+  const updateSlot = (id: string, dto: { name?: string, kcalTarget?: number }) =>
+    api<MealSlot>(`/settings/slots/${id}`, { method: 'PATCH', body: dto })
+  const deleteSlot = (id: string) => api(`/settings/slots/${id}`, { method: 'DELETE' })
+  const reorderSlots = (ids: string[]) =>
+    api<MealSlotList>('/settings/slots/order', { method: 'PUT', body: { ids } })
+
   // ── Units ──────────────────────────────────────────────────────────────────
   async function ensureUnits(): Promise<Unit[]> {
     if (units.value.length === 0) units.value = await api<Unit[]>('/units')
@@ -87,6 +99,11 @@ export function useMeals() {
     adminListIngredients,
     adminCreateIngredient,
     adminUpdateIngredient,
+    listSlots,
+    createSlot,
+    updateSlot,
+    deleteSlot,
+    reorderSlots,
     ensureUnits,
   }
 }

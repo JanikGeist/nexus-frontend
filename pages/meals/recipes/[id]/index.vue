@@ -46,7 +46,12 @@ async function duplicate() {
   busy.value = true
   try {
     const copy = await duplicateRecipe(recipe.value.id)
-    toast.add({ title: 'Recipe duplicated', color: 'success' })
+    toast.add({
+      title: 'Recipe duplicated',
+      description: 'You are looking at the copy.',
+      color: 'success',
+      actions: [{ label: 'Edit copy', icon: 'i-lucide-pencil', onClick: () => { navigateTo(`/meals/recipes/${copy.id}/edit`) } }],
+    })
     await navigateTo(`/meals/recipes/${copy.id}`)
   } catch (err: unknown) {
     toast.add({ title: 'Could not duplicate', description: extractMessage(err), color: 'error' })
@@ -56,6 +61,8 @@ async function duplicate() {
 }
 
 const deleteOpen = ref(false)
+const openDelete = () => { deleteOpen.value = true }
+const closeDelete = () => { deleteOpen.value = false }
 
 async function confirmDelete() {
   if (!recipe.value) return
@@ -99,10 +106,13 @@ async function confirmDelete() {
           {{ recipe.title }}
         </h2>
         <div class="flex gap-2 shrink-0">
+          <UButton :to="`/meals/recipes/${recipe.id}/edit`" icon="i-lucide-pencil" size="sm">
+            Edit
+          </UButton>
           <UButton icon="i-lucide-copy" variant="outline" size="sm" :loading="busy" @click="duplicate">
             Duplicate
           </UButton>
-          <UButton icon="i-lucide-trash-2" color="error" variant="outline" size="sm" :disabled="busy" @click="deleteOpen = true">
+          <UButton icon="i-lucide-trash-2" color="error" variant="outline" size="sm" :disabled="busy" @click="openDelete">
             Delete
           </UButton>
         </div>
@@ -183,7 +193,7 @@ async function confirmDelete() {
     <UModal v-model:open="deleteOpen" title="Delete recipe?" :description="recipe ? `“${recipe.title}” will be deleted for good.` : ''">
       <template #footer>
         <div class="flex justify-end gap-2 w-full">
-          <UButton variant="ghost" :disabled="busy" @click="deleteOpen = false">
+          <UButton variant="ghost" :disabled="busy" @click="closeDelete">
             Cancel
           </UButton>
           <UButton color="error" :loading="busy" @click="confirmDelete">
@@ -195,11 +205,3 @@ async function confirmDelete() {
   </div>
 </template>
 
-<style scoped>
-.recipe-markdown :deep(h2) { font-size: 1.125rem; font-weight: 600; margin: 1rem 0 0.5rem; }
-.recipe-markdown :deep(h3) { font-weight: 600; margin: 0.75rem 0 0.25rem; }
-.recipe-markdown :deep(p) { margin: 0.5rem 0; }
-.recipe-markdown :deep(ul) { list-style: disc; padding-left: 1.5rem; margin: 0.5rem 0; }
-.recipe-markdown :deep(ol) { list-style: decimal; padding-left: 1.5rem; margin: 0.5rem 0; }
-.recipe-markdown :deep(a[href]) { color: var(--ui-primary); text-decoration: underline; }
-</style>

@@ -11,6 +11,7 @@ import type {
   MealSlotList,
   CreateEntryDto,
   PlanEntry,
+  SuggestionList,
   UpdateEntryDto,
   WeekPlan,
   WeekSlot,
@@ -98,6 +99,8 @@ export function useMeals() {
   const updateEntry = (id: string, dto: UpdateEntryDto) =>
     api<PlanEntry>(`/plan/entries/${id}`, { method: 'PATCH', body: dto })
   const deleteEntry = (id: string) => api(`/plan/entries/${id}`, { method: 'DELETE' })
+  const getSuggestions = (y: number, w: number, day: number, slotPosition: number) =>
+    api<SuggestionList>(`${weekPath(y, w)}/suggestions`, { query: { day, slotPosition } })
   const recipePlanUsage = (id: string) => api<{ entries: number }>(`/recipes/${id}/plan-usage`)
 
   // ── Units ──────────────────────────────────────────────────────────────────
@@ -140,6 +143,7 @@ export function useMeals() {
     updateEntry,
     deleteEntry,
     recipePlanUsage,
+    getSuggestions,
     ensureUnits,
   }
 }

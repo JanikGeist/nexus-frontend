@@ -82,6 +82,9 @@ const err = (key: string) => errors.value[key]
     />
 
     <section class="space-y-4">
+      <UFormField label="Cover photo">
+        <MealsCoverImageInput v-model="draft.cover" />
+      </UFormField>
       <UFormField label="Title" required :error="err('title')" :data-field-error="err('title') ? '' : undefined">
         <UInput v-model="draft.title" :maxlength="200" class="w-full" autofocus />
       </UFormField>

@@ -120,7 +120,18 @@ const searching = computed(() => q.value.trim() !== '')
     <template v-else-if="result">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" :class="{ 'opacity-60': loading }">
         <NuxtLink v-for="recipe in result.items" :key="recipe.id" :to="`/meals/recipes/${recipe.id}`" class="block">
-          <UCard class="h-full hover:ring-2 hover:ring-primary-500 transition-shadow cursor-pointer">
+          <UCard class="h-full hover:ring-2 hover:ring-primary-500 transition-shadow cursor-pointer overflow-hidden" :ui="{ body: 'p-0 sm:p-0' }">
+            <div class="aspect-[16/9] bg-gray-100 dark:bg-gray-800 flex items-center justify-center" data-card-cover>
+              <img
+                v-if="recipe.thumbnailUrl"
+                :src="recipe.thumbnailUrl"
+                :alt="recipe.title"
+                loading="lazy"
+                class="w-full h-full object-cover"
+              >
+              <UIcon v-else name="i-lucide-chef-hat" class="w-10 h-10 text-gray-300 dark:text-gray-600" />
+            </div>
+            <div class="p-4 sm:p-6">
             <h2 class="font-medium line-clamp-2 mb-3">
               {{ recipe.title }}
             </h2>
@@ -137,6 +148,7 @@ const searching = computed(() => q.value.trim() !== '')
                 <UIcon name="i-lucide-clock" class="w-4 h-4" />
                 {{ recipe.timeMinutes }} min
               </span>
+            </div>
             </div>
           </UCard>
         </NuxtLink>

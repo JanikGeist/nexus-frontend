@@ -133,7 +133,7 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [
       <header
         class="relative overflow-hidden rounded-2xl"
         :class="recipe.imageUrl
-          ? 'aspect-[4/3] sm:aspect-[21/9] bg-gray-900'
+          ? 'h-56 sm:h-72 lg:h-80 bg-gray-900'
           : 'bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-950 dark:to-gray-900'"
         data-hero
       >

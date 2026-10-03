@@ -36,6 +36,8 @@ export interface RecipeSummary {
   kcalPerPortion: number
   basePortions: number
   timeMinutes: number | null
+  /** The description as plain text, shortened for a card. */
+  excerpt: string | null
   thumbnailUrl: string | null
   updatedAt: string
 }

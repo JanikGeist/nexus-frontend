@@ -281,3 +281,28 @@ export type AddShoppingItemDto
     | { text: string }
 
 export const SHOPPING_TEXT_MAX_LENGTH = 120
+
+export interface PlanCandidate {
+  recipeId: string
+  title: string
+  basePortions: number
+  plannedPortions: number
+  entryIds: string[]
+  /** e.g. "Mon, Wed" */
+  days: string
+}
+
+/** One-offs with the same name in the selected days; added as a custom item. */
+export interface PlanOneOffCandidate {
+  name: string
+  count: number
+  entryIds: string[]
+  days: string
+}
+
+export interface PlanCandidates {
+  recipes: PlanCandidate[]
+  oneOffs: PlanOneOffCandidate[]
+}
+
+export const MAX_SHOPPING_PORTIONS = 100

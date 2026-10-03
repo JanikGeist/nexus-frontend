@@ -11,6 +11,7 @@ import type {
   MealSlot,
   MealSlotList,
   CreateEntryDto,
+  PlanCandidates,
   PlanEntry,
   SuggestionList,
   UpdateEntryDto,
@@ -116,6 +117,10 @@ export function useMeals() {
   ) => api<ShoppingLine>(`/shopping/lines/${id}`, { method: 'PATCH', body: dto })
   const deleteShoppingLine = (id: string) => api(`/shopping/lines/${id}`, { method: 'DELETE' })
   const removeTickedLines = () => api<{ removed: number }>('/shopping/remove-ticked', { method: 'POST' })
+  const planCandidates = (isoYear: number, isoWeek: number, days: number[]) =>
+    api<PlanCandidates>('/shopping/plan-candidates', { query: { isoYear, isoWeek, days: days.join(',') } })
+  const addFromPlan = (entryIds: string[], portions: { recipeId: string, portions: number }[]) =>
+    api<{ linesAdded: number, linesMerged: number }>('/shopping/add-from-plan', { method: 'POST', body: { entryIds, portions } })
   const clearShopping = () => api<{ removed: number }>('/shopping/lines', { method: 'DELETE' })
 
   // ── Units ──────────────────────────────────────────────────────────────────
@@ -165,6 +170,8 @@ export function useMeals() {
     deleteShoppingLine,
     removeTickedLines,
     clearShopping,
+    planCandidates,
+    addFromPlan,
     ensureUnits,
   }
 }

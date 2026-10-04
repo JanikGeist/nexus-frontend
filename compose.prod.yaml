@@ -11,7 +11,6 @@ services:
       # SSR runtime config — without this the app falls back to the dev
       # default http://login.nexus.localhost and login redirects break.
       - NUXT_PUBLIC_AUTH_BASE_URL=${NUXT_PUBLIC_AUTH_BASE_URL:?set to the OAuth2 Proxy login URL, e.g. https://login.nexusofconstructs.de}
-      - NUXT_PUBLIC_OIDC_LOGOUT_URL=${NUXT_PUBLIC_OIDC_LOGOUT_URL:?set to the Keycloak end-session endpoint, e.g. https://auth.nexusofconstructs.de/realms/nexus/protocol/openid-connect/logout}
     volumes: !reset []
     deploy:
       resources:

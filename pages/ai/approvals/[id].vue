@@ -2,8 +2,9 @@
 import type { AiApproval, ApprovalStatus } from '~/composables/useConnectedAi'
 
 // The page an AI approval link opens (notification, banner, or the agent's own
-// link). It shows the real item, read with the user's session, next to what
-// the AI asked for, and decides nothing on its own: only the buttons do.
+// link). It shows the real item (or every item of a batch), read with the
+// user's session, next to what the AI asked for, and decides nothing on its
+// own: only the buttons do.
 const route = useRoute()
 const toast = useToast()
 const api = useConnectedAi()
@@ -12,19 +13,29 @@ const { subscribe } = useRealtime()
 
 const id = computed(() => String(route.params.id))
 const approval = ref<AiApproval | null>(null)
-const item = ref<Record<string, unknown> | null>(null)
-const itemState = ref<'loading' | 'ok' | 'gone' | 'error'>('loading')
+interface PreviewItem {
+  state: 'loading' | 'ok' | 'gone' | 'error'
+  data: Record<string, unknown> | null
+}
+const items = ref<PreviewItem[]>([])
+const item = computed(() => items.value[0]?.data ?? null)
+const itemState = computed(() => items.value[0]?.state ?? 'loading')
+const isBatch = computed(() => (approval.value?.preview.urls.length ?? 0) > 1)
 const loadError = ref<string | null>(null)
 const deciding = ref<'APPROVED' | 'DENIED' | null>(null)
 const now = ref(Date.now())
 
-/** A few known tools get a sentence; any other shows its name. */
-const ACTIONS: Record<string, string> = {
-  'todos.delete': 'delete this todo',
+/** A few known tools get a sentence (n = number of items); any other shows its name. */
+const ACTIONS: Record<string, (n: number) => string> = {
+  'todos.delete': () => 'delete this todo',
+  'todos.delete_many': n => `delete these ${n} todos`,
 }
-const action = computed(() =>
-  approval.value ? (ACTIONS[approval.value.tool] ?? `run ${approval.value.tool} on this item`) : '',
-)
+const action = computed(() => {
+  const a = approval.value
+  if (!a) return ''
+  const n = a.preview.urls.length
+  return ACTIONS[a.tool]?.(n) ?? `run ${a.tool} on ${n > 1 ? `these ${n} items` : 'this item'}`
+})
 
 async function load() {
   try {
@@ -37,18 +48,19 @@ async function load() {
       : extractMessage(err)
     return
   }
-  if (itemState.value === 'loading' || itemState.value === 'error') await loadItem()
+  if (items.value.length === 0 || items.value.some(i => i.state === 'error')) await loadItems()
 }
 
-async function loadItem() {
-  if (!approval.value) return
-  try {
-    item.value = await $fetch<Record<string, unknown>>(approval.value.preview.url)
-    itemState.value = 'ok'
-  }
-  catch (err) {
-    itemState.value = (err as { statusCode?: number }).statusCode === 404 ? 'gone' : 'error'
-  }
+async function loadItems() {
+  const urls = approval.value?.preview.urls ?? []
+  items.value = await Promise.all(urls.map(async (url): Promise<PreviewItem> => {
+    try {
+      return { state: 'ok', data: await $fetch<Record<string, unknown>>(url) }
+    }
+    catch (err) {
+      return { state: (err as { statusCode?: number }).statusCode === 404 ? 'gone' : 'error', data: null }
+    }
+  }))
 }
 
 let timer: ReturnType<typeof setInterval> | undefined
@@ -137,7 +149,36 @@ function show(value: unknown): string {
             </div>
           </div>
 
-          <div class="rounded-lg border border-gray-200 dark:border-gray-800 p-4">
+          <div v-if="isBatch" class="rounded-lg border border-gray-200 dark:border-gray-800 p-4">
+            <p class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">
+              {{ status === 'PENDING' ? `These ${approval.preview.urls.length} items, as they are now` : `The ${approval.preview.urls.length} items` }}
+            </p>
+            <p v-if="items.length === 0" class="text-sm text-gray-500">
+              Loading…
+            </p>
+            <ul v-else class="divide-y divide-gray-200 dark:divide-gray-800">
+              <li v-for="(entry, index) in items" :key="approval.preview.urls[index]" class="py-2 first:pt-0 last:pb-0">
+                <p v-if="entry.state === 'gone'" class="text-sm text-gray-500 dark:text-gray-400">
+                  This item doesn't exist anymore.
+                </p>
+                <p v-else-if="entry.state === 'error' || !entry.data" class="text-sm text-red-600 dark:text-red-400">
+                  This item could not be loaded.
+                </p>
+                <template v-else>
+                  <p class="font-semibold break-words">
+                    {{ show(entry.data[approval.preview.title]) }}
+                  </p>
+                  <p v-if="approval.preview.details.length" class="text-sm text-gray-500 dark:text-gray-400">
+                    <span v-for="(field, i) in approval.preview.details" :key="field">
+                      {{ i > 0 ? ' · ' : '' }}{{ label(field) }}: {{ show(entry.data[field]) }}
+                    </span>
+                  </p>
+                </template>
+              </li>
+            </ul>
+          </div>
+
+          <div v-else class="rounded-lg border border-gray-200 dark:border-gray-800 p-4">
             <p class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">
               {{ status === 'PENDING' ? 'The item, as it is now' : 'The item' }}
             </p>

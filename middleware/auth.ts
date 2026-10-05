@@ -7,7 +7,7 @@ export default defineNuxtRouteMiddleware((to) => {
   if (import.meta.server) {
     const session = useCookie('_oauth2_proxy')
     if (!session.value) {
-      return navigateTo('/login')
+      return navigateTo({ path: '/login', query: { rd: useRequestURL().href } })
     }
   }
 })

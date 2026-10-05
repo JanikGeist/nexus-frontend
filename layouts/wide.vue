@@ -7,6 +7,9 @@
          stays fully responsive on small screens. -->
     <div class="w-full px-4 sm:px-6 lg:px-8">
       <AppHeader />
+      <ClientOnly>
+        <AiApprovalBanner />
+      </ClientOnly>
       <main>
         <slot />
       </main>

@@ -35,6 +35,13 @@ export default defineNuxtConfig({
     },
   },
 
+  // The Connected AI pages (approvals especially) must never be framed by
+  // another site: a hidden frame could trick a click on Approve.
+  routeRules: {
+    '/ai': { headers: { 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'" } },
+    '/ai/**': { headers: { 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'" } },
+  },
+
   devServer: {
     port: 3000,
     host: '0.0.0.0',

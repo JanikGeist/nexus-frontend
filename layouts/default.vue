@@ -2,6 +2,9 @@
   <UApp>
     <UContainer>
       <AppHeader />
+      <ClientOnly>
+        <AiApprovalBanner />
+      </ClientOnly>
       <main>
         <slot />
       </main>

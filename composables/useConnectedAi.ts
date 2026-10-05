@@ -21,6 +21,8 @@ export type ActivityOutcome =
   | 'BLOCKED'
   | 'SWITCHED_OFF'
   | 'PERMISSION_MISSING'
+  | 'APPROVAL_NEEDED'
+  | 'DENIED'
   | 'INVALID_INPUT'
   | 'API_ERROR'
   | 'ERROR'
@@ -34,6 +36,26 @@ export interface AiActivity {
   outcome: ActivityOutcome
   status: number | null
 }
+
+export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'DENIED' | 'EXPIRED' | 'USED' | 'CANCELLED'
+
+export interface AiApproval {
+  id: string
+  tool: string
+  clientId: string
+  clientHost: string
+  /** What the AI sent: show as plain text, never as markup. */
+  args: Record<string, unknown>
+  /** `url` is the item's read route, fetched with the user's own session. */
+  preview: { path: string, title: string, details: string[], url: string }
+  status: ApprovalStatus
+  createdAt: string
+  expiresAt: string
+  decidedAt: string | null
+}
+
+/** nexus-realtime topic of the user's approvals (only they may subscribe). */
+export const approvalsTopic = (userId: string) => `mcp-approvals:${userId}`
 
 export interface AiConnection {
   id: string
@@ -82,6 +104,10 @@ export function useConnectedAi() {
     })
   const fetchActivity = (query: { cursor?: string, limit?: number, clientId?: string } = {}) =>
     $fetch<{ items: AiActivity[], nextCursor: string | null }>('/api/mcp/activity', { query })
+  const fetchApprovals = () => $fetch<{ items: AiApproval[] }>('/api/mcp/approvals')
+  const fetchApproval = (id: string) => $fetch<AiApproval>(`/api/mcp/approvals/${id}`)
+  const decideApproval = (id: string, status: 'APPROVED' | 'DENIED') =>
+    $fetch<AiApproval>(`/api/mcp/approvals/${id}`, { method: 'PATCH', body: { status } })
   const fetchAcknowledgment = () => $fetch<RiskAcknowledgment>('/api/mcp/acknowledgment')
   const accept = (version: number) =>
     $fetch<RiskAcknowledgment>('/api/mcp/acknowledgment', { method: 'PUT', body: { version } })
@@ -93,6 +119,9 @@ export function useConnectedAi() {
     setPermission,
     disconnectAll,
     fetchActivity,
+    fetchApprovals,
+    fetchApproval,
+    decideApproval,
     fetchAcknowledgment,
     accept,
   }

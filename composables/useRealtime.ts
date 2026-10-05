@@ -313,6 +313,9 @@ const HUB_EVENTS = [
   'message.read',
   'room.renamed',
   'room.members.changed',
+  'approval.created',
+  'approval.decided',
+  'approval.used',
 ]
 
 /** "Ana", "Ana and Bo", "Ana and 3 others" — for a presence label. */

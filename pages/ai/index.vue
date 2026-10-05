@@ -2,6 +2,7 @@
 import type {
   ActivityOutcome,
   AiActivity,
+  AiApproval,
   AiConnection,
   AiPermission,
   ConnectSetup,
@@ -22,6 +23,7 @@ const confirmAllOpen = ref(false)
 const disconnectingAll = ref(false)
 
 const switching = ref<string | null>(null)
+const approvals = ref<AiApproval[]>([])
 const activity = ref<AiActivity[]>([])
 const activityCursor = ref<string | null>(null)
 const activityAgent = ref<string>('all')
@@ -90,12 +92,14 @@ watch(activityAgent, () => {
 async function load() {
   loadError.value = null
   try {
-    const [s, n, c] = await Promise.all([
+    const [s, n, c, a] = await Promise.all([
       api.fetchSetup(),
       api.fetchAcknowledgment(),
       api.fetchConnections(),
+      api.fetchApprovals(),
       loadActivity(),
     ])
+    approvals.value = a.items
     setup.value = s
     notice.value = n
     connections.value = c.items
@@ -116,6 +120,7 @@ onMounted(() => {
   timer = setInterval(async () => {
     try {
       connections.value = (await api.fetchConnections()).items
+      approvals.value = (await api.fetchApprovals()).items
       // Only the first page refreshes itself; once more is loaded, the list stays put.
       if (activity.value.length <= 25) await loadActivity()
     }
@@ -218,6 +223,8 @@ const OUTCOME: Record<ActivityOutcome, { label: string, color: 'success' | 'warn
   BLOCKED: { label: 'Disconnected', color: 'neutral' },
   SWITCHED_OFF: { label: 'Permission off', color: 'neutral' },
   PERMISSION_MISSING: { label: 'Asked for permission', color: 'info' },
+  APPROVAL_NEEDED: { label: 'Waiting for your OK', color: 'warning' },
+  DENIED: { label: 'Not approved', color: 'neutral' },
   INVALID_INPUT: { label: 'Invalid request', color: 'warning' },
   API_ERROR: { label: 'Service error', color: 'error' },
   ERROR: { label: 'Failed', color: 'error' },
@@ -251,6 +258,31 @@ const STATUS = {
     />
 
     <template v-else-if="!loading">
+      <UCard v-if="approvals.length > 0">
+        <template #header>
+          <h2 class="text-base font-semibold">
+            Waiting for your OK
+          </h2>
+        </template>
+        <ul class="divide-y divide-gray-200 dark:divide-gray-800 -my-2">
+          <li v-for="approval in approvals" :key="approval.id" class="py-2 flex flex-wrap items-center gap-3">
+            <UIcon name="i-lucide-shield-alert" class="w-5 h-5 text-amber-500" />
+            <div class="flex-1 min-w-0">
+              <p class="text-sm">
+                <span class="font-medium">{{ aiClientLabel(approval) }}</span> wants to run
+                <span class="font-mono text-xs">{{ approval.tool }}</span>
+              </p>
+              <p class="text-xs text-gray-500 dark:text-gray-400">
+                Asked {{ formatDate(approval.createdAt) }}
+              </p>
+            </div>
+            <UButton size="sm" color="warning" :to="`/ai/approvals/${approval.id}`">
+              Review
+            </UButton>
+          </li>
+        </ul>
+      </UCard>
+
       <UAlert
         v-if="pending.length > 0"
         color="warning"

@@ -42,6 +42,7 @@ const userMenuItems = computed(() => [
   [
     { label: 'Profile', icon: 'i-lucide-user', to: '/profile' },
     { label: 'Settings', icon: 'i-lucide-settings', to: '/settings' },
+    { label: 'Connected AI', icon: 'i-lucide-bot', to: '/ai' },
   ],
   [{ label: 'Logout', icon: 'i-lucide-log-out', onSelect: logout }],
 ])

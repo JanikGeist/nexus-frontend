@@ -67,7 +67,9 @@ export function useAuth() {
     authChecked.value = true
 
     if (!user.value) {
-      window.location.replace('/login')
+      // Come back to the page that was asked for (a deep link like /ai, or the
+      // link in a notification) instead of the dashboard.
+      window.location.replace(`/login?rd=${encodeURIComponent(window.location.href)}`)
     }
   }
 

@@ -77,7 +77,7 @@ function openDay(date: string) {
 <template>
   <div>
     <!-- hero -->
-    <div class="todos-hero relative overflow-hidden rounded-2xl px-6 py-6 sm:px-8 sm:py-7 mb-6 text-white">
+    <div class="app-hero relative overflow-hidden rounded-2xl px-6 py-6 sm:px-8 sm:py-7 mb-6 text-white">
       <div class="relative z-10 flex items-center justify-between gap-4 flex-wrap">
         <div>
           <p class="text-sm/relaxed opacity-90">{{ greeting }}</p>

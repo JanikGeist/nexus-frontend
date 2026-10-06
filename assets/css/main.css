@@ -47,11 +47,11 @@ html body {
  * and dark modes track the theme.
  */
 
-/* Gradient hero banner (green → emerald), brand-consistent but elevated. */
-.todos-hero {
+/* Gradient hero banner (green → emerald) at the top of an area (Todos, Connected AI). */
+.app-hero {
   background-image: linear-gradient(120deg, #16a34a 0%, #22c55e 45%, #10b981 100%);
 }
-.todos-hero::after {
+.app-hero::after {
   content: "";
   position: absolute;
   inset: 0;

@@ -40,7 +40,7 @@ const visible = computed(() =>
   pending.value.length > 0 && route.path !== '/ai' && !route.path.startsWith('/ai/'),
 )
 const target = computed(() =>
-  pending.value.length === 1 ? `/ai/approvals/${pending.value[0]!.id}` : '/ai',
+  pending.value.length === 1 ? `/ai/approvals/${pending.value[0]!.id}` : '/ai/approvals',
 )
 </script>
 

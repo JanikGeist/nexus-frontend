@@ -10,6 +10,8 @@ const toast = useToast()
 const api = useConnectedAi()
 const { user } = useAuth()
 const { subscribe } = useRealtime()
+// The tab badge and the banner shouldn't wait for the next poll after a decision.
+const { refreshApprovals } = useConnectedAiState()
 
 const id = computed(() => String(route.params.id))
 const approval = ref<AiApproval | null>(null)
@@ -111,6 +113,7 @@ async function decide(decision: 'APPROVED' | 'DENIED') {
   deciding.value = decision
   try {
     approval.value = await api.decideApproval(id.value, decision)
+    void refreshApprovals().catch(() => {})
   }
   catch (err) {
     toast.add({ title: 'Could not save your decision', description: extractMessage(err), color: 'error' })
@@ -140,14 +143,14 @@ function show(value: unknown): string {
 </script>
 
 <template>
-  <div class="max-w-xl mx-auto space-y-6">
+  <div class="max-w-xl space-y-6">
     <div>
-      <NuxtLink to="/ai" class="text-sm text-gray-500 dark:text-gray-400 hover:underline">
-        ← Connected AI
+      <NuxtLink to="/ai/approvals" class="text-sm text-gray-500 dark:text-gray-400 hover:underline">
+        ← Approvals
       </NuxtLink>
-      <h1 class="text-2xl font-bold mt-2">
+      <h2 class="text-lg font-semibold mt-2">
         An AI agent asks for your OK
-      </h1>
+      </h2>
     </div>
 
     <UAlert v-if="loadError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="loadError" />

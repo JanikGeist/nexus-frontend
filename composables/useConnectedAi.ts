@@ -62,6 +62,8 @@ export interface AiApproval {
   createdAt: string
   expiresAt: string
   decidedAt: string | null
+  /** Where the user decided: this page or an ntfy button on the phone. */
+  decidedVia: 'browser' | 'phone' | null
 }
 
 /** nexus-realtime topic of the user's approvals (only they may subscribe). */

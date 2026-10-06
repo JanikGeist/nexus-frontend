@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import type { AiConnection, ConnectSetup, RiskAcknowledgment } from '~/composables/useConnectedAi'
+import type {
+  ActivityOutcome,
+  AiActivity,
+  AiConnection,
+  AiPermission,
+  ConnectSetup,
+  RiskAcknowledgment,
+} from '~/composables/useConnectedAi'
 
 const toast = useToast()
 const api = useConnectedAi()
@@ -13,6 +20,13 @@ const busyId = ref<string | null>(null)
 const accepting = ref(false)
 const confirmAllOpen = ref(false)
 const disconnectingAll = ref(false)
+
+const switching = ref<string | null>(null)
+const activity = ref<AiActivity[]>([])
+const activityCursor = ref<string | null>(null)
+const activityAgent = ref<string>('all')
+const loadingActivity = ref(false)
+const loadingMore = ref(false)
 
 const pending = computed(() => connections.value.filter(c => c.status === 'PENDING'))
 const anyLeft = computed(() => connections.value.some(c => c.status !== 'BLOCKED'))
@@ -29,6 +43,50 @@ const clients = [
   },
 ]
 
+const agentOptions = computed(() => [
+  { label: 'All agents', value: 'all' },
+  ...connections.value.map(c => ({ label: `${aiClientLabel(c)} (${c.clientHost})`, value: c.clientId })),
+])
+
+async function loadActivity() {
+  loadingActivity.value = true
+  try {
+    const page = await api.fetchActivity({
+      limit: 25,
+      ...(activityAgent.value !== 'all' ? { clientId: activityAgent.value } : {}),
+    })
+    activity.value = page.items
+    activityCursor.value = page.nextCursor
+  }
+  finally {
+    loadingActivity.value = false
+  }
+}
+
+async function loadMoreActivity() {
+  if (!activityCursor.value) return
+  loadingMore.value = true
+  try {
+    const page = await api.fetchActivity({
+      limit: 25,
+      cursor: activityCursor.value,
+      ...(activityAgent.value !== 'all' ? { clientId: activityAgent.value } : {}),
+    })
+    activity.value = [...activity.value, ...page.items]
+    activityCursor.value = page.nextCursor
+  }
+  catch (err) {
+    toast.add({ title: 'Could not load more activity', description: extractMessage(err), color: 'error' })
+  }
+  finally {
+    loadingMore.value = false
+  }
+}
+
+watch(activityAgent, () => {
+  loadActivity().catch(err => toast.add({ title: 'Could not load the activity', description: extractMessage(err), color: 'error' }))
+})
+
 async function load() {
   loadError.value = null
   try {
@@ -36,6 +94,7 @@ async function load() {
       api.fetchSetup(),
       api.fetchAcknowledgment(),
       api.fetchConnections(),
+      loadActivity(),
     ])
     setup.value = s
     notice.value = n
@@ -57,6 +116,8 @@ onMounted(() => {
   timer = setInterval(async () => {
     try {
       connections.value = (await api.fetchConnections()).items
+      // Only the first page refreshes itself; once more is loaded, the list stays put.
+      if (activity.value.length <= 25) await loadActivity()
     }
     catch {
       // The next tick or a reload will show the error.
@@ -109,6 +170,20 @@ async function changeStatus(connection: AiConnection, status: 'ACTIVE' | 'BLOCKE
   }
 }
 
+async function switchPermission(connection: AiConnection, permission: AiPermission, enabled: boolean) {
+  switching.value = `${connection.id}/${permission.scope}`
+  try {
+    const updated = await api.setPermission(connection.id, permission.scope, enabled)
+    connections.value = connections.value.map(c => (c.id === updated.id ? updated : c))
+  }
+  catch (err) {
+    toast.add({ title: 'Could not change that permission', description: extractMessage(err), color: 'error' })
+  }
+  finally {
+    switching.value = null
+  }
+}
+
 async function disconnectEverything() {
   disconnectingAll.value = true
   try {
@@ -128,6 +203,24 @@ async function disconnectEverything() {
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 function formatDate(iso: string): string {
   return dateFormat.format(new Date(iso))
+}
+
+const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
+
+function agentName(item: AiActivity): string {
+  return aiClientLabel(item)
+}
+
+const OUTCOME: Record<ActivityOutcome, { label: string, color: 'success' | 'warning' | 'error' | 'neutral' | 'info' }> = {
+  OK: { label: 'Done', color: 'success' },
+  TERMS: { label: 'Terms not accepted', color: 'warning' },
+  PENDING: { label: 'Not confirmed', color: 'warning' },
+  BLOCKED: { label: 'Disconnected', color: 'neutral' },
+  SWITCHED_OFF: { label: 'Permission off', color: 'neutral' },
+  PERMISSION_MISSING: { label: 'Asked for permission', color: 'info' },
+  INVALID_INPUT: { label: 'Invalid request', color: 'warning' },
+  API_ERROR: { label: 'Service error', color: 'error' },
+  ERROR: { label: 'Failed', color: 'error' },
 }
 
 const STATUS = {
@@ -278,6 +371,37 @@ const STATUS = {
               <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                 Connected {{ formatDate(connection.connectedAt) }} · last used {{ formatDate(connection.lastUsedAt) }}
               </p>
+
+              <div class="mt-3 space-y-2">
+                <div
+                  v-for="permission in connection.permissions"
+                  :key="permission.scope"
+                  class="flex items-center justify-between gap-3"
+                >
+                  <div class="min-w-0">
+                    <p class="text-sm">
+                      {{ permission.label }}
+                    </p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                      <template v-if="!permission.enabled">
+                        Switched off: refused even if it asks again
+                      </template>
+                      <template v-else-if="permission.granted">
+                        Allowed
+                      </template>
+                      <template v-else>
+                        Not asked for yet: you decide when it first needs it
+                      </template>
+                    </p>
+                  </div>
+                  <USwitch
+                    :model-value="permission.enabled"
+                    :loading="switching === `${connection.id}/${permission.scope}`"
+                    :aria-label="`${permission.label} for ${aiClientLabel(connection)}`"
+                    @update:model-value="(v: boolean) => switchPermission(connection, permission, v)"
+                  />
+                </div>
+              </div>
             </div>
             <!-- Own row on phones, so a long client name never runs under the buttons. -->
             <div class="flex gap-2 shrink-0 w-full sm:w-auto justify-end">
@@ -324,6 +448,58 @@ const STATUS = {
         </template>
       </UCard>
     </template>
+
+    <UCard v-if="!loading && !loadError">
+      <template #header>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-base font-semibold">
+            Activity
+          </h2>
+          <USelect
+            v-model="activityAgent"
+            :items="agentOptions"
+            size="sm"
+            class="w-56"
+            aria-label="Show the activity of"
+          />
+        </div>
+      </template>
+
+      <p v-if="activity.length === 0" class="text-sm text-gray-500 dark:text-gray-400">
+        {{ loadingActivity ? 'Loading…' : 'Nothing yet. Every request an AI agent makes shows up here, including refused ones.' }}
+      </p>
+
+      <ul v-else class="divide-y divide-gray-200 dark:divide-gray-800 -my-2">
+        <!-- Phones: time and outcome on the first line, tool and agent below. -->
+        <li v-for="item in activity" :key="item.id" class="py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span class="text-xs text-gray-500 dark:text-gray-400 w-36 shrink-0 tabular-nums">{{ timeFormat.format(new Date(item.at)) }}</span>
+          <UBadge :color="OUTCOME[item.outcome].color" variant="subtle" size="sm" class="ml-auto sm:ml-0 sm:order-last">
+            {{ OUTCOME[item.outcome].label }}{{ item.outcome === 'API_ERROR' && item.status ? ` ${item.status}` : '' }}
+          </UBadge>
+          <div class="flex items-center gap-3 min-w-0 basis-full sm:basis-0 sm:flex-1">
+            <span class="font-mono text-xs truncate">{{ item.tool }}</span>
+            <span class="text-xs text-gray-500 dark:text-gray-400 truncate ml-auto">{{ agentName(item) }}</span>
+          </div>
+        </li>
+      </ul>
+
+      <template #footer>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="text-xs text-gray-500 dark:text-gray-400">
+            Only which tool ran and how it ended, never what was sent or returned. Kept for 90 days.
+          </p>
+          <UButton
+            v-if="activityCursor"
+            size="sm"
+            variant="outline"
+            :loading="loadingMore"
+            @click="loadMoreActivity"
+          >
+            Load more
+          </UButton>
+        </div>
+      </template>
+    </UCard>
 
     <UModal v-model:open="confirmAllOpen" title="Disconnect every AI agent?">
       <template #body>

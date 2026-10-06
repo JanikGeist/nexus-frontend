@@ -4,6 +4,37 @@
 
 export type ConnectionStatus = 'PENDING' | 'ACTIVE' | 'BLOCKED'
 
+export interface AiPermission {
+  scope: string
+  /** The consent text, e.g. "Create and change your todos". */
+  label: string
+  /** Allowed in Keycloak (the agent's last sign-in included it). */
+  granted: boolean
+  /** Not switched off on this page. */
+  enabled: boolean
+}
+
+export type ActivityOutcome =
+  | 'OK'
+  | 'TERMS'
+  | 'PENDING'
+  | 'BLOCKED'
+  | 'SWITCHED_OFF'
+  | 'PERMISSION_MISSING'
+  | 'INVALID_INPUT'
+  | 'API_ERROR'
+  | 'ERROR'
+
+export interface AiActivity {
+  id: string
+  at: string
+  clientId: string
+  clientHost: string
+  tool: string
+  outcome: ActivityOutcome
+  status: number | null
+}
+
 export interface AiConnection {
   id: string
   /** The client's metadata document URL (its OAuth client id). */
@@ -14,6 +45,7 @@ export interface AiConnection {
   lastUsedAt: string
   activatedAt: string | null
   blockedAt: string | null
+  permissions: AiPermission[]
 }
 
 export interface RiskAcknowledgment {
@@ -43,9 +75,25 @@ export function useConnectedAi() {
     $fetch<AiConnection>(`/api/mcp/connections/${id}`, { method: 'PATCH', body: { status } })
   const disconnectAll = () =>
     $fetch<{ blocked: number }>('/api/mcp/connections/block-all', { method: 'POST' })
+  const setPermission = (id: string, scope: string, enabled: boolean) =>
+    $fetch<AiConnection>(`/api/mcp/connections/${id}/permissions/${scope}`, {
+      method: 'PUT',
+      body: { enabled },
+    })
+  const fetchActivity = (query: { cursor?: string, limit?: number, clientId?: string } = {}) =>
+    $fetch<{ items: AiActivity[], nextCursor: string | null }>('/api/mcp/activity', { query })
   const fetchAcknowledgment = () => $fetch<RiskAcknowledgment>('/api/mcp/acknowledgment')
   const accept = (version: number) =>
     $fetch<RiskAcknowledgment>('/api/mcp/acknowledgment', { method: 'PUT', body: { version } })
 
-  return { fetchSetup, fetchConnections, setStatus, disconnectAll, fetchAcknowledgment, accept }
+  return {
+    fetchSetup,
+    fetchConnections,
+    setStatus,
+    setPermission,
+    disconnectAll,
+    fetchActivity,
+    fetchAcknowledgment,
+    accept,
+  }
 }

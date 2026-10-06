@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 definePageMeta({
   middleware: ['admin'],
 })
@@ -44,8 +45,7 @@ async function fetchUsers() {
     availableRoles.value = rolesData.roles
   }
   catch (err: unknown) {
-    const e = err as { data?: { error?: string }; message?: string }
-    error.value = e?.data?.error ?? e?.message ?? 'Failed to load'
+    error.value = apiErrorMessage(err, 'Failed to load')
   }
   finally {
     loading.value = false
@@ -79,8 +79,7 @@ async function createUser() {
     await fetchUsers()
   }
   catch (err: unknown) {
-    const e = err as { data?: { error?: string }; message?: string }
-    createError.value = e?.data?.error ?? e?.message ?? 'Failed to create user'
+    createError.value = apiErrorMessage(err, 'Failed to create user')
   }
   finally {
     creating.value = false
@@ -96,7 +95,7 @@ async function deleteUser(user: User) {
     await fetchUsers()
   }
   catch (err: unknown) {
-    toast.add({ title: (err as { data?: { error?: string } })?.data?.error ?? 'Failed to delete user', color: 'error' })
+    toast.add({ title: apiErrorMessage(err, 'Failed to delete user'), color: 'error' })
   }
   finally {
     deletingId.value = null

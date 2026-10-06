@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import { roomLabel, roomTopic, useChat, type Message, type Room, type RoomMember } from '~/composables/useChat'
 import { useRealtime, type RealtimeEvent } from '~/composables/useRealtime'
-import { extractMessage } from '~/composables/useTodos'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -132,7 +132,7 @@ async function load() {
     await markNewestRead()
   }
   catch (err) {
-    toast.add({ title: 'Could not open chat', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not open chat', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     pending.value = false
@@ -187,7 +187,7 @@ async function reloadMembers() {
     members.value = await chat.fetchMembers(roomId.value)
   }
   catch (err) {
-    toast.add({ title: 'Could not load members', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load members', description: apiErrorMessage(err), color: 'error' })
   }
 }
 
@@ -232,7 +232,7 @@ async function send(body: string) {
     await scrollToBottom(true)
   }
   catch (err) {
-    toast.add({ title: 'Message not sent', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Message not sent', description: apiErrorMessage(err), color: 'error' })
   }
 }
 
@@ -243,7 +243,7 @@ async function save(message: Message, body: string) {
     messages.value = messages.value.map(m => (m.id === updated.id ? updated : m))
   }
   catch (err) {
-    toast.add({ title: 'Could not save edit', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not save edit', description: apiErrorMessage(err), color: 'error' })
   }
 }
 
@@ -255,7 +255,7 @@ async function remove(message: Message) {
     )
   }
   catch (err) {
-    toast.add({ title: 'Could not delete', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not delete', description: apiErrorMessage(err), color: 'error' })
   }
 }
 
@@ -267,7 +267,7 @@ async function manageMembers(action: () => Promise<unknown>, failure: string) {
     await reloadMembers()
   }
   catch (err) {
-    toast.add({ title: failure, description: extractMessage(err), color: 'error' })
+    toast.add({ title: failure, description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     membersBusy.value = false
@@ -301,7 +301,7 @@ async function leave() {
     await navigateTo('/chat')
   }
   catch (err) {
-    toast.add({ title: 'Could not leave', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not leave', description: apiErrorMessage(err), color: 'error' })
     membersBusy.value = false
   }
 }

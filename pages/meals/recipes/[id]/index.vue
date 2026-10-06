@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Recipe } from '~/composables/meals.types'
-import { extractMessage } from '~/composables/useTodos'
 
 const route = useRoute()
 const { getRecipe, duplicateRecipe, deleteRecipe, recipePlanUsage } = useMeals()
@@ -24,7 +24,7 @@ async function load() {
   }
   catch (err: unknown) {
     if ((err as { statusCode?: number }).statusCode === 404) notFound.value = true
-    else toast.add({ title: 'Could not load the recipe', description: extractMessage(err), color: 'error' })
+    else toast.add({ title: 'Could not load the recipe', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     loading.value = false
@@ -65,7 +65,7 @@ async function duplicate() {
     await navigateTo(`/meals/recipes/${copy.id}`)
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not duplicate', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not duplicate', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     busy.value = false
@@ -98,7 +98,7 @@ async function confirmDelete() {
     await navigateTo('/meals/recipes')
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not delete', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not delete', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     busy.value = false

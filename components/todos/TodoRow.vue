@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { Todo } from '~/composables/useTodos'
 
 const props = withDefaults(
@@ -28,7 +29,7 @@ async function toggle() {
     emit('updated', fresh)
   } catch (err: unknown) {
     done.value = !next // revert
-    toast.add({ title: 'Could not update todo', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not update todo', description: apiErrorMessage(err), color: 'error' })
   } finally {
     busy.value = false
   }

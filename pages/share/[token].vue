@@ -7,6 +7,7 @@
 import { resolvePublicLink, getPublicLinkAccessToken } from '~/composables/useSharing'
 import type { AccessTokenResponse } from '~/composables/sharing.types'
 import { formatBytes } from '~/composables/useFileBrowser'
+import { apiErrorMessage } from '~/utils/apiError'
 
 const { user } = useAuth()
 
@@ -80,7 +81,7 @@ onMounted(async () => {
     status.value = 'ready'
   }
   catch (err: unknown) {
-    const e = err as { status?: number; data?: { message?: string }; message?: string }
+    const e = err as { status?: number }
     if (e?.status === 410) {
       status.value = 'expired'
     }
@@ -89,7 +90,7 @@ onMounted(async () => {
     }
     else {
       status.value = 'error'
-      errorDetail.value = e?.data?.message ?? e?.message ?? 'Unknown error'
+      errorDetail.value = apiErrorMessage(err, 'Unknown error')
     }
   }
 })

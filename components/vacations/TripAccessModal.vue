@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { TripMember } from '~/composables/useVacations'
 import { useVacations } from '~/composables/useVacations'
-import { createShare, errorMessage } from '~/composables/useSharing'
+import { createShare } from '~/composables/useSharing'
 
 const props = defineProps<{
   open: boolean
@@ -31,7 +32,7 @@ async function load() {
     members.value = await listAccess(props.tripId)
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not load access list', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load access list', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     loading.value = false
@@ -60,7 +61,7 @@ async function invite() {
     emit('changed')
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not share trip', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not share trip', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     inviting.value = false
@@ -78,7 +79,7 @@ async function revoke(member: TripMember) {
     emit('changed')
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not remove access', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not remove access', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     revokingId.value = null

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 const { notifications, total, unreadCount, fetchInbox, connectStream, markRead, markUnread, markAllRead, bulkMarkRead, bulkMarkUnread, bulkDelete, deleteNotification } = useNotifications()
 
 const loading = ref(true)
@@ -22,8 +23,7 @@ async function load() {
     await fetchInbox(filter.value, page.value)
   }
   catch (err: unknown) {
-    const e = err as { data?: { error?: string }; message?: string }
-    error.value = e?.data?.error ?? e?.message ?? 'Failed to load'
+    error.value = apiErrorMessage(err, 'Failed to load')
   }
   finally {
     loading.value = false

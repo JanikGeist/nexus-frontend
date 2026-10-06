@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { Label } from '~/composables/useTodos'
 
 const props = defineProps<{ open: boolean }>()
@@ -37,7 +38,7 @@ async function add() {
     newName.value = ''
     newColor.value = '#22c55e'
   } catch (err: unknown) {
-    toast.add({ title: 'Could not create label', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not create label', description: apiErrorMessage(err), color: 'error' })
   } finally {
     busy.value = false
   }
@@ -57,7 +58,7 @@ async function saveEdit(l: Label) {
     emit('changed')
     editingId.value = null
   } catch (err: unknown) {
-    toast.add({ title: 'Could not update label', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not update label', description: apiErrorMessage(err), color: 'error' })
   } finally {
     busy.value = false
   }
@@ -71,7 +72,7 @@ async function remove(l: Label) {
     emit('changed')
     confirmDeleteId.value = null
   } catch (err: unknown) {
-    toast.add({ title: 'Could not delete label', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not delete label', description: apiErrorMessage(err), color: 'error' })
   } finally {
     busy.value = false
   }

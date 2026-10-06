@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { Proposal } from '~/composables/useVacations'
 import { useVacations, netScore, proposalTitle } from '~/composables/useVacations'
-import { errorMessage } from '~/composables/useSharing'
 
 const props = defineProps<{
   open: boolean
@@ -52,7 +52,7 @@ async function confirm() {
     emit('update:open', false)
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not start the runoff', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not start the runoff', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     saving.value = false

@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '~/utils/apiError'
 import type { InjectionKey, Ref } from 'vue'
 import type { AiApproval, AiConnection, ConnectSetup, RiskAcknowledgment } from '~/composables/useConnectedAi'
 
@@ -53,7 +54,7 @@ export function provideConnectedAiState(): ConnectedAiState {
       state.loadError.value = null
     }
     catch (err) {
-      state.loadError.value = extractMessage(err)
+      state.loadError.value = apiErrorMessage(err)
     }
     finally {
       state.loaded.value = true

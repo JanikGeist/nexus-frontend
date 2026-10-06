@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import { renderSVG } from 'uqr'
 import {
   createShare,
   createLink,
-  errorMessage,
 } from '~/composables/useSharing'
 
 const props = defineProps<{
@@ -90,7 +90,7 @@ async function addShare() {
     newNotifyRateLimitInputs.value = {}
   }
   catch (err: unknown) {
-    toast.add({ title: 'Share failed', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Share failed', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     sharing.value = false
@@ -141,7 +141,7 @@ async function handleCreateLink() {
     toast.add({ title: 'Public link created', color: 'success' })
   }
   catch (err: unknown) {
-    toast.add({ title: 'Create failed', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Create failed', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     creating.value = false

@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { PlaceResult } from '~/composables/useVacations'
 import { useVacations, formatCoords } from '~/composables/useVacations'
-import { errorMessage } from '~/composables/useSharing'
 
 const props = defineProps<{
   open: boolean
@@ -77,7 +77,7 @@ async function submit() {
   }
   catch (err: unknown) {
     // The most likely rejection is the owner's per-user proposal cap (403).
-    toast.add({ title: 'Could not add proposal', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not add proposal', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     saving.value = false

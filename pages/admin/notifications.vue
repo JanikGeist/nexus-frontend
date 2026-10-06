@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 definePageMeta({
   middleware: ['admin'],
 })
@@ -131,8 +132,7 @@ async function send() {
     form.value.body = ''
   }
   catch (err: unknown) {
-    const e = err as { data?: { error?: string }; message?: string }
-    error.value = e?.data?.error ?? e?.message ?? 'Failed to send'
+    error.value = apiErrorMessage(err, 'Failed to send')
   }
   finally {
     sending.value = false
@@ -249,8 +249,8 @@ async function send() {
           <div class="flex gap-4">
             <UCheckbox
               v-for="ch in channelOptions"
-              :key="ch"
               :id="`channel-${ch}`"
+              :key="ch"
               :model-value="form.channels.includes(ch)"
               :label="ch"
               @update:model-value="(v) => v ? form.channels.push(ch) : form.channels.splice(form.channels.indexOf(ch), 1)"

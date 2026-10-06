@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 const { user, fetchMe } = useAuth()
 const toast = useToast()
 
@@ -43,8 +44,7 @@ async function saveProfile() {
     toast.add({ title: 'Profile updated', color: 'success' })
   }
   catch (err: unknown) {
-    const e = err as { data?: { error?: string }; message?: string }
-    saveError.value = e?.data?.error ?? e?.message ?? 'Failed to save'
+    saveError.value = apiErrorMessage(err, 'Failed to save')
   }
   finally {
     saving.value = false
@@ -64,8 +64,7 @@ async function onAvatarSelected(event: Event) {
     toast.add({ title: 'Avatar updated', color: 'success' })
   }
   catch (err: unknown) {
-    const e = err as { data?: { error?: string }; message?: string }
-    uploadError.value = e?.data?.error ?? e?.message ?? 'Failed to upload avatar'
+    uploadError.value = apiErrorMessage(err, 'Failed to upload avatar')
   }
   finally {
     uploading.value = false

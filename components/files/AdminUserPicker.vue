@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 interface AdminUser {
   id: string
   idp_id: string  // Keycloak sub — use this when calling nexus-files admin API
@@ -26,8 +27,7 @@ async function fetchUsers() {
     users.value = data.users
   }
   catch (err: unknown) {
-    const e = err as { data?: { message?: string }; message?: string }
-    error.value = e?.data?.message ?? e?.message ?? 'Failed to load users'
+    error.value = apiErrorMessage(err, 'Failed to load users')
   }
   finally {
     loading.value = false

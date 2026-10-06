@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { Recipe } from '~/composables/meals.types'
-import { extractMessage } from '~/composables/useTodos'
 
 const route = useRoute()
 const { getRecipe } = useMeals()
@@ -16,7 +16,7 @@ onMounted(async () => {
     recipe.value = await getRecipe(id.value)
   } catch (err: unknown) {
     if ((err as { statusCode?: number }).statusCode === 404) notFound.value = true
-    else toast.add({ title: 'Could not load the recipe', description: extractMessage(err), color: 'error' })
+    else toast.add({ title: 'Could not load the recipe', description: apiErrorMessage(err), color: 'error' })
   } finally {
     loading.value = false
   }

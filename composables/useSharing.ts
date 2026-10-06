@@ -1,9 +1,5 @@
 import type { Share, PublicLink, AccessTokenResponse } from './sharing.types'
 
-function errorMessage(err: unknown): string {
-  const e = err as { data?: { message?: string }; message?: string }
-  return e?.data?.message ?? e?.message ?? 'Unknown error'
-}
 
 // ── Shares ───────────────────────────────────────────────────────────────────
 
@@ -133,6 +129,3 @@ export async function getPublicLinkAccessToken(token: string): Promise<AccessTok
   })
 }
 
-// ── Re-export errorMessage helper ────────────────────────────────────────────
-
-export { errorMessage }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { Todo, TodoQuery } from '~/composables/useTodos'
 
 const props = defineProps<{ reloadSignal: number }>()
@@ -56,7 +57,7 @@ async function load() {
     if (to.value) q.to = to.value
     todos.value = await fetchTodos(q)
   } catch (err: unknown) {
-    toast.add({ title: 'Could not load todos', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load todos', description: apiErrorMessage(err), color: 'error' })
   } finally {
     loading.value = false
   }

@@ -111,12 +111,6 @@ export interface UpdateLabelDto {
   color?: string | null
 }
 
-export function extractMessage(err: unknown): string {
-  const e = err as { data?: { message?: string | string[] }; message?: string }
-  const m = e?.data?.message
-  if (Array.isArray(m)) return m.join(', ')
-  return m ?? e?.message ?? 'Something went wrong'
-}
 
 export function useTodos() {
   // Labels are shared across every view/component so chips stay colour-consistent

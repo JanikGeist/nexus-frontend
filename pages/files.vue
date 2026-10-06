@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import {
   listGrantedShares,
   listOwnedShares,
@@ -7,7 +8,6 @@ import {
   revokeShare,
   updateLink,
   revokeLink,
-  errorMessage,
 } from '~/composables/useSharing'
 import type { Share, PublicLink, SharePermissions } from '~/composables/sharing.types'
 
@@ -40,7 +40,7 @@ async function loadGrants() {
     }
   }
   catch (err: unknown) {
-    toast.add({ title: 'Failed to load shared items', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Failed to load shared items', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     grantsLoading.value = false
@@ -114,7 +114,7 @@ async function openShare(entry: GrantEntry) {
     }
   }
   catch (err: unknown) {
-    toast.add({ title: 'Cannot open shared item', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Cannot open shared item', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     openShareLoading.value = null
@@ -143,7 +143,7 @@ async function downloadSharedFile(resourceId: string, filename: string, accessTo
     URL.revokeObjectURL(url)
   }
   catch (err: unknown) {
-    toast.add({ title: 'Download failed', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Download failed', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     openFileDownloading.value = false
@@ -229,7 +229,7 @@ async function loadOwnedShares() {
     }
   }
   catch (err: unknown) {
-    toast.add({ title: 'Failed to load shares', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Failed to load shares', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     ownedLoading.value = false
@@ -267,7 +267,7 @@ async function handleUpdateLink(link: PublicLink, patch: Partial<{ write: boolea
     }
   }
   catch (err: unknown) {
-    toast.add({ title: 'Update failed', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Update failed', description: apiErrorMessage(err), color: 'error' })
     await loadOwnedShares()
   }
 }
@@ -299,7 +299,7 @@ async function saveLinkMessage(html: string) {
     messageModalOpen.value = false
   }
   catch (err: unknown) {
-    toast.add({ title: 'Update failed', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Update failed', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     messageSaving.value = false
@@ -334,7 +334,7 @@ async function handleRevokeShare(share: Share) {
     await loadOwnedShares()
   }
   catch (err: unknown) {
-    toast.add({ title: 'Revoke failed', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Revoke failed', description: apiErrorMessage(err), color: 'error' })
   }
 }
 
@@ -346,7 +346,7 @@ async function handleRevokeLink(link: PublicLink) {
     await loadOwnedShares()
   }
   catch (err: unknown) {
-    toast.add({ title: 'Revoke failed', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Revoke failed', description: apiErrorMessage(err), color: 'error' })
   }
 }
 

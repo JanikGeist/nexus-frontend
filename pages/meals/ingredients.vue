@@ -2,8 +2,8 @@
 // The user's own (private) ingredients: rename, set the default unit, replace
 // with a catalog ingredient, or delete. Catalog ingredients are curated by
 // admins in /admin/ingredients.
+import { apiErrorMessage } from '~/utils/apiError'
 import type { IngredientUsage, PickedIngredient, PrivateIngredient } from '~/composables/meals.types'
-import { extractMessage } from '~/composables/useTodos'
 import type { UnitCode } from '~/utils/mealUnits'
 
 const { myIngredients, updateIngredient, ingredientUsage, deleteIngredient, replaceIngredient, units, ensureUnits } = useMeals()
@@ -16,7 +16,7 @@ async function load() {
   try {
     items.value = await myIngredients()
   } catch (err: unknown) {
-    toast.add({ title: 'Could not load your ingredients', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load your ingredients', description: apiErrorMessage(err), color: 'error' })
   } finally {
     loading.value = false
   }
@@ -67,7 +67,7 @@ async function saveEdit(item: PrivateIngredient) {
   } catch (err: unknown) {
     editError.value = (err as { statusCode?: number }).statusCode === 409
       ? 'You already have an ingredient with that name.'
-      : extractMessage(err)
+      : apiErrorMessage(err)
   } finally {
     savingEdit.value = false
   }
@@ -101,7 +101,7 @@ async function confirmReplace() {
     replacing.value = null
     await load()
   } catch (err: unknown) {
-    toast.add({ title: 'Could not replace the ingredient', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not replace the ingredient', description: apiErrorMessage(err), color: 'error' })
   } finally {
     busy.value = false
   }
@@ -117,7 +117,7 @@ async function openDelete(item: PrivateIngredient) {
   try {
     usage.value = await ingredientUsage(item.id)
   } catch (err: unknown) {
-    toast.add({ title: 'Could not load where it is used', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load where it is used', description: apiErrorMessage(err), color: 'error' })
     deleting.value = null
   }
 }
@@ -140,7 +140,7 @@ async function confirmDelete() {
     deleting.value = null
     await load()
   } catch (err: unknown) {
-    toast.add({ title: 'Could not delete the ingredient', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not delete the ingredient', description: apiErrorMessage(err), color: 'error' })
   } finally {
     busy.value = false
   }

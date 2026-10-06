@@ -2,8 +2,8 @@
 // Meals → Plan: one ISO week (?week=2026-W41, default the current week).
 // Desktop shows a 7-day grid, phones one day at a time. An unedited week
 // shows the meals from Settings; the first change gives it its own copy.
+import { apiErrorMessage } from '~/utils/apiError'
 import type { PlanEntry, WeekPlan } from '~/composables/meals.types'
-import { extractMessage } from '~/composables/useTodos'
 import {
   DAY_NAMES,
   currentIsoWeek,
@@ -41,7 +41,7 @@ async function load() {
     if (w.isoYear === selected.value.isoYear && w.isoWeek === selected.value.isoWeek) week.value = w
     loadError.value = ''
   } catch (err: unknown) {
-    loadError.value = extractMessage(err)
+    loadError.value = apiErrorMessage(err)
   } finally {
     loading.value = false
   }
@@ -106,7 +106,7 @@ async function removeEntry(entry: PlanEntry) {
     await deleteEntry(entry.id)
     await load()
   } catch (err: unknown) {
-    toast.add({ title: 'Could not remove', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not remove', description: apiErrorMessage(err), color: 'error' })
   }
 }
 
@@ -126,7 +126,7 @@ async function moveEntry(entryId: string, slotIndex: number, day: number) {
     await load()
   } catch (err: unknown) {
     w.entries = snapshot
-    toast.add({ title: 'Could not move the entry', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not move the entry', description: apiErrorMessage(err), color: 'error' })
   }
 }
 
@@ -152,7 +152,7 @@ async function confirmClear() {
     clearing.value = null
     await load()
   } catch (err: unknown) {
-    toast.add({ title: 'Could not clear', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not clear', description: apiErrorMessage(err), color: 'error' })
   } finally {
     clearBusy.value = false
   }

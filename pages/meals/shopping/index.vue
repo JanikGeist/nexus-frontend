@@ -2,9 +2,9 @@
 // Meals → Shopping: the user's one continuous list. Ticks are optimistic
 // (the row moves at once, a failed request puts it back); amounts merge on
 // the server. Planned meals are added from the week plan.
+import { apiErrorMessage } from '~/utils/apiError'
 import type { PickedIngredient, ShoppingLine } from '~/composables/meals.types'
 import { SHOPPING_TEXT_MAX_LENGTH } from '~/composables/meals.types'
-import { extractMessage } from '~/composables/useTodos'
 import { NO_UNIT, parseAmount } from '~/utils/recipeForm'
 import { unitLabel, type UnitCode } from '~/utils/mealUnits'
 
@@ -23,7 +23,7 @@ async function load() {
     lines.value = (await getShopping()).lines
     loadError.value = ''
   } catch (err: unknown) {
-    loadError.value = extractMessage(err)
+    loadError.value = apiErrorMessage(err)
   } finally {
     loading.value = false
   }
@@ -62,7 +62,7 @@ async function toggle(line: ShoppingLine) {
     await updateShoppingLine(line.id, { ticked })
   } catch (err: unknown) {
     lines.value = before
-    toast.add({ title: ticked ? 'Could not tick it off' : 'Could not untick it', description: extractMessage(err), color: 'error' })
+    toast.add({ title: ticked ? 'Could not tick it off' : 'Could not untick it', description: apiErrorMessage(err), color: 'error' })
   }
 }
 
@@ -71,7 +71,7 @@ async function remove(line: ShoppingLine) {
     await deleteShoppingLine(line.id)
     lines.value = lines.value.filter((l) => l.id !== line.id)
   } catch (err: unknown) {
-    toast.add({ title: 'Could not remove it', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not remove it', description: apiErrorMessage(err), color: 'error' })
   }
 }
 
@@ -145,7 +145,7 @@ async function confirmAdd() {
     addOpen.value = false
     await load()
   } catch (err: unknown) {
-    addError.value = extractMessage(err)
+    addError.value = apiErrorMessage(err)
   } finally {
     adding.value = false
   }
@@ -161,7 +161,7 @@ async function saveAmount(line: ShoppingLine, amount: string | null, unit: UnitC
     await load()
     return null
   } catch (err: unknown) {
-    return extractMessage(err)
+    return apiErrorMessage(err)
   }
 }
 
@@ -195,7 +195,7 @@ async function confirmEdit() {
     editing.value = null
     await load()
   } catch (err: unknown) {
-    editError.value = extractMessage(err)
+    editError.value = apiErrorMessage(err)
   } finally {
     saving.value = false
   }
@@ -213,7 +213,7 @@ async function removeTicked() {
     toast.add({ title: `Removed ${itemsLabel(removed)}`, color: 'success' })
   } catch (err: unknown) {
     lines.value = before
-    toast.add({ title: 'Could not remove the ticked items', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not remove the ticked items', description: apiErrorMessage(err), color: 'error' })
   }
 }
 
@@ -228,7 +228,7 @@ async function confirmClear() {
     toast.add({ title: `Removed ${itemsLabel(removed)}`, color: 'success' })
     await load()
   } catch (err: unknown) {
-    toast.add({ title: 'Could not clear the list', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not clear the list', description: apiErrorMessage(err), color: 'error' })
   } finally {
     busy.value = false
   }

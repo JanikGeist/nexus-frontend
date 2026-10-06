@@ -4,9 +4,9 @@
 // 1–3 portions fit what this meal can still take. Slide-over on desktop, full width on phones.
 // `resolveSlot` materializes the week first when needed and returns the
 // week slot's id for a slot index.
+import { apiErrorMessage } from '~/utils/apiError'
 import type { PlanEntry, RecipeSummary, SuggestionList, WeekPlan } from '~/composables/meals.types'
 import { MAX_PORTIONS, ONE_OFF_KCAL_MAX, ONE_OFF_NAME_MAX_LENGTH } from '~/composables/meals.types'
-import { extractMessage } from '~/composables/useTodos'
 import { DAY_NAMES, shortDate } from '~/utils/isoWeek'
 import { formatKcal } from '~/utils/mealSlots'
 
@@ -50,7 +50,7 @@ async function loadSuggestions() {
     for (const s of list.items) suggestedPortions[s.recipeId] = s.portions
     suggestions.value = list
   } catch (err: unknown) {
-    toast.add({ title: 'Could not load suggestions', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load suggestions', description: apiErrorMessage(err), color: 'error' })
   } finally {
     suggesting.value = false
   }
@@ -72,7 +72,7 @@ async function search() {
     recipes.value = page.items
     for (const r of page.items) portions[r.id] ??= 1
   } catch (err: unknown) {
-    toast.add({ title: 'Could not search recipes', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not search recipes', description: apiErrorMessage(err), color: 'error' })
   } finally {
     if (seq === searchSeq) searching.value = false
   }
@@ -122,7 +122,7 @@ async function run(action: () => Promise<unknown>, failTitle: string) {
     open.value = false
     emit('saved')
   } catch (err: unknown) {
-    toast.add({ title: failTitle, description: extractMessage(err), color: 'error' })
+    toast.add({ title: failTitle, description: apiErrorMessage(err), color: 'error' })
   } finally {
     busy.value = false
   }

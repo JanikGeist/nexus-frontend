@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { Share } from '~/composables/sharing.types'
-import { updateShare, errorMessage } from '~/composables/useSharing'
+import { updateShare } from '~/composables/useSharing'
 
 const props = defineProps<{
   open: boolean
@@ -85,7 +86,7 @@ async function patch(data: Parameters<typeof updateShare>[1]): Promise<boolean> 
     return true
   }
   catch (err: unknown) {
-    toast.add({ title: 'Update failed', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Update failed', description: apiErrorMessage(err), color: 'error' })
     return false
   }
 }

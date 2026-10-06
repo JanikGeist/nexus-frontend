@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Global ingredient catalog (ROLE_ADMIN). The middleware only spares
 // non-admins a page they can't use; nexus-meals' AdminGuard is the boundary.
+import { apiErrorMessage } from '~/utils/apiError'
 import type { AdminIngredient, AdminIngredientPage } from '~/composables/meals.types'
-import { extractMessage } from '~/composables/useTodos'
 import type { UnitCode } from '~/utils/mealUnits'
 
 definePageMeta({ middleware: ['admin'] })
@@ -22,7 +22,7 @@ async function load() {
   try {
     result.value = await adminListIngredients({ q: q.value.trim() || undefined, page: page.value, pageSize: PAGE_SIZE })
   } catch (err: unknown) {
-    toast.add({ title: 'Could not load the catalog', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load the catalog', description: apiErrorMessage(err), color: 'error' })
   } finally {
     loading.value = false
   }
@@ -96,7 +96,7 @@ async function save() {
   } catch (err: unknown) {
     formErrors.value = (err as { statusCode?: number }).statusCode === 409
       ? { form: 'A catalog ingredient already has one of these names.' }
-      : { form: extractMessage(err) }
+      : { form: apiErrorMessage(err) }
   } finally {
     saving.value = false
   }

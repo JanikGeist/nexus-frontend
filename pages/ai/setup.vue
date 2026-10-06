@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 const toast = useToast()
 const api = useConnectedAi()
 const { setup, notice } = useConnectedAiState()
@@ -34,7 +35,7 @@ async function acceptNotice() {
     notice.value = await api.accept(notice.value.currentVersion)
   }
   catch (err) {
-    toast.add({ title: 'Could not save that', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not save that', description: apiErrorMessage(err), color: 'error' })
     notice.value = await api.fetchAcknowledgment().catch(() => notice.value)
   }
   finally {

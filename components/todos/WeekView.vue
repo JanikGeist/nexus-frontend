@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { Todo } from '~/composables/useTodos'
 
 const props = defineProps<{ refDate: string; reloadSignal: number }>()
@@ -36,7 +37,7 @@ async function load() {
   try {
     todos.value = await fetchTodos({ from: days.value[0], to: days.value[6] })
   } catch (err: unknown) {
-    toast.add({ title: 'Could not load week', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load week', description: apiErrorMessage(err), color: 'error' })
   } finally {
     loading.value = false
   }
@@ -53,7 +54,7 @@ async function reschedule(e: DragEvent, date: string) {
     await updateTodo(id, { dueDate: date })
     emit('changed')
   } catch (err: unknown) {
-    toast.add({ title: 'Could not reschedule', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not reschedule', description: apiErrorMessage(err), color: 'error' })
   }
 }
 </script>

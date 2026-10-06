@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '~/utils/apiError'
 import { ref, computed, watch } from 'vue'
 import type { Folder, FileItem, FolderStackEntry, FolderPage, FilePage, FileType, FileUploadStatus } from './files.types'
 
@@ -63,10 +64,6 @@ function buildUrls(config: FileBrowserConfig) {
   }
 }
 
-function errorMessage(err: unknown): string {
-  const e = err as { data?: { message?: string }; message?: string }
-  return e?.data?.message ?? e?.message ?? 'Unknown error'
-}
 
 export function formatBytes(bytes: string | number): string {
   const n = Number(bytes)
@@ -157,7 +154,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
       fileCursor.value = filep.nextCursor
     }
     catch (err: unknown) {
-      toast.add({ title: 'Failed to load', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Failed to load', description: apiErrorMessage(err), color: 'error' })
     }
     finally {
       loading.value = false
@@ -175,7 +172,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
       folderCursor.value = fp.nextCursor
     }
     catch (err: unknown) {
-      toast.add({ title: 'Failed to load more folders', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Failed to load more folders', description: apiErrorMessage(err), color: 'error' })
     }
     finally {
       loadingMore.value = false
@@ -194,7 +191,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
       fileCursor.value = filep.nextCursor
     }
     catch (err: unknown) {
-      toast.add({ title: 'Failed to load more files', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Failed to load more files', description: apiErrorMessage(err), color: 'error' })
     }
     finally {
       loadingMore.value = false
@@ -232,7 +229,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
       toast.add({ title: 'Folder created', color: 'success' })
     }
     catch (err: unknown) {
-      toast.add({ title: 'Create failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Create failed', description: apiErrorMessage(err), color: 'error' })
     }
     finally {
       creatingFolder.value = false
@@ -321,7 +318,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
       window.open(downloadUrl, '_blank')
     }
     catch (err: unknown) {
-      toast.add({ title: 'Download failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Download failed', description: apiErrorMessage(err), color: 'error' })
     }
   }
 
@@ -345,7 +342,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
       toast.add({ title: `Deleted "${file.filename}"`, color: 'success' })
     }
     catch (err: unknown) {
-      toast.add({ title: 'Delete failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Delete failed', description: apiErrorMessage(err), color: 'error' })
     }
     finally {
       deletingId.value = null
@@ -363,7 +360,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
       toast.add({ title: `Deleted "${folder.name}"`, color: 'success' })
     }
     catch (err: unknown) {
-      toast.add({ title: 'Delete failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Delete failed', description: apiErrorMessage(err), color: 'error' })
     }
     finally {
       deletingId.value = null
@@ -381,7 +378,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
       toast.add({ title: 'File moved', color: 'success' })
     }
     catch (err: unknown) {
-      toast.add({ title: 'Move failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Move failed', description: apiErrorMessage(err), color: 'error' })
     }
   }
 
@@ -395,7 +392,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
       toast.add({ title: 'Folder moved', color: 'success' })
     }
     catch (err: unknown) {
-      toast.add({ title: 'Move failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Move failed', description: apiErrorMessage(err), color: 'error' })
     }
   }
 
@@ -421,7 +418,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
       toast.add({ title: 'File renamed', color: 'success' })
     }
     catch (err: unknown) {
-      toast.add({ title: 'Rename failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Rename failed', description: apiErrorMessage(err), color: 'error' })
     }
   }
 
@@ -435,7 +432,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
       toast.add({ title: 'Folder renamed', color: 'success' })
     }
     catch (err: unknown) {
-      toast.add({ title: 'Rename failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Rename failed', description: apiErrorMessage(err), color: 'error' })
     }
   }
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { CountryOption, TripDetail } from '~/composables/useVacations'
 import { useVacations } from '~/composables/useVacations'
-import { errorMessage } from '~/composables/useSharing'
 
 const props = defineProps<{
   open: boolean
@@ -43,7 +43,7 @@ watch(() => props.open, async (open) => {
       countries.value = await fetchCountries()
     }
     catch (err: unknown) {
-      toast.add({ title: 'Could not load countries', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Could not load countries', description: apiErrorMessage(err), color: 'error' })
     }
     finally {
       countriesLoading.value = false
@@ -75,7 +75,7 @@ async function save() {
     emit('update:open', false)
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not save settings', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not save settings', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     saving.value = false

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { Todo } from '~/composables/useTodos'
 import type { TodoView } from '~/components/todos/ViewSwitcher.vue'
 
@@ -27,7 +28,7 @@ async function loadToday() {
     todayTodos.value = t
     overdueTodos.value = o
   } catch (err: unknown) {
-    toast.add({ title: 'Could not load today', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load today', description: apiErrorMessage(err), color: 'error' })
   }
 }
 

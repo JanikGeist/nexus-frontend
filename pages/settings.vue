@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 const { user } = useAuth()
 const toast = useToast()
 
@@ -103,8 +104,7 @@ async function saveNtfyTopic(topic: string) {
     toast.add({ title: 'ntfy topic saved', color: 'success' })
   }
   catch (err: unknown) {
-    const e = err as { data?: { message?: string }; message?: string }
-    const detail = e?.data?.message ?? e?.message ?? 'Unknown error'
+    const detail = apiErrorMessage(err, 'Unknown error')
     toast.add({ title: 'Failed to save', description: detail, color: 'error' })
   }
   finally {
@@ -160,8 +160,7 @@ async function togglePush(enabled: boolean) {
       toast.add({ title: 'Browser notifications disabled', color: 'success' })
     }
     catch (err: unknown) {
-      const e = err as { data?: { message?: string }; message?: string }
-      const detail = e?.data?.message ?? e?.message ?? 'Unknown error'
+      const detail = apiErrorMessage(err, 'Unknown error')
       toast.add({ title: 'Failed to disable push notifications', description: detail, color: 'error' })
     }
     finally {

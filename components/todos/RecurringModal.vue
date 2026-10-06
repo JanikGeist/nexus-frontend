@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { Frequency, RecurringTodo } from '~/composables/useTodos'
 
 const props = defineProps<{ open: boolean; recurring: RecurringTodo | null }>()
@@ -109,7 +110,7 @@ async function save() {
     emit('update:open', false)
     toast.add({ title: isEdit.value ? 'Template updated' : 'Template created', color: 'success' })
   } catch (err: unknown) {
-    toast.add({ title: 'Could not save template', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not save template', description: apiErrorMessage(err), color: 'error' })
   } finally {
     saving.value = false
   }

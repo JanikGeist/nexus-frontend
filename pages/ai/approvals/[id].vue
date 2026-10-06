@@ -21,6 +21,8 @@ const items = ref<PreviewItem[]>([])
 const item = computed(() => items.value[0]?.data ?? null)
 const itemState = computed(() => items.value[0]?.state ?? 'loading')
 const isBatch = computed(() => (approval.value?.preview.urls.length ?? 0) > 1)
+/** The side effect the service reports (e.g. plan entries that become one-offs), read like the item. */
+const consequence = ref<string | null>(null)
 const loadError = ref<string | null>(null)
 const deciding = ref<'APPROVED' | 'DENIED' | null>(null)
 const now = ref(Date.now())
@@ -29,6 +31,7 @@ const now = ref(Date.now())
 const ACTIONS: Record<string, (n: number) => string> = {
   'todos.delete': () => 'delete this todo',
   'todos.delete_many': n => `delete these ${n} todos`,
+  'meals.recipe_delete': () => 'delete this recipe',
 }
 const action = computed(() => {
   const a = approval.value
@@ -49,6 +52,22 @@ async function load() {
     return
   }
   if (items.value.length === 0 || items.value.some(i => i.state === 'error')) await loadItems()
+  if (consequence.value === null) await loadConsequence()
+}
+
+async function loadConsequence() {
+  const c = approval.value?.preview.consequence
+  if (!c) return
+  try {
+    const result = await $fetch<Record<string, unknown>>(c.url)
+    const count = result[c.count]
+    consequence.value = typeof count === 'number' && Number.isInteger(count) && count > 0
+      ? c.text.replace('{count}', String(count))
+      : ''
+  }
+  catch {
+    consequence.value = null
+  }
 }
 
 async function loadItems() {
@@ -205,6 +224,14 @@ function show(value: unknown): string {
               </dl>
             </template>
           </div>
+
+          <UAlert
+            v-if="consequence"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            :title="consequence"
+          />
 
           <div>
             <p class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">

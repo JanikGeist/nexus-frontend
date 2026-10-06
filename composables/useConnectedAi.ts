@@ -48,7 +48,16 @@ export interface AiApproval {
   args: Record<string, unknown>
   /** `url` is the item's read route, fetched with the user's own session. */
   /** `urls` has one read route per item (a batch); `url` is the first. */
-  preview: { path: string, title: string, details: string[], list?: string, url: string, urls: string[] }
+  preview: {
+    path: string
+    title: string
+    details: string[]
+    list?: string
+    url: string
+    urls: string[]
+    /** What else the call changes: read `url`, show `text` with `{count}` when the count is above 0. */
+    consequence?: { count: string, text: string, url: string }
+  }
   status: ApprovalStatus
   createdAt: string
   expiresAt: string

@@ -47,7 +47,8 @@ export interface AiApproval {
   /** What the AI sent: show as plain text, never as markup. */
   args: Record<string, unknown>
   /** `url` is the item's read route, fetched with the user's own session. */
-  preview: { path: string, title: string, details: string[], url: string }
+  /** `urls` has one read route per item (a batch); `url` is the first. */
+  preview: { path: string, title: string, details: string[], list?: string, url: string, urls: string[] }
   status: ApprovalStatus
   createdAt: string
   expiresAt: string

@@ -273,7 +273,9 @@ function show(value: unknown): string {
             variant="subtle"
             :icon="OUTCOME[status].icon"
             :title="OUTCOME[status].title"
-            :description="OUTCOME[status].text"
+            :description="approval.decidedVia === 'phone' && status !== 'EXPIRED' && status !== 'CANCELLED'
+              ? `${OUTCOME[status].text} You decided on your phone.`
+              : OUTCOME[status].text"
           />
         </template>
       </UCard>

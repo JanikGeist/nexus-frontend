@@ -15,37 +15,41 @@ const emit = defineEmits<{
 }>()
 
 const loading = ref(true)
+const searching = ref(false)
 const error = ref<string | null>(null)
 const users = ref<AdminUser[]>([])
 const search = ref('')
 
+// The server searches (username, email, names); only the latest answer counts.
+let latestRequest = 0
+
 async function fetchUsers() {
-  loading.value = true
+  const request = ++latestRequest
+  searching.value = true
   error.value = null
   try {
-    // The picker filters locally, so it loads the largest page the API allows.
-    const data = await $fetch<{ items: AdminUser[] }>('/api/user/users', { query: { pageSize: 100 } })
-    users.value = data.items
+    const data = await $fetch<{ items: AdminUser[] }>('/api/user/users', {
+      query: { search: search.value.trim() || undefined, pageSize: 50 },
+    })
+    if (request === latestRequest) users.value = data.items
   }
   catch (err: unknown) {
-    error.value = apiErrorMessage(err, 'Failed to load users')
+    if (request === latestRequest) error.value = apiErrorMessage(err, 'Failed to load users')
   }
   finally {
-    loading.value = false
+    if (request === latestRequest) {
+      searching.value = false
+      loading.value = false
+    }
   }
 }
 
-const filteredUsers = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  if (!q) return users.value
-  return users.value.filter(
-    u =>
-      u.username.toLowerCase().includes(q)
-      || u.email.toLowerCase().includes(q)
-      || (u.firstName ?? '').toLowerCase().includes(q)
-      || (u.lastName ?? '').toLowerCase().includes(q),
-  )
+let debounce: ReturnType<typeof setTimeout> | undefined
+watch(search, () => {
+  clearTimeout(debounce)
+  debounce = setTimeout(fetchUsers, 300)
 })
+onBeforeUnmount(() => clearTimeout(debounce))
 
 function displayName(user: AdminUser): string {
   const name = [user.firstName, user.lastName].filter(Boolean).join(' ')
@@ -68,13 +72,14 @@ onMounted(fetchUsers)
         v-model="search"
         placeholder="Search users…"
         icon="i-lucide-search"
+        :loading="searching"
         class="mb-4 max-w-sm"
       />
 
       <UCard>
         <ul class="divide-y divide-gray-100 dark:divide-gray-800 -my-3">
           <li
-            v-for="user in filteredUsers"
+            v-for="user in users"
             :key="user.id"
             class="flex items-center gap-3 py-3 px-1 hover:bg-gray-50 dark:hover:bg-gray-900 rounded cursor-pointer transition-colors group"
             @click="emit('select', user)"
@@ -102,7 +107,7 @@ onMounted(fetchUsers)
               class="text-gray-400 w-4 h-4 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
             />
           </li>
-          <li v-if="filteredUsers.length === 0" class="py-8 text-center text-sm text-gray-400">
+          <li v-if="users.length === 0" class="py-8 text-center text-sm text-gray-400">
             No users found.
           </li>
         </ul>

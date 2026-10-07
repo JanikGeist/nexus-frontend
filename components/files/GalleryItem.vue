@@ -1,105 +1,129 @@
 <script setup lang="ts">
-import type { FileItem } from '~/composables/files.types'
-import { useLazyThumbnail } from '~/composables/useLazyThumbnail'
+import type { FileItem } from "~/composables/files.types";
+import { useLazyThumbnail } from "~/composables/useLazyThumbnail";
 
 const props = defineProps<{
-  file: FileItem
-  deleting: boolean
-  readonly: boolean
-  thumbnailUrlFetcher: (id: string) => Promise<string>
-  canRename?: boolean
-  canMove?: boolean
-  canDelete?: boolean
-  showShare?: boolean
-}>()
+  file: FileItem;
+  deleting: boolean;
+  readonly: boolean;
+  thumbnailUrlFetcher: (id: string) => Promise<string>;
+  canRename?: boolean;
+  canMove?: boolean;
+  canDelete?: boolean;
+  showShare?: boolean;
+}>();
 
 const emit = defineEmits<{
-  preview: []
-  download: []
-  delete: []
-  rename: [newName: string]
-  move: []
-  share: []
-}>()
+  preview: [];
+  download: [];
+  delete: [];
+  rename: [newName: string];
+  move: [];
+  share: [];
+}>();
 
 // ── Permissions ────────────────────────────────────────────────────────────
 
-const resolvedCanRename = computed(() => props.canRename ?? !props.readonly)
-const resolvedCanMove = computed(() => props.canMove ?? !props.readonly)
-const resolvedCanDelete = computed(() => props.canDelete ?? !props.readonly)
-const resolvedShowShare = computed(() => props.showShare ?? !props.readonly)
+const resolvedCanRename = computed(() => props.canRename ?? !props.readonly);
+const resolvedCanMove = computed(() => props.canMove ?? !props.readonly);
+const resolvedCanDelete = computed(() => props.canDelete ?? !props.readonly);
+const resolvedShowShare = computed(() => props.showShare ?? !props.readonly);
 
 // ── Thumbnail ──────────────────────────────────────────────────────────────
 
-const fileId = computed(() => props.file.id)
-const isVideo = computed(() => props.file.contentType.startsWith('video/'))
+const fileId = computed(() => props.file.id);
+const isVideo = computed(() => props.file.contentType.startsWith("video/"));
 // The gallery only lists media (images + videos), all of which have thumbnails.
-const hasThumbnail = computed(() => true)
-const { el: itemEl, thumbnailUrl, loading: thumbLoading } = useLazyThumbnail(
-  fileId,
-  hasThumbnail,
-  props.thumbnailUrlFetcher,
-)
+const hasThumbnail = computed(() => true);
+const {
+  el: itemEl,
+  thumbnailUrl,
+  loading: thumbLoading,
+} = useLazyThumbnail(fileId, hasThumbnail, props.thumbnailUrlFetcher);
 
 // ── Rename ─────────────────────────────────────────────────────────────────
 
 const fileExtension = computed(() => {
-  const name = props.file.filename
-  const dotIdx = name.lastIndexOf('.')
-  return dotIdx > 0 ? name.slice(dotIdx) : ''
-})
+  const name = props.file.filename;
+  const dotIdx = name.lastIndexOf(".");
+  return dotIdx > 0 ? name.slice(dotIdx) : "";
+});
 
 const renameBaseName = computed(() => {
-  const ext = fileExtension.value
-  return ext ? props.file.filename.slice(0, -ext.length) : props.file.filename
-})
+  const ext = fileExtension.value;
+  return ext ? props.file.filename.slice(0, -ext.length) : props.file.filename;
+});
 
-const renaming = ref(false)
-const renameValue = ref('')
-const renameInput = ref<HTMLInputElement | null>(null)
+const renaming = ref(false);
+const renameValue = ref("");
+const renameInput = ref<HTMLInputElement | null>(null);
 
 function startRename() {
-  renameValue.value = renameBaseName.value
-  renaming.value = true
-  nextTick(() => renameInput.value?.select())
+  renameValue.value = renameBaseName.value;
+  renaming.value = true;
+  nextTick(() => renameInput.value?.select());
 }
 
 function submitRename() {
-  const trimmed = renameValue.value.trim()
-  if (!trimmed) { cancelRename(); return }
-  const newName = trimmed + fileExtension.value
-  if (newName !== props.file.filename) {
-    emit('rename', newName)
+  const trimmed = renameValue.value.trim();
+  if (!trimmed) {
+    cancelRename();
+    return;
   }
-  renaming.value = false
+  const newName = trimmed + fileExtension.value;
+  if (newName !== props.file.filename) {
+    emit("rename", newName);
+  }
+  renaming.value = false;
 }
 
 function cancelRename() {
-  renaming.value = false
+  renaming.value = false;
 }
 
 // ── Dropdown actions ───────────────────────────────────────────────────────
 
 const dropdownItems = computed(() => {
-  const items: Array<{ label: string; icon: string; onSelect: () => void }> = []
+  const items: Array<{ label: string; icon: string; onSelect: () => void }> =
+    [];
 
-  items.push({ label: 'Download', icon: 'i-lucide-download', onSelect: () => emit('download') })
+  items.push({
+    label: "Download",
+    icon: "i-lucide-download",
+    onSelect: () => emit("download"),
+  });
   if (resolvedCanMove.value) {
-    items.push({ label: 'Move to', icon: 'i-lucide-folder-input', onSelect: () => emit('move') })
+    items.push({
+      label: "Move to",
+      icon: "i-lucide-folder-input",
+      onSelect: () => emit("move"),
+    });
   }
   if (resolvedCanRename.value) {
-    items.push({ label: 'Rename', icon: 'i-lucide-pencil', onSelect: startRename })
+    items.push({
+      label: "Rename",
+      icon: "i-lucide-pencil",
+      onSelect: startRename,
+    });
   }
   if (resolvedShowShare.value) {
-    items.push({ label: 'Share', icon: 'i-lucide-share-2', onSelect: () => emit('share') })
+    items.push({
+      label: "Share",
+      icon: "i-lucide-share-2",
+      onSelect: () => emit("share"),
+    });
   }
   if (resolvedCanDelete.value) {
-    items.push({ label: 'Delete', icon: 'i-lucide-trash-2', onSelect: () => emit('delete') })
+    items.push({
+      label: "Delete",
+      icon: "i-lucide-trash-2",
+      onSelect: () => emit("delete"),
+    });
   }
-  return [items]
-})
+  return [items];
+});
 
-const hasDropdownActions = computed(() => dropdownItems.value[0]!.length > 0)
+const hasDropdownActions = computed(() => dropdownItems.value[0]!.length > 0);
 </script>
 
 <template>
@@ -113,17 +137,14 @@ const hasDropdownActions = computed(() => dropdownItems.value[0]!.length > 0)
       :src="thumbnailUrl"
       :alt="file.filename"
       class="w-full h-full object-cover"
-    >
+    />
     <!-- Loading pulse -->
     <div
       v-else-if="thumbLoading"
       class="w-full h-full animate-pulse bg-gray-200 dark:bg-gray-700"
     />
     <!-- Fallback icon for when thumbnail unavailable -->
-    <div
-      v-else
-      class="w-full h-full flex items-center justify-center"
-    >
+    <div v-else class="w-full h-full flex items-center justify-center">
       <UIcon
         :name="isVideo ? 'i-lucide-film' : 'i-lucide-image'"
         class="w-10 h-10 text-gray-300 dark:text-gray-600"
@@ -154,11 +175,12 @@ const hasDropdownActions = computed(() => dropdownItems.value[0]!.length > 0)
           @keydown.enter="submitRename"
           @keydown.escape="cancelRename"
           @blur="submitRename"
-        >
+        />
         <span
           v-if="fileExtension"
           class="text-sm text-gray-400 bg-gray-100 dark:bg-gray-800 border border-l-0 border-primary-500 rounded-r px-1 py-0.5 flex-shrink-0"
-        >{{ fileExtension }}</span>
+          >{{ fileExtension }}</span
+        >
       </div>
 
       <!-- Bottom row: filename + actions -->
@@ -170,10 +192,7 @@ const hasDropdownActions = computed(() => dropdownItems.value[0]!.length > 0)
           >
             {{ file.filename }}
           </span>
-          <UDropdownMenu
-            v-if="hasDropdownActions"
-            :items="dropdownItems"
-          >
+          <UDropdownMenu v-if="hasDropdownActions" :items="dropdownItems">
             <UButton
               size="xs"
               variant="ghost"

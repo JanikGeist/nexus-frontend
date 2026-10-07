@@ -1,16 +1,16 @@
 <script setup lang="ts">
 // One planned item in a cell: a recipe (portions × title, kcal) or a one-off
 // (dashed border, with its own name). Draggable on desktop when `draggable` is set.
-import type { PlanEntry } from '~/composables/meals.types'
-import { formatKcal } from '~/utils/mealSlots'
+import type { PlanEntry } from "~/composables/meals.types";
+import { formatKcal } from "~/utils/mealSlots";
 
-const props = defineProps<{ entry: PlanEntry, draggable?: boolean }>()
-const emit = defineEmits<{ edit: [], remove: [] }>()
+const props = defineProps<{ entry: PlanEntry; draggable?: boolean }>();
+const emit = defineEmits<{ edit: []; remove: [] }>();
 
 function onDragStart(e: DragEvent) {
-  if (!e.dataTransfer) return
-  e.dataTransfer.effectAllowed = 'move'
-  e.dataTransfer.setData('text/x-plan-entry', props.entry.id)
+  if (!e.dataTransfer) return;
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/x-plan-entry", props.entry.id);
 }
 </script>
 
@@ -18,7 +18,9 @@ function onDragStart(e: DragEvent) {
   <div
     class="group flex items-start gap-1 rounded-md border px-2 py-1 text-xs bg-white dark:bg-gray-900"
     :class="[
-      entry.kind === 'ONE_OFF' ? 'border-dashed border-gray-300 dark:border-gray-700' : 'border-gray-200 dark:border-gray-800',
+      entry.kind === 'ONE_OFF'
+        ? 'border-dashed border-gray-300 dark:border-gray-700'
+        : 'border-gray-200 dark:border-gray-800',
       draggable ? 'cursor-grab active:cursor-grabbing' : '',
     ]"
     :draggable="draggable"
@@ -34,10 +36,16 @@ function onDragStart(e: DragEvent) {
     >
       <span class="flex items-center gap-1 font-medium leading-snug">
         <span class="line-clamp-2 break-words">
-          <span v-if="entry.portions && entry.portions > 1" class="text-gray-500">{{ entry.portions }}× </span>{{ entry.title }}
+          <span
+            v-if="entry.portions && entry.portions > 1"
+            class="text-gray-500"
+            >{{ entry.portions }}× </span
+          >{{ entry.title }}
         </span>
       </span>
-      <span class="block text-gray-500 tabular-nums">{{ formatKcal(entry.kcal) }} kcal</span>
+      <span class="block text-gray-500 tabular-nums"
+        >{{ formatKcal(entry.kcal) }} kcal</span
+      >
     </button>
     <button
       type="button"

@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import VueApexCharts from 'vue3-apexcharts'
-import type { ApexOptions } from 'apexcharts'
+import VueApexCharts from "vue3-apexcharts";
+import type { ApexOptions } from "apexcharts";
 
 defineProps<{
-  type?: string
-  height?: number | string
-  options: ApexOptions
-  series: unknown[]
-}>()
+  type?: string;
+  height?: number | string;
+  options: ApexOptions;
+  series: unknown[];
+}>();
 </script>
 
 <template>

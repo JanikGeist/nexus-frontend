@@ -1,70 +1,68 @@
 <script setup lang="ts">
-import type { PlaceResult } from '~/composables/useVacations'
-import { useVacations } from '~/composables/useVacations'
+import type { PlaceResult } from "~/composables/useVacations";
+import { useVacations } from "~/composables/useVacations";
 
 const emit = defineEmits<{
-  pick: [place: PlaceResult]
-}>()
+  pick: [place: PlaceResult];
+}>();
 
-const { searchPlaces } = useVacations()
+const { searchPlaces } = useVacations();
 
-const query = ref('')
-const results = ref<PlaceResult[]>([])
-const open = ref(false)
-const loading = ref(false)
+const query = ref("");
+const results = ref<PlaceResult[]>([]);
+const open = ref(false);
+const loading = ref(false);
 /** Set when the geocoder itself is unreachable (503) — deliberately distinct
  *  from "no matches", since the two need different reactions from the user. */
-const failed = ref(false)
-const activeIndex = ref(-1)
+const failed = ref(false);
+const activeIndex = ref(-1);
 
-const root = ref<HTMLDivElement | null>(null)
+const root = ref<HTMLDivElement | null>(null);
 
 /** Matches the server-side @MinLength(2) on the query, so we never fire a
  *  request the API would reject anyway. */
-const MIN_QUERY = 2
+const MIN_QUERY = 2;
 
 /** How many results a phone shows; wider screens show all of them. */
-const MOBILE_ROWS = 4
+const MOBILE_ROWS = 4;
 
 // Debounce + abort, the same shape as the user search in pages/admin/
 // notifications.vue — it is the only remote type-ahead in the app. Without the
 // abort, a slow early keystroke can land after a fast later one and overwrite
 // the newer results.
-let timer: ReturnType<typeof setTimeout> | null = null
-let abort: AbortController | null = null
+let timer: ReturnType<typeof setTimeout> | null = null;
+let abort: AbortController | null = null;
 
 watch(query, (q) => {
-  if (timer) clearTimeout(timer)
-  abort?.abort()
-  failed.value = false
+  if (timer) clearTimeout(timer);
+  abort?.abort();
+  failed.value = false;
 
   if (q.trim().length < MIN_QUERY) {
-    results.value = []
-    loading.value = false
-    open.value = false
-    return
+    results.value = [];
+    loading.value = false;
+    open.value = false;
+    return;
   }
 
-  open.value = true
-  loading.value = true
+  open.value = true;
+  loading.value = true;
   timer = setTimeout(async () => {
-    abort = new AbortController()
+    abort = new AbortController();
     try {
-      results.value = await searchPlaces(q.trim(), abort.signal)
-      activeIndex.value = results.value.length > 0 ? 0 : -1
-    }
-    catch (err: unknown) {
+      results.value = await searchPlaces(q.trim(), abort.signal);
+      activeIndex.value = results.value.length > 0 ? 0 : -1;
+    } catch (err: unknown) {
       // An aborted request is the expected path on every keystroke, not a
       // failure — leave the previous results and the error flag alone.
-      if ((err as { name?: string })?.name === 'AbortError') return
-      results.value = []
-      failed.value = true
+      if ((err as { name?: string })?.name === "AbortError") return;
+      results.value = [];
+      failed.value = true;
+    } finally {
+      if (!abort?.signal.aborted) loading.value = false;
     }
-    finally {
-      if (!abort?.signal.aborted) loading.value = false
-    }
-  }, 300)
-})
+  }, 300);
+});
 
 /**
  * A country's context is empty — its name is already its own context — which
@@ -73,21 +71,21 @@ watch(query, (q) => {
  * back to naming what kind of place it is.
  */
 function subtitle(place: PlaceResult): string {
-  if (place.context) return place.context
-  if (!place.kind) return ''
-  return place.kind.charAt(0).toUpperCase() + place.kind.slice(1)
+  if (place.context) return place.context;
+  if (!place.kind) return "";
+  return place.kind.charAt(0).toUpperCase() + place.kind.slice(1);
 }
 
 function choose(place: PlaceResult) {
-  emit('pick', place)
+  emit("pick", place);
   // Keep the text so the box reads as "showing results for X", but drop the
   // dropdown — the map has moved and it would only cover it.
-  close()
+  close();
 }
 
 function close() {
-  open.value = false
-  activeIndex.value = -1
+  open.value = false;
+  activeIndex.value = -1;
 }
 
 // mousemove, not mouseenter: the dropdown opens directly under the cursor, and
@@ -95,41 +93,43 @@ function close() {
 // That silently moved the highlighted row, so Enter confirmed a place the user
 // never chose — picking "Germany, Houston, Texas" instead of the country.
 function move(delta: number) {
-  if (!open.value || results.value.length === 0) return
-  const next = activeIndex.value + delta
-  activeIndex.value = (next + results.value.length) % results.value.length
+  if (!open.value || results.value.length === 0) return;
+  const next = activeIndex.value + delta;
+  activeIndex.value = (next + results.value.length) % results.value.length;
 }
 
 function onEnter() {
-  const place = results.value[activeIndex.value]
-  if (place) choose(place)
+  const place = results.value[activeIndex.value];
+  if (place) choose(place);
 }
 
 /** Re-opening on focus lets you get back to results you dismissed without
  *  retyping the query. */
 function onFocus() {
-  if (results.value.length > 0 || failed.value) open.value = true
+  if (results.value.length > 0 || failed.value) open.value = true;
 }
 
 function clear() {
-  query.value = ''
-  results.value = []
-  close()
+  query.value = "";
+  results.value = [];
+  close();
 }
 
 // Clicking the map (or anywhere else) dismisses the dropdown. Registered on the
 // document because the map canvas is a sibling, not a child, of this component.
 function onDocumentPointerDown(e: PointerEvent) {
-  if (!root.value?.contains(e.target as Node)) close()
+  if (!root.value?.contains(e.target as Node)) close();
 }
 
-onMounted(() => document.addEventListener('pointerdown', onDocumentPointerDown))
+onMounted(() =>
+  document.addEventListener("pointerdown", onDocumentPointerDown),
+);
 
 onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onDocumentPointerDown)
-  if (timer) clearTimeout(timer)
-  abort?.abort()
-})
+  document.removeEventListener("pointerdown", onDocumentPointerDown);
+  if (timer) clearTimeout(timer);
+  abort?.abort();
+});
 </script>
 
 <template>
@@ -140,7 +140,9 @@ onBeforeUnmount(() => {
       icon="i-lucide-search"
       size="sm"
       class="w-full"
-      :ui="{ base: 'bg-white/95 dark:bg-gray-900/95 shadow h-10 sm:h-8 text-base sm:text-sm' }"
+      :ui="{
+        base: 'bg-white/95 dark:bg-gray-900/95 shadow h-10 sm:h-8 text-base sm:text-sm',
+      }"
       @focus="onFocus"
       @keydown.down.prevent="move(1)"
       @keydown.up.prevent="move(-1)"
@@ -148,7 +150,11 @@ onBeforeUnmount(() => {
       @keydown.esc.stop.prevent="query ? clear() : close()"
     >
       <template #trailing>
-        <UIcon v-if="loading" name="i-lucide-loader-circle" class="w-4 h-4 animate-spin text-gray-400" />
+        <UIcon
+          v-if="loading"
+          name="i-lucide-loader-circle"
+          class="w-4 h-4 animate-spin text-gray-400"
+        />
         <button
           v-else-if="query"
           type="button"
@@ -178,7 +184,10 @@ onBeforeUnmount(() => {
       v-if="open"
       class="absolute z-20 mt-1 w-full rounded-md bg-white shadow-lg ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-700"
     >
-      <p v-if="loading && results.length === 0" class="px-3 py-2 text-sm text-gray-500">
+      <p
+        v-if="loading && results.length === 0"
+        class="px-3 py-2 text-sm text-gray-500"
+      >
         Searching…
       </p>
       <!-- "Search is down" and "that place does not exist" look identical if
@@ -186,7 +195,10 @@ onBeforeUnmount(() => {
       <p v-else-if="failed" class="px-3 py-2 text-sm text-gray-500">
         Search is unavailable right now. You can still click the map.
       </p>
-      <p v-else-if="results.length === 0" class="px-3 py-2 text-sm text-gray-500">
+      <p
+        v-else-if="results.length === 0"
+        class="px-3 py-2 text-sm text-gray-500"
+      >
         No places found for “{{ query.trim() }}”.
       </p>
 
@@ -203,7 +215,9 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="w-full text-left px-3 py-3 sm:py-2 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800"
-            :class="i === activeIndex ? 'bg-primary-50 dark:bg-primary-900/30' : ''"
+            :class="
+              i === activeIndex ? 'bg-primary-50 dark:bg-primary-900/30' : ''
+            "
             @mousemove="activeIndex = i"
             @click="choose(place)"
           >
@@ -215,7 +229,10 @@ onBeforeUnmount(() => {
         </li>
       </ul>
 
-      <p v-if="results.length" class="px-3 py-1.5 text-[10px] text-gray-400 border-t border-gray-100 dark:border-gray-800">
+      <p
+        v-if="results.length"
+        class="px-3 py-1.5 text-[10px] text-gray-400 border-t border-gray-100 dark:border-gray-800"
+      >
         Results © OpenStreetMap contributors
       </p>
     </div>

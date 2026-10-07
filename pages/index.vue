@@ -1,44 +1,47 @@
 <script setup lang="ts">
-import { resolveComponent } from 'vue'
-import type { ServiceEntry } from '~/composables/useAuth'
+import { resolveComponent } from "vue";
+import type { ServiceEntry } from "~/composables/useAuth";
 
-const { user, services, loading, error } = useAuth()
+const { user, services, loading, error } = useAuth();
 
-const NuxtLinkComp = resolveComponent('NuxtLink')
+const NuxtLinkComp = resolveComponent("NuxtLink");
 
-type HealthStatus = 'unknown' | 'ok' | 'error'
-const healthStatuses = ref<Record<string, HealthStatus>>({})
+type HealthStatus = "unknown" | "ok" | "error";
+const healthStatuses = ref<Record<string, HealthStatus>>({});
 
 async function checkHealth(service: ServiceEntry) {
-  if (!service.healthUrl) return
+  if (!service.healthUrl) return;
   try {
-    await $fetch(service.healthUrl)
-    healthStatuses.value[service.slug] = 'ok'
-  }
-  catch {
-    healthStatuses.value[service.slug] = 'error'
+    await $fetch(service.healthUrl);
+    healthStatuses.value[service.slug] = "ok";
+  } catch {
+    healthStatuses.value[service.slug] = "error";
   }
 }
 
-watch(services, (list) => {
-  list.forEach(checkHealth)
-}, { immediate: true })
+watch(
+  services,
+  (list) => {
+    list.forEach(checkHealth);
+  },
+  { immediate: true },
+);
 
 function isExternal(url: string) {
-  return url.startsWith('http://') || url.startsWith('https://')
+  return url.startsWith("http://") || url.startsWith("https://");
 }
 
 function cardTag(service: ServiceEntry) {
-  if (!service.url) return 'div'
-  return isExternal(service.url) ? 'a' : NuxtLinkComp
+  if (!service.url) return "div";
+  return isExternal(service.url) ? "a" : NuxtLinkComp;
 }
 
 function cardAttrs(service: ServiceEntry) {
-  if (!service.url) return {}
+  if (!service.url) return {};
   if (isExternal(service.url)) {
-    return { href: service.url, target: '_blank', rel: 'noopener noreferrer' }
+    return { href: service.url, target: "_blank", rel: "noopener noreferrer" };
   }
-  return { to: service.url }
+  return { to: service.url };
 }
 </script>
 
@@ -60,29 +63,33 @@ function cardAttrs(service: ServiceEntry) {
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
         <NuxtLink to="/files" class="block">
-          <UCard class="hover:ring-2 hover:ring-primary-500 transition-shadow cursor-pointer h-full">
+          <UCard
+            class="hover:ring-2 hover:ring-primary-500 transition-shadow cursor-pointer h-full"
+          >
             <template #header>
               <div class="flex items-center gap-2">
-                <UIcon name="i-lucide-folder-open" class="text-yellow-400 w-5 h-5" />
-                <h2 class="font-medium">
-                  Files
-                </h2>
+                <UIcon
+                  name="i-lucide-folder-open"
+                  class="text-yellow-400 w-5 h-5"
+                />
+                <h2 class="font-medium">Files</h2>
               </div>
             </template>
-            <p class="text-sm text-gray-500">
-              Browse and manage your files.
-            </p>
+            <p class="text-sm text-gray-500">Browse and manage your files.</p>
           </UCard>
         </NuxtLink>
 
         <NuxtLink to="/vacations" class="block">
-          <UCard class="hover:ring-2 hover:ring-primary-500 transition-shadow cursor-pointer h-full">
+          <UCard
+            class="hover:ring-2 hover:ring-primary-500 transition-shadow cursor-pointer h-full"
+          >
             <template #header>
               <div class="flex items-center gap-2">
-                <UIcon name="i-lucide-map-pinned" class="text-sky-400 w-5 h-5" />
-                <h2 class="font-medium">
-                  Vacations
-                </h2>
+                <UIcon
+                  name="i-lucide-map-pinned"
+                  class="text-sky-400 w-5 h-5"
+                />
+                <h2 class="font-medium">Vacations</h2>
               </div>
             </template>
             <p class="text-sm text-gray-500">
@@ -104,7 +111,12 @@ function cardAttrs(service: ServiceEntry) {
           class="block"
         >
           <UCard
-            :class="['h-full transition-shadow', service.url ? 'hover:ring-2 hover:ring-primary-500 cursor-pointer' : 'cursor-default']"
+            :class="[
+              'h-full transition-shadow',
+              service.url
+                ? 'hover:ring-2 hover:ring-primary-500 cursor-pointer'
+                : 'cursor-default',
+            ]"
           >
             <template #header>
               <div class="flex items-center justify-between">
@@ -115,9 +127,17 @@ function cardAttrs(service: ServiceEntry) {
                   :class="{
                     'bg-green-500': healthStatuses[service.slug] === 'ok',
                     'bg-red-500': healthStatuses[service.slug] === 'error',
-                    'bg-gray-400': !healthStatuses[service.slug] || healthStatuses[service.slug] === 'unknown',
+                    'bg-gray-400':
+                      !healthStatuses[service.slug] ||
+                      healthStatuses[service.slug] === 'unknown',
                   }"
-                  :title="healthStatuses[service.slug] === 'ok' ? 'Online' : healthStatuses[service.slug] === 'error' ? 'Offline' : 'Checking…'"
+                  :title="
+                    healthStatuses[service.slug] === 'ok'
+                      ? 'Online'
+                      : healthStatuses[service.slug] === 'error'
+                        ? 'Offline'
+                        : 'Checking…'
+                  "
                 />
               </div>
             </template>

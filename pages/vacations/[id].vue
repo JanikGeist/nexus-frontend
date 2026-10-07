@@ -1,62 +1,77 @@
 <script setup lang="ts">
-import { apiErrorMessage } from '~/utils/apiError'
-import type { Proposal, TripDetail } from '~/composables/useVacations'
-import { useVacations, useOriginOverride, netScore, proposalTitle, tripStatusBadge } from '~/composables/useVacations'
-import { useTripLive, presenceLabel } from '~/composables/useTripLive'
+import { apiErrorMessage } from "~/utils/apiError";
+import type { Proposal, TripDetail } from "~/composables/useVacations";
+import {
+  useVacations,
+  useOriginOverride,
+  netScore,
+  proposalTitle,
+  tripStatusBadge,
+} from "~/composables/useVacations";
+import { useTripLive, presenceLabel } from "~/composables/useTripLive";
 
 // The map is the whole point of this page, so it uses the full screen width
 // instead of the prose-width container every other page sits in.
-definePageMeta({ layout: 'wide' })
+definePageMeta({ layout: "wide" });
 
-const route = useRoute()
-const router = useRouter()
-const toast = useToast()
-const { user } = useAuth()
+const route = useRoute();
+const router = useRouter();
+const toast = useToast();
+const { user } = useAuth();
 const {
-  getTrip, renameTrip, deleteTrip, unlockTrip,
-  deleteProposal, castVote, removeVote,
-  cancelRunoff, castRunoffVote, removeRunoffVote,
-} = useVacations()
+  getTrip,
+  renameTrip,
+  deleteTrip,
+  unlockTrip,
+  deleteProposal,
+  castVote,
+  removeVote,
+  cancelRunoff,
+  castRunoffVote,
+  removeRunoffVote,
+} = useVacations();
 
-const tripId = computed(() => route.params.id as string)
+const tripId = computed(() => route.params.id as string);
 // Session-only, per-viewer "view departures from my country too" — see
 // composables/useVacations.ts. Never persisted to the trip.
-const originOverride = useOriginOverride(tripId.value)
+const originOverride = useOriginOverride(tripId.value);
 
-const trip = ref<TripDetail | null>(null)
-const loading = ref(true)
-const busy = ref(false)
-const selectedId = ref<string | null>(null)
+const trip = ref<TripDetail | null>(null);
+const loading = ref(true);
+const busy = ref(false);
+const selectedId = ref<string | null>(null);
 
 // ── Overlays ──────────────────────────────────────────────────────────────────
 // Declared up here rather than beside their handlers because the live channel's
 // presence reporting reads them.
 
-const proposalOpen = ref(false)
-const settingsOpen = ref(false)
-const accessOpen = ref(false)
-const lockOpen = ref(false)
-const runoffOpen = ref(false)
-const commentsOpen = ref(false)
-const commentProposal = ref<Proposal | null>(null)
+const proposalOpen = ref(false);
+const settingsOpen = ref(false);
+const accessOpen = ref(false);
+const lockOpen = ref(false);
+const runoffOpen = ref(false);
+const commentsOpen = ref(false);
+const commentProposal = ref<Proposal | null>(null);
 
 async function load() {
   try {
-    trip.value = await getTrip(tripId.value, originOverride.value ?? undefined)
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Could not load trip', description: apiErrorMessage(err), color: 'error' })
-    router.push('/vacations')
-  }
-  finally {
-    loading.value = false
+    trip.value = await getTrip(tripId.value, originOverride.value ?? undefined);
+  } catch (err: unknown) {
+    toast.add({
+      title: "Could not load trip",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+    router.push("/vacations");
+  } finally {
+    loading.value = false;
   }
 }
 
-onMounted(load)
+onMounted(load);
 // Re-fetch (distances + search links only — country/airport info is
 // override-independent) whenever the viewer changes their departure country.
-watch(originOverride, load)
+watch(originOverride, load);
 
 // ── Live channel ──────────────────────────────────────────────────────────────
 
@@ -65,42 +80,51 @@ watch(originOverride, load)
 // what keeps the per-viewer shaping the API does — myVote, voters withheld
 // under anonymousVoting, distances against this viewer's own origin override —
 // from having to be reimplemented on the client.
-let reloadTimer: ReturnType<typeof setTimeout> | null = null
+let reloadTimer: ReturnType<typeof setTimeout> | null = null;
 
 function scheduleReload() {
   // A burst (a member posting a comment that then unfurls, or catching up after
   // a reconnect) should cost one fetch, not one per event.
-  if (reloadTimer) clearTimeout(reloadTimer)
+  if (reloadTimer) clearTimeout(reloadTimer);
   reloadTimer = setTimeout(() => {
-    reloadTimer = null
-    void load()
-  }, 250)
+    reloadTimer = null;
+    void load();
+  }, 250);
 }
 
 onBeforeUnmount(() => {
-  if (reloadTimer) clearTimeout(reloadTimer)
-})
+  if (reloadTimer) clearTimeout(reloadTimer);
+});
 
-const { members, connected, lost, pings, sendPing, setView, viewersOf, composersOf } = useTripLive(
-  tripId.value,
-  {
-    onEvent: scheduleReload,
-    onDeleted: () => {
-      toast.add({ title: 'This trip was deleted by its owner', color: 'warning' })
-      router.push('/vacations')
-    },
+const {
+  members,
+  connected,
+  lost,
+  pings,
+  sendPing,
+  setView,
+  viewersOf,
+  composersOf,
+} = useTripLive(tripId.value, {
+  onEvent: scheduleReload,
+  onDeleted: () => {
+    toast.add({
+      title: "This trip was deleted by its owner",
+      color: "warning",
+    });
+    router.push("/vacations");
   },
-)
+});
 
 // Any member may ping, read-only ones included — it points at a spot rather
 // than changing anything. Withheld once the live channel has given up, when a
 // ping would go out to a page that can no longer show the answer.
-const canPing = computed(() => !!trip.value && !lost.value)
+const canPing = computed(() => !!trip.value && !lost.value);
 
-async function handlePing(coords: { lat: number, lng: number }) {
-  const result = await sendPing(coords)
-  if (result === 'failed') {
-    toast.add({ title: 'Could not send that ping', color: 'error' })
+async function handlePing(coords: { lat: number; lng: number }) {
+  const result = await sendPing(coords);
+  if (result === "failed") {
+    toast.add({ title: "Could not send that ping", color: "error" });
   }
 }
 
@@ -108,236 +132,284 @@ async function handlePing(coords: { lat: number, lng: number }) {
 // drawer wins over the map selection: it is the thing actually in front of them.
 watchEffect(() => {
   if (commentsOpen.value && commentProposal.value) {
-    setView({ kind: 'comments', id: commentProposal.value.id })
+    setView({ kind: "comments", id: commentProposal.value.id });
+  } else if (selectedId.value) {
+    setView({ kind: "proposal", id: selectedId.value });
+  } else {
+    setView({ kind: "trip" });
   }
-  else if (selectedId.value) {
-    setView({ kind: 'proposal', id: selectedId.value })
-  }
-  else {
-    setView({ kind: 'trip' })
-  }
-})
+});
 
 // ── Derived state ─────────────────────────────────────────────────────────────
 
-const isOwner = computed(() => trip.value?.myAccess.owner ?? false)
-const locked = computed(() => trip.value?.status === 'LOCKED')
-const inRunoff = computed(() => trip.value?.status === 'RUNOFF')
-const runoff = computed(() => trip.value?.runoff ?? null)
+const isOwner = computed(() => trip.value?.myAccess.owner ?? false);
+const locked = computed(() => trip.value?.status === "LOCKED");
+const inRunoff = computed(() => trip.value?.status === "RUNOFF");
+const runoff = computed(() => trip.value?.runoff ?? null);
 // Locked and runoff trips reject proposals/votes with a 409, so don't offer
 // the controls.
-const canAct = computed(() => (trip.value?.myAccess.write ?? false) && trip.value?.status === 'PLANNING')
-const canRunoffVote = computed(() => (trip.value?.myAccess.write ?? false) && inRunoff.value)
-const statusBadge = computed(() => tripStatusBadge(trip.value?.status ?? 'PLANNING'))
+const canAct = computed(
+  () =>
+    (trip.value?.myAccess.write ?? false) && trip.value?.status === "PLANNING",
+);
+const canRunoffVote = computed(
+  () => (trip.value?.myAccess.write ?? false) && inRunoff.value,
+);
+const statusBadge = computed(() =>
+  tripStatusBadge(trip.value?.status ?? "PLANNING"),
+);
 
-const runoffVotes = (p: Proposal) => runoff.value?.tallies?.[p.id]
+const runoffVotes = (p: Proposal) => runoff.value?.tallies?.[p.id];
 
 // With a runoff on record the finalists lead, ordered by their runoff tally
 // wherever this viewer may see it; everything else keeps the up/down order.
 const ranked = computed(() =>
   [...(trip.value?.proposals ?? [])].sort((a, b) => {
-    if (runoff.value && a.isFinalist !== b.isFinalist) return a.isFinalist ? -1 : 1
-    const byRunoff = (runoffVotes(b) ?? 0) - (runoffVotes(a) ?? 0)
-    return byRunoff || netScore(b) - netScore(a)
+    if (runoff.value && a.isFinalist !== b.isFinalist)
+      return a.isFinalist ? -1 : 1;
+    const byRunoff = (runoffVotes(b) ?? 0) - (runoffVotes(a) ?? 0);
+    return byRunoff || netScore(b) - netScore(a);
   }),
-)
+);
 
 function runoffVotersOf(proposal: Proposal): string[] {
   return (runoff.value?.results ?? [])
-    .filter(r => r.proposalId === proposal.id)
-    .map(r => r.username)
+    .filter((r) => r.proposalId === proposal.id)
+    .map((r) => r.username);
 }
 
-const winner = computed(() =>
-  trip.value?.proposals.find(p => p.id === trip.value?.lockedProposalId) ?? null,
-)
+const winner = computed(
+  () =>
+    trip.value?.proposals.find((p) => p.id === trip.value?.lockedProposalId) ??
+    null,
+);
 
 function canDeleteProposal(proposal: Proposal): boolean {
-  return trip.value?.status === 'PLANNING' && (proposal.createdBy === user.value?.idpId || isOwner.value)
+  return (
+    trip.value?.status === "PLANNING" &&
+    (proposal.createdBy === user.value?.idpId || isOwner.value)
+  );
 }
 
 // ── Voting ────────────────────────────────────────────────────────────────────
 
-async function vote(proposal: Proposal, value: 'up' | 'down') {
-  busy.value = true
+async function vote(proposal: Proposal, value: "up" | "down") {
+  busy.value = true;
   try {
-    await castVote(tripId.value, proposal.id, value)
-    await load()
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Vote failed', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    busy.value = false
+    await castVote(tripId.value, proposal.id, value);
+    await load();
+  } catch (err: unknown) {
+    toast.add({
+      title: "Vote failed",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    busy.value = false;
   }
 }
 
 async function unvote(proposal: Proposal) {
-  busy.value = true
+  busy.value = true;
   try {
-    await removeVote(tripId.value, proposal.id)
-    await load()
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Could not remove vote', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    busy.value = false
+    await removeVote(tripId.value, proposal.id);
+    await load();
+  } catch (err: unknown) {
+    toast.add({
+      title: "Could not remove vote",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    busy.value = false;
   }
 }
 
 // ── Runoff ────────────────────────────────────────────────────────────────────
 
 async function runoffVote(proposal: Proposal) {
-  busy.value = true
+  busy.value = true;
   try {
-    await castRunoffVote(tripId.value, proposal.id)
-    await load()
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Vote failed', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    busy.value = false
+    await castRunoffVote(tripId.value, proposal.id);
+    await load();
+  } catch (err: unknown) {
+    toast.add({
+      title: "Vote failed",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    busy.value = false;
   }
 }
 
 async function runoffUnvote() {
-  busy.value = true
+  busy.value = true;
   try {
-    await removeRunoffVote(tripId.value)
-    await load()
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Could not remove vote', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    busy.value = false
+    await removeRunoffVote(tripId.value);
+    await load();
+  } catch (err: unknown) {
+    toast.add({
+      title: "Could not remove vote",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    busy.value = false;
   }
 }
 
 async function handleCancelRunoff() {
-  busy.value = true
+  busy.value = true;
   try {
-    await cancelRunoff(tripId.value)
-    await load()
-    toast.add({ title: 'Runoff cancelled', color: 'success' })
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Could not cancel the runoff', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    busy.value = false
+    await cancelRunoff(tripId.value);
+    await load();
+    toast.add({ title: "Runoff cancelled", color: "success" });
+  } catch (err: unknown) {
+    toast.add({
+      title: "Could not cancel the runoff",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    busy.value = false;
   }
 }
 
 const runoffSummary = computed(() => {
-  const r = runoff.value
-  if (!r) return ''
-  const cast = r.votesCast === 1 ? '1 vote cast' : `${r.votesCast} votes cast`
-  const names = r.voters?.map(v => v.username).join(', ')
-  return names ? `${cast} so far: ${names}.` : `${cast} so far.`
-})
+  const r = runoff.value;
+  if (!r) return "";
+  const cast = r.votesCast === 1 ? "1 vote cast" : `${r.votesCast} votes cast`;
+  const names = r.voters?.map((v) => v.username).join(", ");
+  return names ? `${cast} so far: ${names}.` : `${cast} so far.`;
+});
 
 async function removeProposal(proposal: Proposal) {
-  busy.value = true
+  busy.value = true;
   try {
-    await deleteProposal(tripId.value, proposal.id)
-    if (selectedId.value === proposal.id) selectedId.value = null
-    await load()
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Could not delete proposal', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    busy.value = false
+    await deleteProposal(tripId.value, proposal.id);
+    if (selectedId.value === proposal.id) selectedId.value = null;
+    await load();
+  } catch (err: unknown) {
+    toast.add({
+      title: "Could not delete proposal",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    busy.value = false;
   }
 }
 
 /** Mirrors the thread's unsent-draft state into this viewer's reported view. */
 function reportComposing(composing: boolean) {
-  const proposal = commentProposal.value
-  if (!proposal || !commentsOpen.value) return
-  setView({ kind: composing ? 'composing' : 'comments', id: proposal.id })
+  const proposal = commentProposal.value;
+  if (!proposal || !commentsOpen.value) return;
+  setView({ kind: composing ? "composing" : "comments", id: proposal.id });
 }
 
 function openComments(proposal: Proposal) {
-  commentProposal.value = proposal
-  commentsOpen.value = true
+  commentProposal.value = proposal;
+  commentsOpen.value = true;
 }
 
 async function handleUnlock() {
-  busy.value = true
+  busy.value = true;
   try {
-    await unlockTrip(tripId.value)
-    await load()
-    toast.add({ title: 'Trip reopened', color: 'success' })
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Could not reopen trip', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    busy.value = false
+    await unlockTrip(tripId.value);
+    await load();
+    toast.add({ title: "Trip reopened", color: "success" });
+  } catch (err: unknown) {
+    toast.add({
+      title: "Could not reopen trip",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    busy.value = false;
   }
 }
 
 // ── Rename / delete ───────────────────────────────────────────────────────────
 
-const renameOpen = ref(false)
-const renameValue = ref('')
-const renaming = ref(false)
+const renameOpen = ref(false);
+const renameValue = ref("");
+const renaming = ref(false);
 
 function openRename() {
-  renameValue.value = trip.value?.name ?? ''
-  renameOpen.value = true
+  renameValue.value = trip.value?.name ?? "";
+  renameOpen.value = true;
 }
 
 async function submitRename() {
-  const name = renameValue.value.trim()
-  if (!name) return
-  renaming.value = true
+  const name = renameValue.value.trim();
+  if (!name) return;
+  renaming.value = true;
   try {
-    await renameTrip(tripId.value, name)
-    renameOpen.value = false
-    await load()
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Could not rename trip', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    renaming.value = false
+    await renameTrip(tripId.value, name);
+    renameOpen.value = false;
+    await load();
+  } catch (err: unknown) {
+    toast.add({
+      title: "Could not rename trip",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    renaming.value = false;
   }
 }
 
-const deleteOpen = ref(false)
-const deleting = ref(false)
+const deleteOpen = ref(false);
+const deleting = ref(false);
 
 async function submitDelete() {
-  deleting.value = true
+  deleting.value = true;
   try {
-    await deleteTrip(tripId.value)
-    toast.add({ title: 'Trip deleted', color: 'success' })
-    router.push('/vacations')
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Could not delete trip', description: apiErrorMessage(err), color: 'error' })
-    deleting.value = false
+    await deleteTrip(tripId.value);
+    toast.add({ title: "Trip deleted", color: "success" });
+    router.push("/vacations");
+  } catch (err: unknown) {
+    toast.add({
+      title: "Could not delete trip",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+    deleting.value = false;
   }
 }
 
 const ownerMenu = computed(() => [
   [
-    { label: 'Rename', icon: 'i-lucide-pencil', onSelect: openRename },
-    { label: 'Settings', icon: 'i-lucide-settings', onSelect: () => { settingsOpen.value = true } },
+    { label: "Rename", icon: "i-lucide-pencil", onSelect: openRename },
+    {
+      label: "Settings",
+      icon: "i-lucide-settings",
+      onSelect: () => {
+        settingsOpen.value = true;
+      },
+    },
   ],
-  [{ label: 'Delete trip', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { deleteOpen.value = true } }],
-])
+  [
+    {
+      label: "Delete trip",
+      icon: "i-lucide-trash-2",
+      color: "error" as const,
+      onSelect: () => {
+        deleteOpen.value = true;
+      },
+    },
+  ],
+]);
 </script>
 
 <template>
   <div>
     <div v-if="loading" class="flex justify-center py-16">
-      <UIcon name="i-lucide-loader-circle" class="animate-spin text-2xl text-gray-400" />
+      <UIcon
+        name="i-lucide-loader-circle"
+        class="animate-spin text-2xl text-gray-400"
+      />
     </div>
 
     <template v-else-if="trip">
@@ -360,9 +432,16 @@ const ownerMenu = computed(() => [
               {{ statusBadge.label }}
             </UBadge>
           </div>
-          <p v-if="trip.maxProposalsPerUser || trip.anonymousVoting" class="text-xs text-gray-500 ml-9">
-            <span v-if="trip.maxProposalsPerUser">Max {{ trip.maxProposalsPerUser }} proposal(s) each</span>
-            <span v-if="trip.maxProposalsPerUser && trip.anonymousVoting"> · </span>
+          <p
+            v-if="trip.maxProposalsPerUser || trip.anonymousVoting"
+            class="text-xs text-gray-500 ml-9"
+          >
+            <span v-if="trip.maxProposalsPerUser"
+              >Max {{ trip.maxProposalsPerUser }} proposal(s) each</span
+            >
+            <span v-if="trip.maxProposalsPerUser && trip.anonymousVoting">
+              ·
+            </span>
             <span v-if="trip.anonymousVoting">Anonymous voting</span>
           </p>
         </div>
@@ -374,7 +453,13 @@ const ownerMenu = computed(() => [
             :connected="connected"
             :lost="lost"
           />
-          <UButton icon="i-lucide-users" variant="ghost" color="neutral" size="sm" @click="accessOpen = true">
+          <UButton
+            icon="i-lucide-users"
+            variant="ghost"
+            color="neutral"
+            size="sm"
+            @click="accessOpen = true"
+          >
             Access
           </UButton>
           <template v-if="isOwner">
@@ -420,7 +505,12 @@ const ownerMenu = computed(() => [
               Reopen
             </UButton>
             <UDropdownMenu :items="ownerMenu">
-              <UButton icon="i-lucide-ellipsis-vertical" variant="ghost" color="neutral" size="sm" />
+              <UButton
+                icon="i-lucide-ellipsis-vertical"
+                variant="ghost"
+                color="neutral"
+                size="sm"
+              />
             </UDropdownMenu>
           </template>
         </div>
@@ -451,7 +541,9 @@ const ownerMenu = computed(() => [
            proposal list scrolls independently beside it. Below lg it stacks,
            with the map at a fraction of viewport height so the proposals stay
            reachable without a long scroll on a phone. -->
-      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_26rem] gap-5 lg:h-[calc(100vh-14rem)]">
+      <div
+        class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_26rem] gap-5 lg:h-[calc(100vh-14rem)]"
+      >
         <div class="order-1 h-[55vh] min-h-80 lg:h-full">
           <VacationsTripMap
             :proposals="trip.proposals"
@@ -470,7 +562,9 @@ const ownerMenu = computed(() => [
           <div class="flex items-center justify-between gap-2">
             <h2 class="font-medium">
               Proposals
-              <span class="text-gray-400 font-normal">({{ trip.proposals.length }})</span>
+              <span class="text-gray-400 font-normal"
+                >({{ trip.proposals.length }})</span
+              >
             </h2>
             <UButton
               v-if="canAct"
@@ -489,12 +583,20 @@ const ownerMenu = computed(() => [
             :origin-overridden="trip.originOverridden"
           />
 
-          <p v-if="trip.proposals.length === 0" class="text-sm text-gray-500 text-center py-10 border border-dashed border-gray-200 dark:border-gray-800 rounded-xl">
-            No proposals yet.<br>
-            <span v-if="canAct">Pick a spot on the map to add the first one.</span>
+          <p
+            v-if="trip.proposals.length === 0"
+            class="text-sm text-gray-500 text-center py-10 border border-dashed border-gray-200 dark:border-gray-800 rounded-xl"
+          >
+            No proposals yet.<br />
+            <span v-if="canAct"
+              >Pick a spot on the map to add the first one.</span
+            >
           </p>
 
-          <div v-else class="space-y-2 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+          <div
+            v-else
+            class="space-y-2 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1"
+          >
             <VacationsProposalCard
               v-for="proposal in ranked"
               :key="proposal.id"
@@ -506,12 +608,16 @@ const ownerMenu = computed(() => [
               :finalist="proposal.isFinalist"
               :can-runoff-vote="canRunoffVote && proposal.isFinalist"
               :runoff-picked="runoff?.myVote === proposal.id"
-              :runoff-votes="proposal.isFinalist ? runoffVotes(proposal) : undefined"
+              :runoff-votes="
+                proposal.isFinalist ? runoffVotes(proposal) : undefined
+              "
               :runoff-voters="runoffVotersOf(proposal)"
               :class="inRunoff && !proposal.isFinalist ? 'opacity-50' : ''"
               :busy="busy"
               :viewer-label="presenceLabel(viewersOf(proposal.id))"
-              @select="selectedId = selectedId === proposal.id ? null : proposal.id"
+              @select="
+                selectedId = selectedId === proposal.id ? null : proposal.id
+              "
               @vote="vote(proposal, $event)"
               @unvote="unvote(proposal)"
               @runoff-vote="runoffVote(proposal)"
@@ -562,7 +668,9 @@ const ownerMenu = computed(() => [
         :proposal="commentProposal"
         :current-user-id="user?.idpId ?? ''"
         :is-owner="isOwner"
-        :typing-label="commentProposal ? presenceLabel(composersOf(commentProposal.id)) : ''"
+        :typing-label="
+          commentProposal ? presenceLabel(composersOf(commentProposal.id)) : ''
+        "
         @changed="load"
         @composing="reportComposing"
       />
@@ -581,10 +689,18 @@ const ownerMenu = computed(() => [
         </template>
         <template #footer>
           <div class="flex justify-end gap-2 w-full">
-            <UButton color="neutral" variant="ghost" @click="renameOpen = false">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              @click="renameOpen = false"
+            >
               Cancel
             </UButton>
-            <UButton :loading="renaming" :disabled="!renameValue.trim()" @click="submitRename">
+            <UButton
+              :loading="renaming"
+              :disabled="!renameValue.trim()"
+              @click="submitRename"
+            >
               Save
             </UButton>
           </div>
@@ -598,7 +714,11 @@ const ownerMenu = computed(() => [
       >
         <template #footer>
           <div class="flex justify-end gap-2 w-full">
-            <UButton color="neutral" variant="ghost" @click="deleteOpen = false">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              @click="deleteOpen = false"
+            >
               Cancel
             </UButton>
             <UButton color="error" :loading="deleting" @click="submitDelete">

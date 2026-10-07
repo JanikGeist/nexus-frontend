@@ -1,19 +1,18 @@
-import type { Share, PublicLink, AccessTokenResponse } from './sharing.types'
-
+import type { Share, PublicLink, AccessTokenResponse } from "./sharing.types";
 
 // ── Shares ───────────────────────────────────────────────────────────────────
 
 export interface SharePage {
-  items: Share[]
-  nextCursor: string | null
+  items: Share[];
+  nextCursor: string | null;
 }
 
 export interface NotificationPrefs {
-  notifyOnUpload?: boolean
-  notifyOnDelete?: boolean
-  notifyOnModify?: boolean
-  notifyChannels?: string[]
-  notifyRateLimits?: Record<string, number | null>
+  notifyOnUpload?: boolean;
+  notifyOnDelete?: boolean;
+  notifyOnModify?: boolean;
+  notifyChannels?: string[];
+  notifyRateLimits?: Record<string, number | null>;
 }
 
 export async function createShare(
@@ -25,55 +24,75 @@ export async function createShare(
   notifyPrefs?: NotificationPrefs,
   message?: string | null,
 ): Promise<Share> {
-  return $fetch<Share>('/api/sharing/shares', {
-    method: 'POST',
-    body: { resourceType, resourceId, granteeUsername, ...permissions, ...(expiresAt !== undefined ? { expiresAt } : {}), ...notifyPrefs, ...(message ? { message } : {}) },
-  })
+  return $fetch<Share>("/api/sharing/shares", {
+    method: "POST",
+    body: {
+      resourceType,
+      resourceId,
+      granteeUsername,
+      ...permissions,
+      ...(expiresAt !== undefined ? { expiresAt } : {}),
+      ...notifyPrefs,
+      ...(message ? { message } : {}),
+    },
+  });
 }
 
-export async function listShares(resourceType: string, resourceId: string): Promise<Share[]> {
+export async function listShares(
+  resourceType: string,
+  resourceId: string,
+): Promise<Share[]> {
   const page = await $fetch<SharePage>(
     `/api/sharing/shares?resourceType=${resourceType}&resourceId=${resourceId}`,
-  )
-  return page.items
+  );
+  return page.items;
 }
 
 export async function listGrantedShares(): Promise<Share[]> {
-  const page = await $fetch<SharePage>('/api/sharing/shares/granted')
-  return page.items
+  const page = await $fetch<SharePage>("/api/sharing/shares/granted");
+  return page.items;
 }
 
 export async function listOwnedShares(): Promise<Share[]> {
-  const page = await $fetch<SharePage>('/api/sharing/shares')
-  return page.items
+  const page = await $fetch<SharePage>("/api/sharing/shares");
+  return page.items;
 }
 
 export async function updateShare(
   id: string,
-  patch: { write?: boolean; delete?: boolean; modify?: boolean; expiresAt?: string | null; message?: string | null } & NotificationPrefs,
+  patch: {
+    write?: boolean;
+    delete?: boolean;
+    modify?: boolean;
+    expiresAt?: string | null;
+    message?: string | null;
+  } & NotificationPrefs,
 ): Promise<Share> {
-  return $fetch<Share>(`/api/sharing/shares/${id}`, { method: 'PATCH', body: patch })
+  return $fetch<Share>(`/api/sharing/shares/${id}`, {
+    method: "PATCH",
+    body: patch,
+  });
 }
 
 export async function revokeShare(id: string): Promise<void> {
-  await $fetch(`/api/sharing/shares/${id}`, { method: 'DELETE' })
+  await $fetch(`/api/sharing/shares/${id}`, { method: "DELETE" });
 }
 
 export async function getShareAccessToken(
   resourceType: string,
   resourceId: string,
 ): Promise<AccessTokenResponse> {
-  return $fetch<AccessTokenResponse>('/api/sharing/shares/access-token', {
-    method: 'POST',
+  return $fetch<AccessTokenResponse>("/api/sharing/shares/access-token", {
+    method: "POST",
     body: { resourceType, resourceId },
-  })
+  });
 }
 
 // ── Public links ─────────────────────────────────────────────────────────────
 
 export interface LinkPage {
-  items: PublicLink[]
-  nextCursor: string | null
+  items: PublicLink[];
+  nextCursor: string | null;
 }
 
 export async function createLink(
@@ -84,48 +103,81 @@ export async function createLink(
   notifyPrefs?: NotificationPrefs,
   message?: string | null,
 ): Promise<PublicLink> {
-  return $fetch<PublicLink>('/api/sharing/links', {
-    method: 'POST',
-    body: { resourceType, resourceId, ...permissions, ...(expiresAt !== undefined ? { expiresAt } : {}), ...notifyPrefs, ...(message ? { message } : {}) },
-  })
+  return $fetch<PublicLink>("/api/sharing/links", {
+    method: "POST",
+    body: {
+      resourceType,
+      resourceId,
+      ...permissions,
+      ...(expiresAt !== undefined ? { expiresAt } : {}),
+      ...notifyPrefs,
+      ...(message ? { message } : {}),
+    },
+  });
 }
 
-export async function listLinks(resourceType: string, resourceId: string): Promise<PublicLink[]> {
+export async function listLinks(
+  resourceType: string,
+  resourceId: string,
+): Promise<PublicLink[]> {
   const page = await $fetch<LinkPage>(
     `/api/sharing/links?resourceType=${resourceType}&resourceId=${resourceId}`,
-  )
-  return page.items
+  );
+  return page.items;
 }
 
 export async function listOwnedLinks(): Promise<PublicLink[]> {
-  const page = await $fetch<LinkPage>('/api/sharing/links')
-  return page.items
+  const page = await $fetch<LinkPage>("/api/sharing/links");
+  return page.items;
 }
 
 export async function updateLink(
   id: string,
-  patch: { write?: boolean; delete?: boolean; modify?: boolean; expiresAt?: string | null; message?: string | null; notifyOnUpload?: boolean; notifyOnDelete?: boolean; notifyOnModify?: boolean; notifyChannels?: string[]; notifyRateLimits?: Record<string, number | null> },
+  patch: {
+    write?: boolean;
+    delete?: boolean;
+    modify?: boolean;
+    expiresAt?: string | null;
+    message?: string | null;
+    notifyOnUpload?: boolean;
+    notifyOnDelete?: boolean;
+    notifyOnModify?: boolean;
+    notifyChannels?: string[];
+    notifyRateLimits?: Record<string, number | null>;
+  },
 ): Promise<PublicLink> {
-  return $fetch<PublicLink>(`/api/sharing/links/${id}`, { method: 'PATCH', body: patch })
+  return $fetch<PublicLink>(`/api/sharing/links/${id}`, {
+    method: "PATCH",
+    body: patch,
+  });
 }
 
 export async function revokeLink(id: string): Promise<void> {
-  await $fetch(`/api/sharing/links/${id}`, { method: 'DELETE' })
+  await $fetch(`/api/sharing/links/${id}`, { method: "DELETE" });
 }
 
 export async function resolvePublicLink(token: string): Promise<{
-  resourceType: string
-  resourceId: string
-  message: string | null
-  expiresAt: string | null
-  permissions: { read: boolean; write: boolean; delete: boolean; modify: boolean }
+  resourceType: string;
+  resourceId: string;
+  message: string | null;
+  expiresAt: string | null;
+  permissions: {
+    read: boolean;
+    write: boolean;
+    delete: boolean;
+    modify: boolean;
+  };
 }> {
-  return $fetch(`/api/sharing/public/${token}`)
+  return $fetch(`/api/sharing/public/${token}`);
 }
 
-export async function getPublicLinkAccessToken(token: string): Promise<AccessTokenResponse> {
-  return $fetch<AccessTokenResponse>(`/api/sharing/public/${token}/access-token`, {
-    method: 'POST',
-  })
+export async function getPublicLinkAccessToken(
+  token: string,
+): Promise<AccessTokenResponse> {
+  return $fetch<AccessTokenResponse>(
+    `/api/sharing/public/${token}/access-token`,
+    {
+      method: "POST",
+    },
+  );
 }
-

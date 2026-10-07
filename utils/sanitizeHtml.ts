@@ -1,4 +1,4 @@
-import DOMPurify from 'dompurify'
+import DOMPurify from "dompurify";
 
 /**
  * Sanitizes a rich-text share message before rendering with v-html.
@@ -13,10 +13,10 @@ import DOMPurify from 'dompurify'
  * message is always fetched client-side so it renders after hydration.
  */
 export function sanitizeMessageHtml(html: string | null | undefined): string {
-  if (!html) return ''
-  if (!import.meta.client) return ''
+  if (!html) return "";
+  if (!import.meta.client) return "";
   return DOMPurify.sanitize(html, {
-    ALLOWED_TAGS: ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'span'],
-    ALLOWED_ATTR: ['style'],
-  })
+    ALLOWED_TAGS: ["p", "br", "strong", "b", "em", "i", "u", "s", "span"],
+    ALLOWED_ATTR: ["style"],
+  });
 }

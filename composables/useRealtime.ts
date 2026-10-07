@@ -15,26 +15,26 @@
 // server-rendered pass would be meaningless anyway.
 
 /** Mirrors nexus-realtime's PresenceView. */
-export type PresenceKind = 'viewing' | 'composing' | 'away'
+export type PresenceKind = "viewing" | "composing" | "away";
 
 export interface PresenceMember {
-  userId: string
-  username: string
+  userId: string;
+  username: string;
   /** All of that member's open tabs, freshest first. */
-  views: { kind: PresenceKind }[]
+  views: { kind: PresenceKind }[];
   /** Epoch ms of their earliest live connection. */
-  since: number
+  since: number;
 }
 
 /** Everything the hub pushes that is not presence. */
 export interface RealtimeEvent {
-  type: string
-  topic: string
-  actorUserId: string | null
-  [key: string]: unknown
+  type: string;
+  topic: string;
+  actorUserId: string | null;
+  [key: string]: unknown;
 }
 
-export type TopicListener = (event: RealtimeEvent) => void
+export type TopicListener = (event: RealtimeEvent) => void;
 
 /**
  * Consecutive stream failures tolerated before the channel gives up and asks
@@ -42,11 +42,11 @@ export type TopicListener = (event: RealtimeEvent) => void
  * should not throw the viewer out of the page — so this is deliberately several
  * retries deep rather than one.
  */
-const MAX_RETRIES = 5
+const MAX_RETRIES = 5;
 
 interface Subscription {
-  listeners: Set<TopicListener>
-  view: PresenceKind
+  listeners: Set<TopicListener>;
+  view: PresenceKind;
 }
 
 /**
@@ -55,33 +55,34 @@ interface Subscription {
  * Not a Nuxt `useState`: this holds an EventSource and timers, which belong to
  * one browser tab and must never be serialised into the SSR payload.
  */
-let source: EventSource | null = null
-let connectionId: string | null = null
-let heartbeat: ReturnType<typeof setInterval> | null = null
-let heartbeatMs = 20_000
-let retries = 0
-let stopped = false
-const subscriptions = new Map<string, Subscription>()
-const presenceByTopic = ref<Record<string, PresenceMember[]>>({})
-const connected = ref(false)
-const lost = ref(false)
+let source: EventSource | null = null;
+let connectionId: string | null = null;
+let heartbeat: ReturnType<typeof setInterval> | null = null;
+let heartbeatMs = 20_000;
+let retries = 0;
+let stopped = false;
+const subscriptions = new Map<string, Subscription>();
+const presenceByTopic = ref<Record<string, PresenceMember[]>>({});
+const connected = ref(false);
+const lost = ref(false);
 
 export function useRealtime() {
-  const { user } = useAuth()
+  const { user } = useAuth();
 
-  const isSelf = (userId: string | null) => !!userId && userId === user.value?.idpId
+  const isSelf = (userId: string | null) =>
+    !!userId && userId === user.value?.idpId;
 
   function stopHeartbeat() {
-    if (heartbeat) clearInterval(heartbeat)
-    heartbeat = null
+    if (heartbeat) clearInterval(heartbeat);
+    heartbeat = null;
   }
 
   function close() {
-    stopHeartbeat()
-    source?.close()
-    source = null
-    connectionId = null
-    connected.value = false
+    stopHeartbeat();
+    source?.close();
+    source = null;
+    connectionId = null;
+    connected.value = false;
   }
 
   /**
@@ -90,29 +91,29 @@ export function useRealtime() {
    * sweep, or a restart), which is a reconnect rather than an error to show.
    */
   async function beat() {
-    if (!connectionId) return
+    if (!connectionId) return;
     for (const [topic, sub] of subscriptions) {
       try {
-        await $fetch('/api/realtime/presence', {
-          method: 'POST',
+        await $fetch("/api/realtime/presence", {
+          method: "POST",
           body: { connectionId, topic, view: sub.view },
-        })
-      }
-      catch (err: unknown) {
-        const status = (err as { statusCode?: number, status?: number }).statusCode
-          ?? (err as { status?: number }).status
+        });
+      } catch (err: unknown) {
+        const status =
+          (err as { statusCode?: number; status?: number }).statusCode ??
+          (err as { status?: number }).status;
         if (status === 410) {
-          reconnect()
-          return
+          reconnect();
+          return;
         }
       }
     }
   }
 
   function reconnect() {
-    if (stopped) return
-    close()
-    connect()
+    if (stopped) return;
+    close();
+    connect();
   }
 
   /**
@@ -121,120 +122,130 @@ export function useRealtime() {
    * a 401 is the session, and only that should send the viewer to /login.
    */
   async function giveUp() {
-    close()
-    lost.value = true
+    close();
+    lost.value = true;
     try {
-      await $fetch('/api/chat/rooms')
-    }
-    catch (err: unknown) {
-      if ((err as { statusCode?: number }).statusCode === 401) await navigateTo('/login')
+      await $fetch("/api/chat/rooms");
+    } catch (err: unknown) {
+      if ((err as { statusCode?: number }).statusCode === 401)
+        await navigateTo("/login");
     }
   }
 
   /** Tells the hub about topics this tab holds but the connection does not. */
   async function syncSubscriptions() {
-    if (!connectionId || subscriptions.size === 0) return
+    if (!connectionId || subscriptions.size === 0) return;
     try {
-      await $fetch('/api/realtime/subscribe', {
-        method: 'POST',
+      await $fetch("/api/realtime/subscribe", {
+        method: "POST",
         body: { connectionId, topics: [...subscriptions.keys()] },
-      })
-    }
-    catch {
+      });
+    } catch {
       // The stream is what matters; a failed subscribe is retried on the next
       // reconnect rather than escalated here.
     }
   }
 
   function dispatch(raw: string) {
-    let event: RealtimeEvent
+    let event: RealtimeEvent;
     try {
-      event = JSON.parse(raw) as RealtimeEvent
-    }
-    catch {
-      return
+      event = JSON.parse(raw) as RealtimeEvent;
+    } catch {
+      return;
     }
 
-    if (event.type === 'presence') {
-      const members = (event as unknown as { members: PresenceMember[] }).members
-      presenceByTopic.value = { ...presenceByTopic.value, [event.topic]: members }
-      return
+    if (event.type === "presence") {
+      const members = (event as unknown as { members: PresenceMember[] })
+        .members;
+      presenceByTopic.value = {
+        ...presenceByTopic.value,
+        [event.topic]: members,
+      };
+      return;
     }
 
     // The actor already applied this locally when their own call returned.
-    if (isSelf(event.actorUserId)) return
+    if (isSelf(event.actorUserId)) return;
 
     for (const listener of subscriptions.get(event.topic)?.listeners ?? []) {
-      listener(event)
+      listener(event);
     }
   }
 
   function connect() {
-    if (stopped || source) return
+    if (stopped || source) return;
 
     // Topics ride along on the GET so a reconnect is subscribed again in one
     // round trip rather than three.
-    const topics = [...subscriptions.keys()].join(',')
+    const topics = [...subscriptions.keys()].join(",");
     const es = new EventSource(
-      topics ? `/api/realtime/stream?topics=${encodeURIComponent(topics)}` : '/api/realtime/stream',
-    )
-    source = es
+      topics
+        ? `/api/realtime/stream?topics=${encodeURIComponent(topics)}`
+        : "/api/realtime/stream",
+    );
+    source = es;
 
-    es.addEventListener('ready', (e) => {
+    es.addEventListener("ready", (e) => {
       const data = JSON.parse((e as MessageEvent<string>).data) as {
-        connectionId: string
-        heartbeatMs: number
-      }
-      connectionId = data.connectionId
-      heartbeatMs = data.heartbeatMs
-      connected.value = true
-      lost.value = false
-      retries = 0
+        connectionId: string;
+        heartbeatMs: number;
+      };
+      connectionId = data.connectionId;
+      heartbeatMs = data.heartbeatMs;
+      connected.value = true;
+      lost.value = false;
+      retries = 0;
 
-      void syncSubscriptions()
-      stopHeartbeat()
-      void beat()
-      heartbeat = setInterval(() => void beat(), heartbeatMs)
-    })
+      void syncSubscriptions();
+      stopHeartbeat();
+      void beat();
+      heartbeat = setInterval(() => void beat(), heartbeatMs);
+    });
 
     // The hub could not replay everything missed while this tab was away, so
     // the transcript on screen has a hole in it. Told rather than hidden: the
     // listener's job is to re-fetch, which is the only complete answer.
-    es.addEventListener('missed', (e) => {
-      const data = JSON.parse((e as MessageEvent<string>).data) as { topics: string[] }
+    es.addEventListener("missed", (e) => {
+      const data = JSON.parse((e as MessageEvent<string>).data) as {
+        topics: string[];
+      };
       for (const topic of data.topics) {
         for (const listener of subscriptions.get(topic)?.listeners ?? []) {
-          listener({ type: 'resync', topic, actorUserId: null })
+          listener({ type: "resync", topic, actorUserId: null });
         }
       }
-    })
+    });
 
     // Access to one topic ended. The rest of the connection is still good, so
     // this drops the topic rather than the stream.
-    es.addEventListener('revoked', (e) => {
-      const data = JSON.parse((e as MessageEvent<string>).data) as { topic: string }
+    es.addEventListener("revoked", (e) => {
+      const data = JSON.parse((e as MessageEvent<string>).data) as {
+        topic: string;
+      };
       for (const listener of subscriptions.get(data.topic)?.listeners ?? []) {
-        listener({ type: 'revoked', topic: data.topic, actorUserId: null })
+        listener({ type: "revoked", topic: data.topic, actorUserId: null });
       }
-      subscriptions.delete(data.topic)
-    })
+      subscriptions.delete(data.topic);
+    });
 
     for (const type of HUB_EVENTS) {
-      es.addEventListener(type, e => dispatch((e as MessageEvent<string>).data))
+      es.addEventListener(type, (e) =>
+        dispatch((e as MessageEvent<string>).data),
+      );
     }
-    es.onmessage = (e: MessageEvent<string>) => dispatch(e.data)
+    es.onmessage = (e: MessageEvent<string>) => dispatch(e.data);
 
     es.onerror = () => {
-      connected.value = false
-      stopHeartbeat()
-      if (stopped) return
+      connected.value = false;
+      stopHeartbeat();
+      if (stopped) return;
       if (++retries >= MAX_RETRIES) {
-        void giveUp()
-        return
+        void giveUp();
+        return;
       }
       // Anything short of the cap is left to EventSource's own retry timer
       // (the stream sends `retry: 3000`), which is already backing off for us.
-    }
+    };
   }
 
   /**
@@ -244,37 +255,37 @@ export function useRealtime() {
    * components watching the same room do not unsubscribe each other.
    */
   function subscribe(topic: string, listener: TopicListener): () => void {
-    stopped = false
-    let sub = subscriptions.get(topic)
+    stopped = false;
+    let sub = subscriptions.get(topic);
     if (!sub) {
-      sub = { listeners: new Set(), view: 'viewing' }
-      subscriptions.set(topic, sub)
+      sub = { listeners: new Set(), view: "viewing" };
+      subscriptions.set(topic, sub);
     }
-    sub.listeners.add(listener)
+    sub.listeners.add(listener);
 
-    if (!source) connect()
-    else void syncSubscriptions()
+    if (!source) connect();
+    else void syncSubscriptions();
 
     return () => {
-      const current = subscriptions.get(topic)
-      if (!current) return
-      current.listeners.delete(listener)
-      if (current.listeners.size > 0) return
+      const current = subscriptions.get(topic);
+      if (!current) return;
+      current.listeners.delete(listener);
+      if (current.listeners.size > 0) return;
 
-      subscriptions.delete(topic)
+      subscriptions.delete(topic);
       if (connectionId) {
-        void $fetch('/api/realtime/unsubscribe', {
-          method: 'POST',
+        void $fetch("/api/realtime/unsubscribe", {
+          method: "POST",
           body: { connectionId, topics: [topic] },
         }).catch(() => {
           // The hub drops it when the connection goes anyway.
-        })
+        });
       }
       if (subscriptions.size === 0) {
-        stopped = true
-        close()
+        stopped = true;
+        close();
       }
-    }
+    };
   }
 
   /**
@@ -282,23 +293,35 @@ export function useRealtime() {
    * repeat of the current view is dropped before it reaches the network.
    */
   function setView(topic: string, view: PresenceKind) {
-    const sub = subscriptions.get(topic)
-    if (!sub || sub.view === view) return
-    sub.view = view
-    void beat()
+    const sub = subscriptions.get(topic);
+    if (!sub || sub.view === view) return;
+    sub.view = view;
+    void beat();
   }
 
   /** Who is present in a topic, excluding this viewer. */
   function othersIn(topic: string): PresenceMember[] {
-    return (presenceByTopic.value[topic] ?? []).filter(m => !isSelf(m.userId))
+    return (presenceByTopic.value[topic] ?? []).filter(
+      (m) => !isSelf(m.userId),
+    );
   }
 
   /** Who in a topic has an unsent draft — what "is typing…" renders from. */
   function composersIn(topic: string): PresenceMember[] {
-    return othersIn(topic).filter(m => m.views.some(v => v.kind === 'composing'))
+    return othersIn(topic).filter((m) =>
+      m.views.some((v) => v.kind === "composing"),
+    );
   }
 
-  return { connected, lost, subscribe, setView, othersIn, composersIn, presenceByTopic }
+  return {
+    connected,
+    lost,
+    subscribe,
+    setView,
+    othersIn,
+    composersIn,
+    presenceByTopic,
+  };
 }
 
 /**
@@ -306,23 +329,23 @@ export function useRealtime() {
  * carries the whole roster and is never a re-fetch cue.
  */
 const HUB_EVENTS = [
-  'presence',
-  'message.created',
-  'message.updated',
-  'message.deleted',
-  'message.read',
-  'room.renamed',
-  'room.members.changed',
-  'approval.created',
-  'approval.decided',
-  'approval.used',
-]
+  "presence",
+  "message.created",
+  "message.updated",
+  "message.deleted",
+  "message.read",
+  "room.renamed",
+  "room.members.changed",
+  "approval.created",
+  "approval.decided",
+  "approval.used",
+];
 
 /** "Ana", "Ana and Bo", "Ana and 3 others" — for a presence label. */
 export function presenceLabel(members: PresenceMember[]): string {
-  const names = members.map(m => m.username)
-  if (names.length === 0) return ''
-  if (names.length === 1) return names[0]!
-  if (names.length === 2) return `${names[0]} and ${names[1]}`
-  return `${names[0]} and ${names.length - 1} others`
+  const names = members.map((m) => m.username);
+  if (names.length === 0) return "";
+  if (names.length === 1) return names[0]!;
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names[0]} and ${names.length - 1} others`;
 }

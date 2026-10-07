@@ -1,22 +1,26 @@
 <script setup lang="ts">
-import type { Label } from '~/composables/useTodos'
+import type { Label } from "~/composables/useTodos";
 
-const props = defineProps<{ label: Label; removable?: boolean }>()
-defineEmits<{ remove: [] }>()
+const props = defineProps<{ label: Label; removable?: boolean }>();
+defineEmits<{ remove: [] }>();
 
 // Tint the chip with the label's hex colour (8-digit hex adds alpha). Falls back
 // to a neutral grey when a label has no colour set.
 const style = computed(() => {
-  const c = props.label.color
-  if (!c) return {}
-  return { backgroundColor: `${c}1f`, color: c, borderColor: `${c}55` }
-})
+  const c = props.label.color;
+  if (!c) return {};
+  return { backgroundColor: `${c}1f`, color: c, borderColor: `${c}55` };
+});
 </script>
 
 <template>
   <span
     class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none max-w-[10rem]"
-    :class="!label.color ? 'border-gray-200 bg-gray-100 text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300' : ''"
+    :class="
+      !label.color
+        ? 'border-gray-200 bg-gray-100 text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300'
+        : ''
+    "
     :style="style"
   >
     <span

@@ -1,30 +1,34 @@
 <script setup lang="ts">
 // Mobile week: one day at a time (day tabs), its meals stacked.
-import type { PlanEntry, WeekPlan } from '~/composables/meals.types'
-import { DAY_NAMES, DAY_SHORT, shortDate } from '~/utils/isoWeek'
-import { formatKcal } from '~/utils/mealSlots'
+import type { PlanEntry, WeekPlan } from "~/composables/meals.types";
+import { DAY_NAMES, DAY_SHORT, shortDate } from "~/utils/isoWeek";
+import { formatKcal } from "~/utils/mealSlots";
 
-const props = defineProps<{ week: WeekPlan, today: string }>()
-const day = defineModel<number>('day', { required: true })
+const props = defineProps<{ week: WeekPlan; today: string }>();
+const day = defineModel<number>("day", { required: true });
 const emit = defineEmits<{
-  add: [day: number, slotIndex: number]
-  edit: [entry: PlanEntry]
-  remove: [entry: PlanEntry]
-  clearDay: [day: number]
-}>()
+  add: [day: number, slotIndex: number];
+  edit: [entry: PlanEntry];
+  remove: [entry: PlanEntry];
+  clearDay: [day: number];
+}>();
 
-const days = [1, 2, 3, 4, 5, 6, 7]
-const slotOrder = computed(() => props.week.slots.map((s) => s.id ?? s.name).join('|'))
+const days = [1, 2, 3, 4, 5, 6, 7];
+const slotOrder = computed(() =>
+  props.week.slots.map((s) => s.id ?? s.name).join("|"),
+);
 
 function cellEntries(slotIndex: number): PlanEntry[] {
-  const slot = props.week.slots[slotIndex]
-  if (!slot?.id) return []
+  const slot = props.week.slots[slotIndex];
+  if (!slot?.id) return [];
   return props.week.entries
     .filter((e) => e.weekSlotId === slot.id && e.day === day.value)
-    .sort((a, b) => a.position - b.position)
+    .sort((a, b) => a.position - b.position);
 }
 
-const dayCount = computed(() => props.week.entries.filter((e) => e.day === day.value).length)
+const dayCount = computed(
+  () => props.week.entries.filter((e) => e.day === day.value).length,
+);
 </script>
 
 <template>
@@ -37,21 +41,29 @@ const dayCount = computed(() => props.week.entries.filter((e) => e.day === day.v
         role="tab"
         :aria-selected="d === day"
         class="flex flex-col items-center rounded-md py-1.5 text-xs border transition-colors"
-        :class="d === day
-          ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-950/50 dark:text-primary-300'
-          : 'border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400'"
+        :class="
+          d === day
+            ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-950/50 dark:text-primary-300'
+            : 'border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400'
+        "
         :data-day-tab="d"
         @click="day = d"
       >
-        <span class="font-medium" :class="{ underline: week.days[d - 1] === today }">{{ DAY_SHORT[d - 1] }}</span>
+        <span
+          class="font-medium"
+          :class="{ underline: week.days[d - 1] === today }"
+          >{{ DAY_SHORT[d - 1] }}</span
+        >
         <span>{{ week.days[d - 1]!.slice(8) }}</span>
         <span
-class="mt-0.5 h-1.5 w-1.5 rounded-full" :class="{
-          'bg-green-500': week.totals.days[d - 1]!.status === 'OK',
-          'bg-amber-500': week.totals.days[d - 1]!.status === 'WARN',
-          'bg-red-500': week.totals.days[d - 1]!.status === 'OVER',
-          'bg-gray-300 dark:bg-gray-700': week.totals.days[d - 1]!.status === 'EMPTY',
-        }"
+          class="mt-0.5 h-1.5 w-1.5 rounded-full"
+          :class="{
+            'bg-green-500': week.totals.days[d - 1]!.status === 'OK',
+            'bg-amber-500': week.totals.days[d - 1]!.status === 'WARN',
+            'bg-red-500': week.totals.days[d - 1]!.status === 'OVER',
+            'bg-gray-300 dark:bg-gray-700':
+              week.totals.days[d - 1]!.status === 'EMPTY',
+          }"
         />
       </button>
     </div>
@@ -85,7 +97,9 @@ class="mt-0.5 h-1.5 w-1.5 rounded-full" :class="{
         <div class="flex items-center justify-between gap-2 mb-2">
           <div class="min-w-0">
             <span class="font-medium break-words">{{ slot.name }}</span>
-            <span class="text-xs text-gray-500 ml-1">{{ formatKcal(slot.kcalTarget) }} kcal</span>
+            <span class="text-xs text-gray-500 ml-1"
+              >{{ formatKcal(slot.kcalTarget) }} kcal</span
+            >
           </div>
           <MealsPlanBudgetBadge :cell="week.totals.slots[si]![day - 1]!" />
         </div>

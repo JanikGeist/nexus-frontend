@@ -1,29 +1,37 @@
 <script setup lang="ts">
-import { apiErrorMessage } from '~/utils/apiError'
-import { roomLabel, roomTopic, useChat, type Message, type Room, type RoomMember } from '~/composables/useChat'
-import { useRealtime, type RealtimeEvent } from '~/composables/useRealtime'
+import { apiErrorMessage } from "~/utils/apiError";
+import {
+  roomLabel,
+  roomTopic,
+  useChat,
+  type Message,
+  type Room,
+  type RoomMember,
+} from "~/composables/useChat";
+import { useRealtime, type RealtimeEvent } from "~/composables/useRealtime";
 
-definePageMeta({ middleware: 'auth' })
+definePageMeta({ middleware: "auth" });
 
-const route = useRoute()
-const roomId = computed(() => route.params.id as string)
-const topic = computed(() => roomTopic(roomId.value))
+const route = useRoute();
+const roomId = computed(() => route.params.id as string);
+const topic = computed(() => roomTopic(roomId.value));
 
-const chat = useChat()
-const { subscribe, setView, othersIn, composersIn, connected, lost } = useRealtime()
-const { user } = useAuth()
-const toast = useToast()
+const chat = useChat();
+const { subscribe, setView, othersIn, composersIn, connected, lost } =
+  useRealtime();
+const { user } = useAuth();
+const toast = useToast();
 
-const room = ref<Room | null>(null)
-const members = ref<RoomMember[]>([])
-const messages = ref<Message[]>([])
-const pending = ref(true)
-const replyTo = ref<Message | null>(null)
-const editing = ref<Message | null>(null)
-const scroller = ref<HTMLElement | null>(null)
-const shell = ref<HTMLElement | null>(null)
-const membersOpen = ref(false)
-const membersBusy = ref(false)
+const room = ref<Room | null>(null);
+const members = ref<RoomMember[]>([]);
+const messages = ref<Message[]>([]);
+const pending = ref(true);
+const replyTo = ref<Message | null>(null);
+const editing = ref<Message | null>(null);
+const scroller = ref<HTMLElement | null>(null);
+const shell = ref<HTMLElement | null>(null);
+const membersOpen = ref(false);
+const membersBusy = ref(false);
 
 /**
  * Read cursors by user, so a message can show who has seen it.
@@ -31,21 +39,26 @@ const membersBusy = ref(false)
  * Kept as seq rather than message id: "has this person read at least this far"
  * is an ordering question, and ids do not order.
  */
-const readSeq = ref<Record<string, string>>({})
+const readSeq = ref<Record<string, string>>({});
 
-const isSelf = (userId: string) => userId === user.value?.idpId
-const canWrite = computed(() => members.value.find(m => isSelf(m.userId))?.write ?? true)
+const isSelf = (userId: string) => userId === user.value?.idpId;
+const canWrite = computed(
+  () => members.value.find((m) => isSelf(m.userId))?.write ?? true,
+);
 
 /** Only a group room has a roster of its own, and only an admin may change it. */
-const canManage = computed(() =>
-  room.value?.kind === 'GROUP'
-  && (room.value.createdBy === user.value?.idpId
-    || (members.value.find(m => isSelf(m.userId))?.admin ?? false)),
-)
+const canManage = computed(
+  () =>
+    room.value?.kind === "GROUP" &&
+    (room.value.createdBy === user.value?.idpId ||
+      (members.value.find((m) => isSelf(m.userId))?.admin ?? false)),
+);
 
-const label = computed(() => (room.value ? roomLabel(room.value, members.value) : 'Chat'))
-const typing = computed(() => composersIn(topic.value))
-const watching = computed(() => othersIn(topic.value))
+const label = computed(() =>
+  room.value ? roomLabel(room.value, members.value) : "Chat",
+);
+const typing = computed(() => composersIn(topic.value));
+const watching = computed(() => othersIn(topic.value));
 
 /**
  * Fills from the shell's own top to the bottom of the viewport.
@@ -54,29 +67,34 @@ const watching = computed(() => othersIn(topic.value))
  * different height on small screens, and dvh rather than vh because a mobile
  * address bar collapsing must not leave the composer off-screen.
  */
-const shellStyle = ref({ height: '100dvh' })
+const shellStyle = ref({ height: "100dvh" });
 function fitViewport() {
-  const el = shell.value
-  if (!el) return
-  shellStyle.value = { height: `calc(100dvh - ${Math.round(el.getBoundingClientRect().top)}px)` }
+  const el = shell.value;
+  if (!el) return;
+  shellStyle.value = {
+    height: `calc(100dvh - ${Math.round(el.getBoundingClientRect().top)}px)`,
+  };
 }
 
 function nameFor(userId: string): string {
-  if (isSelf(userId)) return 'You'
-  return members.value.find(m => m.userId === userId)?.username ?? 'Someone'
+  if (isSelf(userId)) return "You";
+  return members.value.find((m) => m.userId === userId)?.username ?? "Someone";
 }
 
 /** Who has read at least this far, by name. Excludes the sender themselves. */
 function readersOf(message: Message): string[] {
   return Object.entries(readSeq.value)
-    .filter(([userId, seq]) => !isSelf(userId)
-      && userId !== message.senderId
-      && BigInt(seq) >= BigInt(message.seq))
-    .map(([userId]) => nameFor(userId))
+    .filter(
+      ([userId, seq]) =>
+        !isSelf(userId) &&
+        userId !== message.senderId &&
+        BigInt(seq) >= BigInt(message.seq),
+    )
+    .map(([userId]) => nameFor(userId));
 }
 
 function messageById(id: string | null): Message | null {
-  return id ? (messages.value.find(m => m.id === id) ?? null) : null
+  return id ? (messages.value.find((m) => m.id === id) ?? null) : null;
 }
 
 /**
@@ -86,58 +104,61 @@ function messageById(id: string | null): Message | null {
  * so repeating the name on each would be noise.
  */
 function startsTurn(message: Message, index: number): boolean {
-  const previous = messages.value[index - 1]
-  if (!previous || previous.senderId !== message.senderId) return true
-  const gap = new Date(message.createdAt).getTime() - new Date(previous.createdAt).getTime()
-  return gap > 5 * 60 * 1000
+  const previous = messages.value[index - 1];
+  if (!previous || previous.senderId !== message.senderId) return true;
+  const gap =
+    new Date(message.createdAt).getTime() -
+    new Date(previous.createdAt).getTime();
+  return gap > 5 * 60 * 1000;
 }
 
 /** True when the reader is at the bottom, so new messages should follow them down. */
 function atBottom(): boolean {
-  const el = scroller.value
-  if (!el) return true
-  return el.scrollHeight - el.scrollTop - el.clientHeight < 120
+  const el = scroller.value;
+  if (!el) return true;
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 120;
 }
 
 async function scrollToBottom(force = false) {
-  if (!force && !atBottom()) return
-  await nextTick()
-  if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
+  if (!force && !atBottom()) return;
+  await nextTick();
+  if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight;
 }
 
 /** Marks the newest message read, if there is one and it is not our own. */
 async function markNewestRead() {
-  const newest = messages.value[messages.value.length - 1]
-  if (!newest || isSelf(newest.senderId)) return
+  const newest = messages.value[messages.value.length - 1];
+  if (!newest || isSelf(newest.senderId)) return;
   try {
-    await chat.markRead(roomId.value, newest.id)
-  }
-  catch {
+    await chat.markRead(roomId.value, newest.id);
+  } catch {
     // A receipt that does not land is not worth interrupting the reader for.
   }
 }
 
 async function load() {
-  pending.value = true
+  pending.value = true;
   try {
     const [r, m, msgs] = await Promise.all([
       chat.fetchRoom(roomId.value),
       chat.fetchMembers(roomId.value),
       chat.fetchMessages(roomId.value),
-    ])
-    room.value = r
-    members.value = m
-    messages.value = msgs
-    await scrollToBottom(true)
-    await markNewestRead()
-  }
-  catch (err) {
-    toast.add({ title: 'Could not open chat', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    pending.value = false
-    await nextTick()
-    fitViewport()
+    ]);
+    room.value = r;
+    members.value = m;
+    messages.value = msgs;
+    await scrollToBottom(true);
+    await markNewestRead();
+  } catch (err) {
+    toast.add({
+      title: "Could not open chat",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    pending.value = false;
+    await nextTick();
+    fitViewport();
   }
 }
 
@@ -149,195 +170,252 @@ async function load() {
  * this is the only complete one.
  */
 async function catchUp() {
-  const newest = messages.value[messages.value.length - 1]
+  const newest = messages.value[messages.value.length - 1];
   try {
-    const fresh = await chat.fetchMessages(roomId.value, newest ? { after: newest.seq } : {})
-    if (!fresh.length) return
+    const fresh = await chat.fetchMessages(
+      roomId.value,
+      newest ? { after: newest.seq } : {},
+    );
+    if (!fresh.length) return;
 
-    const known = new Set(messages.value.map(m => m.id))
-    messages.value = [...messages.value, ...fresh.filter(m => !known.has(m.id))]
-    await scrollToBottom()
-    await markNewestRead()
-  }
-  catch {
+    const known = new Set(messages.value.map((m) => m.id));
+    messages.value = [
+      ...messages.value,
+      ...fresh.filter((m) => !known.has(m.id)),
+    ];
+    await scrollToBottom();
+    await markNewestRead();
+  } catch {
     // The next event or a reload will resolve it.
   }
 }
 
 /** Replaces one message in place — for an edit or a delete landing live. */
 async function refreshMessage(messageId: string) {
-  const index = messages.value.findIndex(m => m.id === messageId)
-  if (index === -1) return
-  const previous = messages.value[index - 1]
+  const index = messages.value.findIndex((m) => m.id === messageId);
+  if (index === -1) return;
+  const previous = messages.value[index - 1];
   try {
     const page = await chat.fetchMessages(roomId.value, {
       after: previous ? previous.seq : undefined,
       limit: 1,
-    })
-    const updated = page.find(m => m.id === messageId)
-    if (updated) messages.value = messages.value.map(m => (m.id === messageId ? updated : m))
-  }
-  catch {
+    });
+    const updated = page.find((m) => m.id === messageId);
+    if (updated)
+      messages.value = messages.value.map((m) =>
+        m.id === messageId ? updated : m,
+      );
+  } catch {
     // Leave the stale copy rather than blanking the line.
   }
 }
 
 async function reloadMembers() {
   try {
-    members.value = await chat.fetchMembers(roomId.value)
-  }
-  catch (err) {
-    toast.add({ title: 'Could not load members', description: apiErrorMessage(err), color: 'error' })
+    members.value = await chat.fetchMembers(roomId.value);
+  } catch (err) {
+    toast.add({
+      title: "Could not load members",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
   }
 }
 
 function onEvent(event: RealtimeEvent) {
   switch (event.type) {
-    case 'message.created':
-      void catchUp()
-      break
-    case 'message.updated':
-    case 'message.deleted':
-      void refreshMessage(event.messageId as string)
-      break
-    case 'message.read':
+    case "message.created":
+      void catchUp();
+      break;
+    case "message.updated":
+    case "message.deleted":
+      void refreshMessage(event.messageId as string);
+      break;
+    case "message.read":
       if (event.actorUserId) {
-        readSeq.value = { ...readSeq.value, [event.actorUserId]: event.seq as string }
+        readSeq.value = {
+          ...readSeq.value,
+          [event.actorUserId]: event.seq as string,
+        };
       }
-      break
-    case 'room.renamed':
-      void chat.fetchRoom(roomId.value).then((r) => { room.value = r })
-      break
-    case 'room.members.changed':
-      void reloadMembers()
-      break
-    case 'resync':
-      void catchUp()
-      break
-    case 'revoked':
-      toast.add({ title: 'You no longer have access to this conversation', color: 'warning' })
-      void navigateTo('/chat')
-      break
+      break;
+    case "room.renamed":
+      void chat.fetchRoom(roomId.value).then((r) => {
+        room.value = r;
+      });
+      break;
+    case "room.members.changed":
+      void reloadMembers();
+      break;
+    case "resync":
+      void catchUp();
+      break;
+    case "revoked":
+      toast.add({
+        title: "You no longer have access to this conversation",
+        color: "warning",
+      });
+      void navigateTo("/chat");
+      break;
   }
 }
 
 async function send(body: string) {
-  const parent = replyTo.value
-  replyTo.value = null
+  const parent = replyTo.value;
+  replyTo.value = null;
   try {
-    const message = await chat.sendMessage(roomId.value, body, parent?.id)
+    const message = await chat.sendMessage(roomId.value, body, parent?.id);
     // Appended locally: the sender's own event is suppressed as a self-echo, so
     // nothing else would put it on screen.
-    messages.value = [...messages.value, message]
-    await scrollToBottom(true)
-  }
-  catch (err) {
-    toast.add({ title: 'Message not sent', description: apiErrorMessage(err), color: 'error' })
+    messages.value = [...messages.value, message];
+    await scrollToBottom(true);
+  } catch (err) {
+    toast.add({
+      title: "Message not sent",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
   }
 }
 
 async function save(message: Message, body: string) {
-  editing.value = null
+  editing.value = null;
   try {
-    const updated = await chat.editMessage(roomId.value, message.id, body)
-    messages.value = messages.value.map(m => (m.id === updated.id ? updated : m))
-  }
-  catch (err) {
-    toast.add({ title: 'Could not save edit', description: apiErrorMessage(err), color: 'error' })
+    const updated = await chat.editMessage(roomId.value, message.id, body);
+    messages.value = messages.value.map((m) =>
+      m.id === updated.id ? updated : m,
+    );
+  } catch (err) {
+    toast.add({
+      title: "Could not save edit",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
   }
 }
 
 async function remove(message: Message) {
   try {
-    await chat.deleteMessage(roomId.value, message.id)
-    messages.value = messages.value.map(m =>
-      m.id === message.id ? { ...m, body: null, deletedAt: new Date().toISOString() } : m,
-    )
-  }
-  catch (err) {
-    toast.add({ title: 'Could not delete', description: apiErrorMessage(err), color: 'error' })
+    await chat.deleteMessage(roomId.value, message.id);
+    messages.value = messages.value.map((m) =>
+      m.id === message.id
+        ? { ...m, body: null, deletedAt: new Date().toISOString() }
+        : m,
+    );
+  } catch (err) {
+    toast.add({
+      title: "Could not delete",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
   }
 }
 
 /** Runs a roster change, then re-reads it — the server is the authority. */
 async function manageMembers(action: () => Promise<unknown>, failure: string) {
-  membersBusy.value = true
+  membersBusy.value = true;
   try {
-    await action()
-    await reloadMembers()
-  }
-  catch (err) {
-    toast.add({ title: failure, description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    membersBusy.value = false
+    await action();
+    await reloadMembers();
+  } catch (err) {
+    toast.add({
+      title: failure,
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    membersBusy.value = false;
   }
 }
 
-function invite({ username, canInvite }: { username: string, canInvite: boolean }) {
-  void manageMembers(() => chat.addMember(roomId.value, username, canInvite), 'Could not invite')
+function invite({
+  username,
+  canInvite,
+}: {
+  username: string;
+  canInvite: boolean;
+}) {
+  void manageMembers(
+    () => chat.addMember(roomId.value, username, canInvite),
+    "Could not invite",
+  );
 }
 
-function setAccess({ userId, canInvite }: { userId: string, canInvite: boolean }) {
+function setAccess({
+  userId,
+  canInvite,
+}: {
+  userId: string;
+  canInvite: boolean;
+}) {
   void manageMembers(
     () => chat.setMemberAccess(roomId.value, userId, canInvite),
-    'Could not change access',
-  )
+    "Could not change access",
+  );
 }
 
 function removeMember(member: RoomMember) {
   void manageMembers(
     () => chat.leaveRoom(roomId.value, member.userId),
-    'Could not remove member',
-  )
+    "Could not remove member",
+  );
 }
 
 async function leave() {
-  const me = user.value?.idpId
-  if (!me) return
-  membersBusy.value = true
+  const me = user.value?.idpId;
+  if (!me) return;
+  membersBusy.value = true;
   try {
-    await chat.leaveRoom(roomId.value, me)
-    await navigateTo('/chat')
-  }
-  catch (err) {
-    toast.add({ title: 'Could not leave', description: apiErrorMessage(err), color: 'error' })
-    membersBusy.value = false
+    await chat.leaveRoom(roomId.value, me);
+    await navigateTo("/chat");
+  } catch (err) {
+    toast.add({
+      title: "Could not leave",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+    membersBusy.value = false;
   }
 }
 
 function onComposing(active: boolean) {
-  setView(topic.value, active ? 'composing' : 'viewing')
+  setView(topic.value, active ? "composing" : "viewing");
 }
 
 function startReply(message: Message) {
-  editing.value = null
-  replyTo.value = message
+  editing.value = null;
+  replyTo.value = message;
 }
 
 function startEdit(message: Message) {
-  replyTo.value = null
-  editing.value = message
+  replyTo.value = null;
+  editing.value = message;
 }
 
-let unsubscribe: (() => void) | null = null
+let unsubscribe: (() => void) | null = null;
 
 onMounted(() => {
-  unsubscribe = subscribe(topic.value, onEvent)
-  fitViewport()
-  window.addEventListener('resize', fitViewport)
-  void load()
-})
+  unsubscribe = subscribe(topic.value, onEvent);
+  fitViewport();
+  window.addEventListener("resize", fitViewport);
+  void load();
+});
 
 onBeforeUnmount(() => {
-  unsubscribe?.()
-  window.removeEventListener('resize', fitViewport)
-})
+  unsubscribe?.();
+  window.removeEventListener("resize", fitViewport);
+});
 </script>
 
 <template>
-  <div ref="shell" :style="shellStyle" class="mx-auto flex w-full max-w-3xl flex-col overflow-hidden">
-    <header class="flex shrink-0 items-center gap-2 border-b border-gray-200 pb-3 dark:border-white/10">
+  <div
+    ref="shell"
+    :style="shellStyle"
+    class="mx-auto flex w-full max-w-3xl flex-col overflow-hidden"
+  >
+    <header
+      class="flex shrink-0 items-center gap-2 border-b border-gray-200 pb-3 dark:border-white/10"
+    >
       <UButton
         to="/chat"
         icon="i-lucide-arrow-left"
@@ -351,8 +429,13 @@ onBeforeUnmount(() => {
           {{ label }}
         </h1>
         <p class="truncate text-xs text-gray-400">
-          <span v-if="typing.length">{{ typing.map(t => t.username).join(', ') }} typing…</span>
-          <span v-else>{{ members.length }} {{ members.length === 1 ? 'member' : 'members' }}</span>
+          <span v-if="typing.length"
+            >{{ typing.map((t) => t.username).join(", ") }} typing…</span
+          >
+          <span v-else
+            >{{ members.length }}
+            {{ members.length === 1 ? "member" : "members" }}</span
+          >
         </p>
       </div>
 
@@ -382,12 +465,18 @@ onBeforeUnmount(() => {
       Live updates stopped. Reload to catch up.
     </p>
 
-    <div ref="scroller" class="min-h-0 flex-1 space-y-2 overflow-y-auto px-1 py-4 sm:px-2">
+    <div
+      ref="scroller"
+      class="min-h-0 flex-1 space-y-2 overflow-y-auto px-1 py-4 sm:px-2"
+    >
       <div v-if="pending" class="space-y-3">
         <USkeleton v-for="i in 5" :key="i" class="h-10 w-2/3" />
       </div>
 
-      <p v-else-if="!messages.length" class="py-12 text-center text-sm text-gray-400">
+      <p
+        v-else-if="!messages.length"
+        class="py-12 text-center text-sm text-gray-400"
+      >
         No messages yet. Say something.
       </p>
 
@@ -420,7 +509,10 @@ onBeforeUnmount(() => {
         @send="send"
         @save="save"
         @composing="onComposing"
-        @cancel="replyTo = null; editing = null"
+        @cancel="
+          replyTo = null;
+          editing = null;
+        "
       />
     </div>
 

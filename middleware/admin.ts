@@ -1,9 +1,9 @@
 export default defineNuxtRouteMiddleware(() => {
-  if (import.meta.server) return
+  if (import.meta.server) return;
 
-  const { isAdmin } = useAuth()
+  const { isAdmin } = useAuth();
 
   if (!isAdmin.value) {
-    return navigateTo('/')
+    return navigateTo("/");
   }
-})
+});

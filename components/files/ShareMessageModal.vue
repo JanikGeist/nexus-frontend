@@ -1,25 +1,31 @@
 <script setup lang="ts">
-const props = withDefaults(defineProps<{
-  open: boolean
-  initial: string | null
-  saving?: boolean
-  title?: string
-}>(), {
-  saving: false,
-  title: 'Share message',
-})
+const props = withDefaults(
+  defineProps<{
+    open: boolean;
+    initial: string | null;
+    saving?: boolean;
+    title?: string;
+  }>(),
+  {
+    saving: false,
+    title: "Share message",
+  },
+);
 
 const emit = defineEmits<{
-  'update:open': [value: boolean]
-  'save': [html: string]
-}>()
+  "update:open": [value: boolean];
+  save: [html: string];
+}>();
 
-const local = ref('')
+const local = ref("");
 
 // Reset the editor content each time the modal is opened.
-watch(() => props.open, (open) => {
-  if (open) local.value = props.initial ?? ''
-})
+watch(
+  () => props.open,
+  (open) => {
+    if (open) local.value = props.initial ?? "";
+  },
+);
 </script>
 
 <template>
@@ -40,10 +46,18 @@ watch(() => props.open, (open) => {
 
     <template #footer>
       <div class="flex justify-end gap-2 w-full">
-        <UButton variant="ghost" :disabled="saving" @click="emit('update:open', false)">
+        <UButton
+          variant="ghost"
+          :disabled="saving"
+          @click="emit('update:open', false)"
+        >
           Cancel
         </UButton>
-        <UButton :loading="saving" icon="i-lucide-check" @click="emit('save', local)">
+        <UButton
+          :loading="saving"
+          icon="i-lucide-check"
+          @click="emit('save', local)"
+        >
           Save message
         </UButton>
       </div>

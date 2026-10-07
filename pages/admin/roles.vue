@@ -1,43 +1,41 @@
 <script setup lang="ts">
-import { apiErrorMessage } from '~/utils/apiError'
+import { apiErrorMessage } from "~/utils/apiError";
 definePageMeta({
-  middleware: ['admin'],
-})
+  middleware: ["admin"],
+});
 
 interface Role {
-  id: string
-  name: string
-  description: string | null
+  id: string;
+  name: string;
+  description: string | null;
 }
 
 // --- Roles ---
-const loading = ref(true)
-const error = ref<string | null>(null)
-const roles = ref<Role[]>([])
+const loading = ref(true);
+const error = ref<string | null>(null);
+const roles = ref<Role[]>([]);
 
 async function fetchRoles() {
-  loading.value = true
-  error.value = null
+  loading.value = true;
+  error.value = null;
   try {
-    const data = await $fetch<{ items: Role[] }>('/api/user/roles')
-    roles.value = data.items
-  }
-  catch (err: unknown) {
-    error.value = apiErrorMessage(err, 'Failed to load roles')
-  }
-  finally {
-    loading.value = false
+    const data = await $fetch<{ items: Role[] }>("/api/user/roles");
+    roles.value = data.items;
+  } catch (err: unknown) {
+    error.value = apiErrorMessage(err, "Failed to load roles");
+  } finally {
+    loading.value = false;
   }
 }
 
 const roleColumns = [
-  { accessorKey: 'name', header: 'Name' },
-  { accessorKey: 'description', header: 'Description' },
-]
+  { accessorKey: "name", header: "Name" },
+  { accessorKey: "description", header: "Description" },
+];
 
 onMounted(() => {
-  fetchRoles()
-})
+  fetchRoles();
+});
 </script>
 
 <template>
@@ -45,12 +43,8 @@ onMounted(() => {
     <!-- Roles -->
     <div>
       <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-bold">
-          Roles
-        </h1>
-        <UButton to="/admin" variant="ghost" size="sm">
-          Back to Admin
-        </UButton>
+        <h1 class="text-2xl font-bold">Roles</h1>
+        <UButton to="/admin" variant="ghost" size="sm"> Back to Admin </UButton>
       </div>
 
       <UAlert
@@ -71,7 +65,7 @@ onMounted(() => {
           </UBadge>
         </template>
         <template #description-cell="{ row }">
-          {{ row.original.description ?? '-' }}
+          {{ row.original.description ?? "-" }}
         </template>
       </UTable>
     </div>

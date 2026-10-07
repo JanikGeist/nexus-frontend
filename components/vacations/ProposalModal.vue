@@ -1,86 +1,91 @@
 <script setup lang="ts">
-import { apiErrorMessage } from '~/utils/apiError'
-import type { PlaceResult } from '~/composables/useVacations'
-import { useVacations, formatCoords } from '~/composables/useVacations'
+import { apiErrorMessage } from "~/utils/apiError";
+import type { PlaceResult } from "~/composables/useVacations";
+import { useVacations, formatCoords } from "~/composables/useVacations";
 
 const props = defineProps<{
-  open: boolean
-  tripId: string
-}>()
+  open: boolean;
+  tripId: string;
+}>();
 
 const emit = defineEmits<{
-  'update:open': [value: boolean]
-  'created': []
-}>()
+  "update:open": [value: boolean];
+  created: [];
+}>();
 
-const { createProposal } = useVacations()
-const toast = useToast()
+const { createProposal } = useVacations();
+const toast = useToast();
 
-const coords = ref<{ lat: number, lng: number } | null>(null)
-const label = ref('')
+const coords = ref<{ lat: number; lng: number } | null>(null);
+const label = ref("");
 /** Whether the name was typed rather than filled in from a search result — a
  *  search must not overwrite a name someone has already written. */
-const labelDirty = ref(false)
-const saving = ref(false)
+const labelDirty = ref(false);
+const saving = ref(false);
 
 // Manual entry is the fallback when tiles can't load; the map component reports
 // that via its exposed tileError, so proposing still works without a basemap.
-const mapRef = ref<{ tileError: boolean } | null>(null)
+const mapRef = ref<{ tileError: boolean } | null>(null);
 
 // Picking a search result already drops the pin; offering its name too makes a
 // proposal one search away, since the name is otherwise the only thing left to
 // fill in.
 function onPlace(place: PlaceResult) {
-  if (labelDirty.value) return
-  label.value = place.name
+  if (labelDirty.value) return;
+  label.value = place.name;
 }
-const manualLat = ref('')
-const manualLng = ref('')
-const showManual = computed(() => mapRef.value?.tileError ?? false)
+const manualLat = ref("");
+const manualLng = ref("");
+const showManual = computed(() => mapRef.value?.tileError ?? false);
 
-watch(() => props.open, (open) => {
-  if (open) {
-    coords.value = null
-    label.value = ''
-    labelDirty.value = false
-    manualLat.value = ''
-    manualLng.value = ''
-  }
-})
+watch(
+  () => props.open,
+  (open) => {
+    if (open) {
+      coords.value = null;
+      label.value = "";
+      labelDirty.value = false;
+      manualLat.value = "";
+      manualLng.value = "";
+    }
+  },
+);
 
 watch([manualLat, manualLng], ([lat, lng]) => {
-  const latNum = Number.parseFloat(lat)
-  const lngNum = Number.parseFloat(lng)
+  const latNum = Number.parseFloat(lat);
+  const lngNum = Number.parseFloat(lng);
   if (Number.isFinite(latNum) && Number.isFinite(lngNum)) {
-    coords.value = { lat: latNum, lng: lngNum }
+    coords.value = { lat: latNum, lng: lngNum };
   }
-})
+});
 
 const valid = computed(() => {
-  const c = coords.value
-  if (!c) return false
-  return c.lat >= -90 && c.lat <= 90 && c.lng >= -180 && c.lng <= 180
-})
+  const c = coords.value;
+  if (!c) return false;
+  return c.lat >= -90 && c.lat <= 90 && c.lng >= -180 && c.lng <= 180;
+});
 
 async function submit() {
-  if (!coords.value || !valid.value) return
-  saving.value = true
+  if (!coords.value || !valid.value) return;
+  saving.value = true;
   try {
     await createProposal(props.tripId, {
       lat: coords.value.lat,
       lng: coords.value.lng,
       ...(label.value.trim() ? { label: label.value.trim() } : {}),
-    })
-    toast.add({ title: 'Proposal added', color: 'success' })
-    emit('created')
-    emit('update:open', false)
-  }
-  catch (err: unknown) {
+    });
+    toast.add({ title: "Proposal added", color: "success" });
+    emit("created");
+    emit("update:open", false);
+  } catch (err: unknown) {
     // The most likely rejection is the owner's per-user proposal cap (403).
-    toast.add({ title: 'Could not add proposal', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    saving.value = false
+    toast.add({
+      title: "Could not add proposal",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    saving.value = false;
   }
 }
 </script>
@@ -126,7 +131,12 @@ async function submit() {
             :model-value="label"
             placeholder="Lisbon, that beach house, …"
             :maxlength="150"
-            @update:model-value="(v: string | number) => { label = String(v); labelDirty = true }"
+            @update:model-value="
+              (v: string | number) => {
+                label = String(v);
+                labelDirty = true;
+              }
+            "
           />
         </UFormField>
       </div>
@@ -134,7 +144,11 @@ async function submit() {
 
     <template #footer>
       <div class="flex justify-end gap-2 w-full">
-        <UButton color="neutral" variant="ghost" @click="emit('update:open', false)">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          @click="emit('update:open', false)"
+        >
           Cancel
         </UButton>
         <UButton :loading="saving" :disabled="!valid" @click="submit">

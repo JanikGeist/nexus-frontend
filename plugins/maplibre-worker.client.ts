@@ -17,9 +17,9 @@
 // `?worker&url` makes Vite bundle the worker — including its own
 // ./maplibre-gl-shared.mjs import, which a plain `?url` copy would leave
 // dangling — and hand back the emitted asset's real, hashed URL.
-import { setWorkerUrl } from 'maplibre-gl'
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import { setWorkerUrl } from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 export default defineNuxtPlugin(() => {
-  setWorkerUrl(workerUrl)
-})
+  setWorkerUrl(workerUrl);
+});

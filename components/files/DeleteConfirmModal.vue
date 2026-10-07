@@ -1,14 +1,14 @@
 <script setup lang="ts">
 defineProps<{
-  open: boolean
-  title: string
-  message: string
-}>()
+  open: boolean;
+  title: string;
+  message: string;
+}>();
 
 const emit = defineEmits<{
-  'update:open': [value: boolean]
-  confirm: []
-}>()
+  "update:open": [value: boolean];
+  confirm: [];
+}>();
 </script>
 
 <template>
@@ -27,9 +27,7 @@ const emit = defineEmits<{
         <UButton variant="ghost" @click="emit('update:open', false)">
           Cancel
         </UButton>
-        <UButton color="error" @click="emit('confirm')">
-          Delete
-        </UButton>
+        <UButton color="error" @click="emit('confirm')"> Delete </UButton>
       </div>
     </template>
   </UModal>

@@ -1,11 +1,11 @@
 interface FolderNode {
-  id: string
-  name: string
+  id: string;
+  name: string;
 }
 
 interface FolderPage {
-  items: FolderNode[]
-  nextCursor: string | null
+  items: FolderNode[];
+  nextCursor: string | null;
 }
 
 /**
@@ -15,30 +15,31 @@ interface FolderPage {
  * Returns the ID of the deepest folder.
  */
 export async function ensureFolderPath(segments: string[]): Promise<string> {
-  if (segments.length === 0) throw new Error('ensureFolderPath: segments must not be empty')
+  if (segments.length === 0)
+    throw new Error("ensureFolderPath: segments must not be empty");
 
-  let currentId: string | null = null
+  let currentId: string | null = null;
 
   for (const name of segments) {
-    const page = currentId === null
-      ? await $fetch<FolderPage>('/api/files/folders/root')
-      : await $fetch<FolderPage>(`/api/files/folders/${currentId}/children`)
+    const page =
+      currentId === null
+        ? await $fetch<FolderPage>("/api/files/folders/root")
+        : await $fetch<FolderPage>(`/api/files/folders/${currentId}/children`);
 
-    const existing = page.items.find(f => f.name === name)
+    const existing = page.items.find((f) => f.name === name);
 
     if (existing) {
-      currentId = existing.id
-    }
-    else {
-      const body: { name: string; parentId?: string } = { name }
-      if (currentId !== null) body.parentId = currentId
-      const created = await $fetch<FolderNode>('/api/files/folders', {
-        method: 'POST',
+      currentId = existing.id;
+    } else {
+      const body: { name: string; parentId?: string } = { name };
+      if (currentId !== null) body.parentId = currentId;
+      const created = await $fetch<FolderNode>("/api/files/folders", {
+        method: "POST",
         body,
-      })
-      currentId = created.id
+      });
+      currentId = created.id;
     }
   }
 
-  return currentId!
+  return currentId!;
 }

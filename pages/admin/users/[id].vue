@@ -1,124 +1,119 @@
 <script setup lang="ts">
-import { apiErrorMessage } from '~/utils/apiError'
+import { apiErrorMessage } from "~/utils/apiError";
 definePageMeta({
-  middleware: ['admin'],
-})
+  middleware: ["admin"],
+});
 
 interface User {
-  id: string
-  idpId: string
-  email: string
-  username: string
-  firstName: string | null
-  lastName: string | null
-  age: number | null
-  roles: string[]
-  createdAt: string
+  id: string;
+  idpId: string;
+  email: string;
+  username: string;
+  firstName: string | null;
+  lastName: string | null;
+  age: number | null;
+  roles: string[];
+  createdAt: string;
 }
 
 interface Role {
-  id: string
-  name: string
+  id: string;
+  name: string;
 }
 
-const route = useRoute()
-const toast = useToast()
+const route = useRoute();
+const toast = useToast();
 
-const loading = ref(true)
-const saving = ref(false)
-const deleting = ref(false)
-const error = ref<string | null>(null)
-const userData = ref<User | null>(null)
-const availableRoles = ref<Role[]>([])
+const loading = ref(true);
+const saving = ref(false);
+const deleting = ref(false);
+const error = ref<string | null>(null);
+const userData = ref<User | null>(null);
+const availableRoles = ref<Role[]>([]);
 
 const form = ref({
-  email: '',
-  username: '',
-  firstName: '',
-  lastName: '',
-  age: '' as string | number,
+  email: "",
+  username: "",
+  firstName: "",
+  lastName: "",
+  age: "" as string | number,
   roles: [] as string[],
-})
+});
 
 async function fetchUser() {
-  loading.value = true
-  error.value = null
+  loading.value = true;
+  error.value = null;
   try {
     const [data, rolesData] = await Promise.all([
       $fetch<User>(`/api/user/users/${route.params.id}`),
-      $fetch<{ items: Role[] }>('/api/user/roles'),
-    ])
-    userData.value = data
-    availableRoles.value = rolesData.items
+      $fetch<{ items: Role[] }>("/api/user/roles"),
+    ]);
+    userData.value = data;
+    availableRoles.value = rolesData.items;
     form.value = {
       email: data.email,
       username: data.username,
-      firstName: data.firstName ?? '',
-      lastName: data.lastName ?? '',
-      age: data.age ?? '',
+      firstName: data.firstName ?? "",
+      lastName: data.lastName ?? "",
+      age: data.age ?? "",
       roles: [...data.roles],
-    }
-  }
-  catch (err: unknown) {
-    error.value = apiErrorMessage(err, 'Failed to load user')
-  }
-  finally {
-    loading.value = false
+    };
+  } catch (err: unknown) {
+    error.value = apiErrorMessage(err, "Failed to load user");
+  } finally {
+    loading.value = false;
   }
 }
 
 async function saveUser() {
-  saving.value = true
-  error.value = null
+  saving.value = true;
+  error.value = null;
   try {
     await $fetch(`/api/user/users/${route.params.id}`, {
-      method: 'PATCH',
+      method: "PATCH",
       body: {
         email: form.value.email || undefined,
         username: form.value.username || undefined,
         firstName: form.value.firstName || null,
         lastName: form.value.lastName || null,
-        age: form.value.age !== '' ? Number(form.value.age) : null,
+        age: form.value.age !== "" ? Number(form.value.age) : null,
         roles: form.value.roles,
       },
-    })
-    toast.add({ title: 'User updated', color: 'success' })
-    await navigateTo('/admin/users')
-  }
-  catch (err: unknown) {
-    error.value = apiErrorMessage(err, 'Failed to save user')
-  }
-  finally {
-    saving.value = false
+    });
+    toast.add({ title: "User updated", color: "success" });
+    await navigateTo("/admin/users");
+  } catch (err: unknown) {
+    error.value = apiErrorMessage(err, "Failed to save user");
+  } finally {
+    saving.value = false;
   }
 }
 
 async function deleteUser() {
-  if (!userData.value) return
-  if (!confirm(`Delete user "${userData.value.username}"? This cannot be undone.`)) return
-  deleting.value = true
+  if (!userData.value) return;
+  if (
+    !confirm(`Delete user "${userData.value.username}"? This cannot be undone.`)
+  )
+    return;
+  deleting.value = true;
   try {
-    await $fetch(`/api/user/users/${route.params.id}`, { method: 'DELETE' })
-    toast.add({ title: 'User deleted', color: 'success' })
-    await navigateTo('/admin/users')
-  }
-  catch (err: unknown) {
-    error.value = apiErrorMessage(err, 'Failed to delete user')
-  }
-  finally {
-    deleting.value = false
+    await $fetch(`/api/user/users/${route.params.id}`, { method: "DELETE" });
+    toast.add({ title: "User deleted", color: "success" });
+    await navigateTo("/admin/users");
+  } catch (err: unknown) {
+    error.value = apiErrorMessage(err, "Failed to delete user");
+  } finally {
+    deleting.value = false;
   }
 }
 
-onMounted(fetchUser)
+onMounted(fetchUser);
 </script>
 
 <template>
   <div>
     <div class="flex items-center justify-between mb-6">
-      <h1 class="text-2xl font-bold">
-        Edit User
-      </h1>
+      <h1 class="text-2xl font-bold">Edit User</h1>
       <UButton to="/admin/users" variant="ghost" size="sm">
         Back to Users
       </UButton>
@@ -160,24 +155,35 @@ onMounted(fetchUser)
 
           <UFormField label="Roles">
             <div class="flex flex-wrap gap-2">
-              <label v-for="role in availableRoles" :key="role.name" class="flex items-center gap-1.5 text-sm cursor-pointer">
-                <input v-model="form.roles" type="checkbox" :value="role.name" class="rounded">
+              <label
+                v-for="role in availableRoles"
+                :key="role.name"
+                class="flex items-center gap-1.5 text-sm cursor-pointer"
+              >
+                <input
+                  v-model="form.roles"
+                  type="checkbox"
+                  :value="role.name"
+                  class="rounded"
+                />
                 {{ role.name }}
               </label>
             </div>
           </UFormField>
 
           <div class="flex justify-between pt-2">
-            <UButton type="button" color="error" variant="ghost" :loading="deleting" @click="deleteUser">
+            <UButton
+              type="button"
+              color="error"
+              variant="ghost"
+              :loading="deleting"
+              @click="deleteUser"
+            >
               Delete User
             </UButton>
             <div class="flex gap-2">
-              <UButton to="/admin/users" variant="ghost">
-                Cancel
-              </UButton>
-              <UButton type="submit" :loading="saving">
-                Save
-              </UButton>
+              <UButton to="/admin/users" variant="ghost"> Cancel </UButton>
+              <UButton type="submit" :loading="saving"> Save </UButton>
             </div>
           </div>
         </div>

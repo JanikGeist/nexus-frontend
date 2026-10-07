@@ -42,21 +42,34 @@ const createForm = ref({ username: '', email: '', password: '', firstName: '', l
 
 const deletingId = ref<string | null>(null)
 
+// Only the latest request may fill the table: an older search answering late
+// would otherwise overwrite the results of what is typed now.
+let latestRequest = 0
+
 async function fetchUsers() {
+  const request = ++latestRequest
   loading.value = true
   error.value = null
   try {
     const data = await $fetch<{ items: User[], total: number }>('/api/user/users', {
       query: { search: search.value.trim() || undefined, page: page.value, pageSize: PAGE_SIZE },
     })
+    if (request !== latestRequest) return
+    const lastPage = Math.max(1, Math.ceil(data.total / PAGE_SIZE))
+    if (data.items.length === 0 && page.value > lastPage) {
+      // Past the end (the last user on the last page was deleted, or an old
+      // ?page= in the URL): go to the last page, which the page watcher loads.
+      page.value = lastPage
+      return
+    }
     users.value = data.items
     total.value = data.total
   }
   catch (err: unknown) {
-    error.value = apiErrorMessage(err, 'Failed to load')
+    if (request === latestRequest) error.value = apiErrorMessage(err, 'Failed to load')
   }
   finally {
-    loading.value = false
+    if (request === latestRequest) loading.value = false
   }
 }
 
@@ -82,7 +95,11 @@ let debounce: ReturnType<typeof setTimeout> | undefined
 watch(search, () => {
   clearTimeout(debounce)
   debounce = setTimeout(() => {
-    page.value = 1
+    // From a later page, resetting the page triggers the page watcher's fetch.
+    if (page.value !== 1) {
+      page.value = 1
+      return
+    }
     syncQuery()
     fetchUsers()
   }, 300)

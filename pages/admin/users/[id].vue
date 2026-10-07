@@ -6,14 +6,14 @@ definePageMeta({
 
 interface User {
   id: string
-  idp_id: string
+  idpId: string
   email: string
   username: string
-  first_name: string | null
-  last_name: string | null
+  firstName: string | null
+  lastName: string | null
   age: number | null
   roles: string[]
-  created_at: string
+  createdAt: string
 }
 
 interface Role {
@@ -34,8 +34,8 @@ const availableRoles = ref<Role[]>([])
 const form = ref({
   email: '',
   username: '',
-  first_name: '',
-  last_name: '',
+  firstName: '',
+  lastName: '',
   age: '' as string | number,
   roles: [] as string[],
 })
@@ -46,15 +46,15 @@ async function fetchUser() {
   try {
     const [data, rolesData] = await Promise.all([
       $fetch<User>(`/api/user/users/${route.params.id}`),
-      $fetch<{ roles: Role[] }>('/api/user/roles'),
+      $fetch<{ items: Role[] }>('/api/user/roles'),
     ])
     userData.value = data
-    availableRoles.value = rolesData.roles
+    availableRoles.value = rolesData.items
     form.value = {
       email: data.email,
       username: data.username,
-      first_name: data.first_name ?? '',
-      last_name: data.last_name ?? '',
+      firstName: data.firstName ?? '',
+      lastName: data.lastName ?? '',
       age: data.age ?? '',
       roles: [...data.roles],
     }
@@ -72,13 +72,13 @@ async function saveUser() {
   error.value = null
   try {
     await $fetch(`/api/user/users/${route.params.id}`, {
-      method: 'PUT',
+      method: 'PATCH',
       body: {
         email: form.value.email || undefined,
         username: form.value.username || undefined,
-        first_name: form.value.first_name || undefined,
-        last_name: form.value.last_name || undefined,
-        age: form.value.age !== '' ? Number(form.value.age) : undefined,
+        firstName: form.value.firstName || null,
+        lastName: form.value.lastName || null,
+        age: form.value.age !== '' ? Number(form.value.age) : null,
         roles: form.value.roles,
       },
     })
@@ -134,15 +134,15 @@ onMounted(fetchUser)
       <form @submit.prevent="saveUser">
         <div class="space-y-4">
           <UFormField label="IDP ID">
-            <UInput :model-value="userData.idp_id" disabled />
+            <UInput :model-value="userData.idpId" disabled />
           </UFormField>
 
           <div class="grid grid-cols-2 gap-3">
             <UFormField label="First name">
-              <UInput v-model="form.first_name" />
+              <UInput v-model="form.firstName" />
             </UFormField>
             <UFormField label="Last name">
-              <UInput v-model="form.last_name" />
+              <UInput v-model="form.lastName" />
             </UFormField>
           </div>
 

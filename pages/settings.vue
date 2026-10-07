@@ -186,13 +186,13 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
     <UCard class="mb-6">
       <div class="flex items-center gap-4">
         <UAvatar
-          :src="user?.avatar_url ? `/api/user${user.avatar_url}` : undefined"
-          :alt="[user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.username || ''"
+          :src="user?.avatarUrl ? `/api/user${user.avatarUrl}` : undefined"
+          :alt="[user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username || ''"
           size="lg"
         />
         <div class="flex-1 min-w-0">
           <p class="font-semibold truncate">
-            {{ [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.username }}
+            {{ [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username }}
           </p>
           <p class="text-sm text-gray-500 truncate">
             {{ user?.email }}

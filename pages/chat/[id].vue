@@ -33,13 +33,13 @@ const membersBusy = ref(false)
  */
 const readSeq = ref<Record<string, string>>({})
 
-const isSelf = (userId: string) => userId === user.value?.idp_id
+const isSelf = (userId: string) => userId === user.value?.idpId
 const canWrite = computed(() => members.value.find(m => isSelf(m.userId))?.write ?? true)
 
 /** Only a group room has a roster of its own, and only an admin may change it. */
 const canManage = computed(() =>
   room.value?.kind === 'GROUP'
-  && (room.value.createdBy === user.value?.idp_id
+  && (room.value.createdBy === user.value?.idpId
     || (members.value.find(m => isSelf(m.userId))?.admin ?? false)),
 )
 
@@ -293,7 +293,7 @@ function removeMember(member: RoomMember) {
 }
 
 async function leave() {
-  const me = user.value?.idp_id
+  const me = user.value?.idpId
   if (!me) return
   membersBusy.value = true
   try {
@@ -429,7 +429,7 @@ onBeforeUnmount(() => {
       v-model:open="membersOpen"
       :room="room"
       :members="members"
-      :self-id="user?.idp_id ?? ''"
+      :self-id="user?.idpId ?? ''"
       :can-manage="canManage"
       :busy="membersBusy"
       @invite="invite"

@@ -90,7 +90,7 @@ let unsubscribe: (() => void) | undefined
 onMounted(() => {
   void load()
   timer = setInterval(() => (now.value = Date.now()), 1000)
-  if (user.value?.idp_id) unsubscribe = subscribe(approvalsTopic(user.value.idp_id), () => void load())
+  if (user.value?.idpId) unsubscribe = subscribe(approvalsTopic(user.value.idpId), () => void load())
 })
 onUnmounted(() => {
   clearInterval(timer)

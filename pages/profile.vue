@@ -10,8 +10,8 @@ const uploadError = ref<string | null>(null)
 const avatarInput = ref<HTMLInputElement | null>(null)
 
 const form = ref({
-  first_name: '',
-  last_name: '',
+  firstName: '',
+  lastName: '',
   email: '',
   age: '' as string | number,
 })
@@ -19,8 +19,8 @@ const form = ref({
 watch(user, (u) => {
   if (u) {
     form.value = {
-      first_name: u.first_name ?? '',
-      last_name: u.last_name ?? '',
+      firstName: u.firstName ?? '',
+      lastName: u.lastName ?? '',
       email: u.email,
       age: u.age ?? '',
     }
@@ -31,13 +31,14 @@ async function saveProfile() {
   saving.value = true
   saveError.value = null
   try {
+    // PATCH: an emptied name or age is sent as null, which clears it.
     await $fetch('/api/user/me', {
-      method: 'PUT',
+      method: 'PATCH',
       body: {
-        first_name: form.value.first_name || undefined,
-        last_name: form.value.last_name || undefined,
+        firstName: form.value.firstName || null,
+        lastName: form.value.lastName || null,
         email: form.value.email || undefined,
-        age: form.value.age !== '' ? Number(form.value.age) : undefined,
+        age: form.value.age !== '' ? Number(form.value.age) : null,
       },
     })
     await fetchMe()
@@ -87,8 +88,8 @@ async function onAvatarSelected(event: Event) {
         @click="avatarInput?.click()"
       >
         <UAvatar
-          :src="user?.avatar_url ? `/api/user${user.avatar_url}` : undefined"
-          :alt="[user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.username || ''"
+          :src="user?.avatarUrl ? `/api/user${user.avatarUrl}` : undefined"
+          :alt="[user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username || ''"
           size="2xl"
           class="ring-2 ring-offset-2 ring-gray-200 dark:ring-gray-700"
         />
@@ -120,10 +121,10 @@ async function onAvatarSelected(event: Event) {
 
         <div class="grid grid-cols-2 gap-3">
           <UFormField label="First name">
-            <UInput v-model="form.first_name" />
+            <UInput v-model="form.firstName" />
           </UFormField>
           <UFormField label="Last name">
-            <UInput v-model="form.last_name" />
+            <UInput v-model="form.lastName" />
           </UFormField>
         </div>
 

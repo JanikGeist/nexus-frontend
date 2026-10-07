@@ -153,7 +153,7 @@ const winner = computed(() =>
 )
 
 function canDeleteProposal(proposal: Proposal): boolean {
-  return trip.value?.status === 'PLANNING' && (proposal.createdBy === user.value?.idp_id || isOwner.value)
+  return trip.value?.status === 'PLANNING' && (proposal.createdBy === user.value?.idpId || isOwner.value)
 }
 
 // ── Voting ────────────────────────────────────────────────────────────────────
@@ -370,7 +370,7 @@ const ownerMenu = computed(() => [
         <div class="flex items-center gap-2">
           <VacationsPresenceBar
             :members="members"
-            :current-user-id="user?.idp_id"
+            :current-user-id="user?.idpId"
             :connected="connected"
             :lost="lost"
           />
@@ -560,7 +560,7 @@ const ownerMenu = computed(() => [
         v-model:open="commentsOpen"
         :trip-id="trip.id"
         :proposal="commentProposal"
-        :current-user-id="user?.idp_id ?? ''"
+        :current-user-id="user?.idpId ?? ''"
         :is-owner="isOwner"
         :typing-label="commentProposal ? presenceLabel(composersOf(commentProposal.id)) : ''"
         @changed="load"

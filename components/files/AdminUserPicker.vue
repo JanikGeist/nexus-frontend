@@ -2,11 +2,11 @@
 import { apiErrorMessage } from '~/utils/apiError'
 interface AdminUser {
   id: string
-  idp_id: string  // Keycloak sub — use this when calling nexus-files admin API
+  idpId: string  // Keycloak sub — use this when calling nexus-files admin API
   email: string
   username: string
-  first_name: string | null
-  last_name: string | null
+  firstName: string | null
+  lastName: string | null
   roles: string[]
 }
 
@@ -23,8 +23,9 @@ async function fetchUsers() {
   loading.value = true
   error.value = null
   try {
-    const data = await $fetch<{ users: AdminUser[] }>('/api/user/users')
-    users.value = data.users
+    // The picker filters locally, so it loads the largest page the API allows.
+    const data = await $fetch<{ items: AdminUser[] }>('/api/user/users', { query: { pageSize: 100 } })
+    users.value = data.items
   }
   catch (err: unknown) {
     error.value = apiErrorMessage(err, 'Failed to load users')
@@ -41,13 +42,13 @@ const filteredUsers = computed(() => {
     u =>
       u.username.toLowerCase().includes(q)
       || u.email.toLowerCase().includes(q)
-      || (u.first_name ?? '').toLowerCase().includes(q)
-      || (u.last_name ?? '').toLowerCase().includes(q),
+      || (u.firstName ?? '').toLowerCase().includes(q)
+      || (u.lastName ?? '').toLowerCase().includes(q),
   )
 })
 
 function displayName(user: AdminUser): string {
-  const name = [user.first_name, user.last_name].filter(Boolean).join(' ')
+  const name = [user.firstName, user.lastName].filter(Boolean).join(' ')
   return name || user.username
 }
 

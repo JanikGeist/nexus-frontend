@@ -87,7 +87,7 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
   const pingTimers = new Set<ReturnType<typeof setTimeout>>()
   let view: PresenceView = { kind: 'trip' }
 
-  const isSelf = (userId: string) => userId === user.value?.idp_id
+  const isSelf = (userId: string) => userId === user.value?.idpId
 
   function stopHeartbeat() {
     if (heartbeat) clearInterval(heartbeat)

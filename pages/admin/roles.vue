@@ -19,8 +19,8 @@ async function fetchRoles() {
   loading.value = true
   error.value = null
   try {
-    const data = await $fetch<{ roles: Role[] }>('/api/user/roles')
-    roles.value = data.roles
+    const data = await $fetch<{ items: Role[] }>('/api/user/roles')
+    roles.value = data.items
   }
   catch (err: unknown) {
     error.value = apiErrorMessage(err, 'Failed to load roles')

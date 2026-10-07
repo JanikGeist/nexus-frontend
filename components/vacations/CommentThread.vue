@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { apiErrorMessage } from '~/utils/apiError'
+import { apiErrorMessage, responseErrorMessage } from '~/utils/apiError'
 import type { CommentAttachment, Proposal, TripComment } from '~/composables/useVacations'
 import { useVacations, proposalTitle } from '~/composables/useVacations'
 import { ensureFolderPath } from '~/composables/useFolderPath'
@@ -117,8 +117,7 @@ async function stagePhotos(event: Event) {
         body: file,
       })
       if (!res.ok) {
-        const body = await res.json().catch(() => ({})) as { message?: string }
-        throw new Error(body.message ?? `Upload failed with status ${res.status}`)
+        throw new Error(await responseErrorMessage(res, `Upload failed with status ${res.status}`))
       }
       const uploaded = await res.json() as { id: string }
       staged.value.push({

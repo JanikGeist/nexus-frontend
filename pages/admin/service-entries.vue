@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 definePageMeta({
   middleware: ['admin'],
 })
@@ -51,7 +52,7 @@ async function fetchEntries() {
     data.service_entries.forEach(checkHealth)
   }
   catch (err: unknown) {
-    error.value = (err as { message?: string })?.message ?? 'Failed to load service entries'
+    error.value = apiErrorMessage(err, 'Failed to load service entries')
   }
   finally {
     loading.value = false
@@ -98,7 +99,7 @@ async function saveEntry() {
     await fetchEntries()
   }
   catch (err: unknown) {
-    error.value = (err as { message?: string })?.message ?? 'Failed to save'
+    error.value = apiErrorMessage(err, 'Failed to save')
   }
   finally {
     saving.value = false
@@ -113,7 +114,7 @@ async function deleteEntry(entry: ServiceEntryFull) {
     await fetchEntries()
   }
   catch (err: unknown) {
-    error.value = (err as { message?: string })?.message ?? 'Failed to delete'
+    error.value = apiErrorMessage(err, 'Failed to delete')
   }
 }
 

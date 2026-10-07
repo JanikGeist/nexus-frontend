@@ -28,13 +28,25 @@ export function apiErrorStatus(err: unknown): number | undefined {
   return typeof status === 'number' ? status : undefined
 }
 
-/** A human-readable message: the problem's `detail`, else its `title`, else whatever the error carries. */
+/**
+ * A human-readable message: the problem's `detail`, else its `title`, else whatever the error carries.
+ * For a validation problem with several invalid fields, `detail` is only a count ("2 fields are invalid"),
+ * so the field messages themselves are shown instead.
+ */
 export function apiErrorMessage(err: unknown, fallback = 'Something went wrong'): string {
-  const body = apiErrorBody(err)
-  const text = firstString(body?.detail, body?.title, legacyMessage(body), body?.error)
+  const text = bodyMessage(apiErrorBody(err))
   if (text) return text
   const message = (err as { message?: unknown } | null)?.message
   return typeof message === 'string' && message ? message : fallback
+}
+
+/**
+ * The same for a failed raw `fetch()` (streamed uploads, deletes with an access token), whose body
+ * isn't parsed for us: reads the response body and falls back to `fallback`.
+ */
+export async function responseErrorMessage(response: Response, fallback: string): Promise<string> {
+  const body: unknown = await response.json().catch(() => null)
+  return bodyMessage(body && typeof body === 'object' ? body as ErrorBody : null) ?? fallback
 }
 
 /**
@@ -64,6 +76,12 @@ export function isProblem(err: unknown, slug: string, legacyCode?: string): bool
   const body = apiErrorBody(err)
   if (body?.type === PROBLEM_TYPE_BASE + slug) return true
   return legacyCode !== undefined && body?.code === legacyCode
+}
+
+function bodyMessage(body: ErrorBody | null): string | undefined {
+  const errors = Array.isArray(body?.errors) ? body.errors.filter(isFieldError) : []
+  if (errors.length > 1) return [...new Set(errors.map(e => e.message))].join(', ')
+  return firstString(body?.detail, body?.title, legacyMessage(body), body?.error)
 }
 
 function legacyMessage(body: ErrorBody | null): string | undefined {

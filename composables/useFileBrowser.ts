@@ -1,4 +1,4 @@
-import { apiErrorMessage } from '~/utils/apiError'
+import { apiErrorMessage, responseErrorMessage } from '~/utils/apiError'
 import { ref, computed, watch } from 'vue'
 import type { Folder, FileItem, FolderStackEntry, FolderPage, FilePage, FileType, FileUploadStatus } from './files.types'
 
@@ -251,8 +251,7 @@ export function useFileBrowser(config: FileBrowserConfig) {
     })
 
     if (!response.ok) {
-      const body = await response.json().catch(() => ({})) as { message?: string }
-      throw new Error(body.message ?? `Upload failed with status ${response.status}`)
+      throw new Error(await responseErrorMessage(response, `Upload failed with status ${response.status}`))
     }
   }
 

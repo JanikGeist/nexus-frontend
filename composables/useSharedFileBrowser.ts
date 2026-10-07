@@ -1,4 +1,4 @@
-import { apiErrorMessage } from '~/utils/apiError'
+import { apiErrorMessage, responseErrorMessage } from '~/utils/apiError'
 import { ref, computed, watch } from 'vue'
 import type { Folder, FileItem, FolderStackEntry, FolderPage, FilePage, FileType, FileUploadStatus } from './files.types'
 import { formatBytes, formatDate } from './useFileBrowser'
@@ -216,8 +216,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
         },
       )
       if (!response.ok) {
-        const body = await response.json().catch(() => ({})) as { message?: string }
-        throw new Error(body.message ?? `Upload failed with status ${response.status}`)
+        throw new Error(await responseErrorMessage(response, `Upload failed with status ${response.status}`))
       }
       await loadItems()
       toast.add({ title: `Uploaded ${file.name}`, color: 'success' })
@@ -243,8 +242,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
       },
     )
     if (!response.ok) {
-      const body = await response.json().catch(() => ({})) as { message?: string }
-      throw new Error(body.message ?? `Upload failed with status ${response.status}`)
+      throw new Error(await responseErrorMessage(response, `Upload failed with status ${response.status}`))
     }
   }
 
@@ -439,8 +437,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
         { method: 'DELETE' },
       )
       if (!res.ok && res.status !== 204) {
-        const body = await res.json().catch(() => ({})) as { message?: string }
-        throw new Error(body.message ?? `Delete failed with status ${res.status}`)
+        throw new Error(await responseErrorMessage(res, `Delete failed with status ${res.status}`))
       }
       files.value = files.value.filter(f => f.id !== file.id)
       toast.add({ title: `Deleted ${file.filename}`, color: 'success' })
@@ -494,8 +491,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
         { method: 'DELETE' },
       )
       if (!res.ok && res.status !== 204) {
-        const body = await res.json().catch(() => ({})) as { message?: string }
-        throw new Error(body.message ?? `Delete failed with status ${res.status}`)
+        throw new Error(await responseErrorMessage(res, `Delete failed with status ${res.status}`))
       }
       folders.value = folders.value.filter(f => f.id !== folder.id)
       toast.add({ title: `Deleted "${folder.name}"`, color: 'success' })

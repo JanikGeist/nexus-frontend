@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { Proposal, TripRunoff } from '~/composables/useVacations'
 import { useVacations, netScore, proposalTitle } from '~/composables/useVacations'
-import { errorMessage } from '~/composables/useSharing'
 
 const props = defineProps<{
   open: boolean
@@ -49,7 +49,7 @@ async function confirm() {
     emit('update:open', false)
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not lock the trip', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not lock the trip', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     saving.value = false

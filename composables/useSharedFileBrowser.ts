@@ -1,3 +1,4 @@
+import { apiErrorMessage, responseErrorMessage } from '~/utils/apiError'
 import { ref, computed, watch } from 'vue'
 import type { Folder, FileItem, FolderStackEntry, FolderPage, FilePage, FileType, FileUploadStatus } from './files.types'
 import { formatBytes, formatDate } from './useFileBrowser'
@@ -17,10 +18,6 @@ export interface SharedFileBrowserConfig {
   refreshAccessToken?: () => Promise<string>
 }
 
-function errorMessage(err: unknown): string {
-  const e = err as { data?: { message?: string }; message?: string }
-  return e?.data?.message ?? e?.message ?? 'Unknown error'
-}
 
 function isUnauthorized(err: unknown): boolean {
   const e = err as { status?: number; statusCode?: number; response?: { status?: number } }
@@ -132,14 +129,14 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
         folderCursor.value = foldersResult.value.nextCursor
       }
       else {
-        toast.add({ title: 'Failed to load folders', description: errorMessage(foldersResult.reason), color: 'error' })
+        toast.add({ title: 'Failed to load folders', description: apiErrorMessage(foldersResult.reason), color: 'error' })
       }
       if (filesResult.status === 'fulfilled') {
         files.value = filesResult.value.items
         fileCursor.value = filesResult.value.nextCursor
       }
       else {
-        toast.add({ title: 'Failed to load files', description: errorMessage(filesResult.reason), color: 'error' })
+        toast.add({ title: 'Failed to load files', description: apiErrorMessage(filesResult.reason), color: 'error' })
       }
     }
     finally {
@@ -159,7 +156,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
       folderCursor.value = fp.nextCursor
     }
     catch (err: unknown) {
-      toast.add({ title: 'Failed to load more', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Failed to load more', description: apiErrorMessage(err), color: 'error' })
     }
     finally {
       loadingMore.value = false
@@ -178,7 +175,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
       fileCursor.value = filep.nextCursor
     }
     catch (err: unknown) {
-      toast.add({ title: 'Failed to load more', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Failed to load more', description: apiErrorMessage(err), color: 'error' })
     }
     finally {
       loadingMore.value = false
@@ -219,14 +216,13 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
         },
       )
       if (!response.ok) {
-        const body = await response.json().catch(() => ({})) as { message?: string }
-        throw new Error(body.message ?? `Upload failed with status ${response.status}`)
+        throw new Error(await responseErrorMessage(response, `Upload failed with status ${response.status}`))
       }
       await loadItems()
       toast.add({ title: `Uploaded ${file.name}`, color: 'success' })
     }
     catch (err: unknown) {
-      toast.add({ title: 'Upload failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Upload failed', description: apiErrorMessage(err), color: 'error' })
     }
     finally {
       uploading.value = false
@@ -246,8 +242,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
       },
     )
     if (!response.ok) {
-      const body = await response.json().catch(() => ({})) as { message?: string }
-      throw new Error(body.message ?? `Upload failed with status ${response.status}`)
+      throw new Error(await responseErrorMessage(response, `Upload failed with status ${response.status}`))
     }
   }
 
@@ -319,7 +314,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
       URL.revokeObjectURL(url)
     }
     catch (err: unknown) {
-      toast.add({ title: 'Download failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Download failed', description: apiErrorMessage(err), color: 'error' })
     }
   }
 
@@ -385,7 +380,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
         }
         catch { /* fall through to toast */ }
       }
-      toast.add({ title: 'Move failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Move failed', description: apiErrorMessage(err), color: 'error' })
     }
   }
 
@@ -414,7 +409,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
         }
         catch { /* fall through to toast */ }
       }
-      toast.add({ title: 'Move failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Move failed', description: apiErrorMessage(err), color: 'error' })
     }
   }
 
@@ -442,14 +437,13 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
         { method: 'DELETE' },
       )
       if (!res.ok && res.status !== 204) {
-        const body = await res.json().catch(() => ({})) as { message?: string }
-        throw new Error(body.message ?? `Delete failed with status ${res.status}`)
+        throw new Error(await responseErrorMessage(res, `Delete failed with status ${res.status}`))
       }
       files.value = files.value.filter(f => f.id !== file.id)
       toast.add({ title: `Deleted ${file.filename}`, color: 'success' })
     }
     catch (err: unknown) {
-      toast.add({ title: 'Delete failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Delete failed', description: apiErrorMessage(err), color: 'error' })
     }
     finally {
       deletingId.value = null
@@ -482,7 +476,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
         }
         catch { /* fall through to toast */ }
       }
-      toast.add({ title: 'Rename failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Rename failed', description: apiErrorMessage(err), color: 'error' })
     }
   }
 
@@ -497,14 +491,13 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
         { method: 'DELETE' },
       )
       if (!res.ok && res.status !== 204) {
-        const body = await res.json().catch(() => ({})) as { message?: string }
-        throw new Error(body.message ?? `Delete failed with status ${res.status}`)
+        throw new Error(await responseErrorMessage(res, `Delete failed with status ${res.status}`))
       }
       folders.value = folders.value.filter(f => f.id !== folder.id)
       toast.add({ title: `Deleted "${folder.name}"`, color: 'success' })
     }
     catch (err: unknown) {
-      toast.add({ title: 'Delete failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Delete failed', description: apiErrorMessage(err), color: 'error' })
     }
     finally {
       deletingId.value = null
@@ -536,7 +529,7 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
         }
         catch { /* fall through to toast */ }
       }
-      toast.add({ title: 'Rename failed', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Rename failed', description: apiErrorMessage(err), color: 'error' })
     }
   }
 

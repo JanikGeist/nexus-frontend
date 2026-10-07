@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 definePageMeta({
   middleware: ['admin'],
 })
@@ -22,8 +23,7 @@ async function fetchRoles() {
     roles.value = data.roles
   }
   catch (err: unknown) {
-    const e = err as { data?: { error?: string }; message?: string }
-    error.value = e?.data?.error ?? e?.message ?? 'Failed to load roles'
+    error.value = apiErrorMessage(err, 'Failed to load roles')
   }
   finally {
     loading.value = false

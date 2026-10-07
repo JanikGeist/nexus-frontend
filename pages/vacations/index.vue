@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { Trip } from '~/composables/useVacations'
 import { useVacations, proposalTitle, tripStatusBadge } from '~/composables/useVacations'
-import { errorMessage } from '~/composables/useSharing'
 
 const { fetchTrips, createTrip } = useVacations()
 const { user } = useAuth()
@@ -17,7 +17,7 @@ async function load() {
     trips.value = await fetchTrips()
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not load trips', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load trips', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     loading.value = false
@@ -47,7 +47,7 @@ async function submitCreate() {
     router.push(`/vacations/${trip.id}`)
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not create trip', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not create trip', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     creating.value = false

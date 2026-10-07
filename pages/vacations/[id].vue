@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { Proposal, TripDetail } from '~/composables/useVacations'
 import { useVacations, useOriginOverride, netScore, proposalTitle, tripStatusBadge } from '~/composables/useVacations'
 import { useTripLive, presenceLabel } from '~/composables/useTripLive'
-import { errorMessage } from '~/composables/useSharing'
 
 // The map is the whole point of this page, so it uses the full screen width
 // instead of the prose-width container every other page sits in.
@@ -45,7 +45,7 @@ async function load() {
     trip.value = await getTrip(tripId.value, originOverride.value ?? undefined)
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not load trip', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load trip', description: apiErrorMessage(err), color: 'error' })
     router.push('/vacations')
   }
   finally {
@@ -165,7 +165,7 @@ async function vote(proposal: Proposal, value: 'up' | 'down') {
     await load()
   }
   catch (err: unknown) {
-    toast.add({ title: 'Vote failed', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Vote failed', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     busy.value = false
@@ -179,7 +179,7 @@ async function unvote(proposal: Proposal) {
     await load()
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not remove vote', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not remove vote', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     busy.value = false
@@ -195,7 +195,7 @@ async function runoffVote(proposal: Proposal) {
     await load()
   }
   catch (err: unknown) {
-    toast.add({ title: 'Vote failed', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Vote failed', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     busy.value = false
@@ -209,7 +209,7 @@ async function runoffUnvote() {
     await load()
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not remove vote', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not remove vote', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     busy.value = false
@@ -224,7 +224,7 @@ async function handleCancelRunoff() {
     toast.add({ title: 'Runoff cancelled', color: 'success' })
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not cancel the runoff', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not cancel the runoff', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     busy.value = false
@@ -247,7 +247,7 @@ async function removeProposal(proposal: Proposal) {
     await load()
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not delete proposal', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not delete proposal', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     busy.value = false
@@ -274,7 +274,7 @@ async function handleUnlock() {
     toast.add({ title: 'Trip reopened', color: 'success' })
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not reopen trip', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not reopen trip', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     busy.value = false
@@ -302,7 +302,7 @@ async function submitRename() {
     await load()
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not rename trip', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not rename trip', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     renaming.value = false
@@ -320,7 +320,7 @@ async function submitDelete() {
     router.push('/vacations')
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not delete trip', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not delete trip', description: apiErrorMessage(err), color: 'error' })
     deleting.value = false
   }
 }

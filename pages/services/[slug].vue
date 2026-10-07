@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 const route = useRoute()
 const { user, services, ensureAuth } = useAuth()
 
@@ -18,8 +19,7 @@ async function sendPing() {
   try {
     pingResult.value = await $fetch<Record<string, unknown>>(`/api/svc-a/ping`)
   } catch (err: unknown) {
-    const e = err as { data?: { error?: string }; message?: string }
-    pingError.value = e?.data?.error ?? e?.message ?? 'Request failed'
+    pingError.value = apiErrorMessage(err, 'Request failed')
   } finally {
     pingLoading.value = false
   }

@@ -2,8 +2,8 @@
 // Combobox over the global catalog and the user's own ingredients. Global
 // matches come first (the API ranks them); if nothing fits, the typed name can
 // be created as a private ingredient on the spot.
+import { apiErrorMessage } from '~/utils/apiError'
 import type { IngredientHit, PickedIngredient } from '~/composables/meals.types'
-import { extractMessage } from '~/composables/useTodos'
 
 const props = withDefaults(defineProps<{
   modelValue: PickedIngredient | null
@@ -92,7 +92,7 @@ async function onCreate(name: string) {
         return
       }
     }
-    toast.add({ title: 'Could not create the ingredient', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not create the ingredient', description: apiErrorMessage(err), color: 'error' })
   }
 }
 </script>

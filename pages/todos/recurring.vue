@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { RecurringTodo } from '~/composables/useTodos'
 
 const { fetchRecurring, deleteRecurring, ensureLabels } = useTodos()
@@ -18,7 +19,7 @@ async function load() {
   try {
     templates.value = await fetchRecurring()
   } catch (err: unknown) {
-    error.value = extractMessage(err)
+    error.value = apiErrorMessage(err)
   } finally {
     loading.value = false
   }
@@ -45,7 +46,7 @@ async function remove(t: RecurringTodo, purgeFuture: boolean) {
     await load()
     toast.add({ title: 'Template deleted', color: 'success' })
   } catch (err: unknown) {
-    toast.add({ title: 'Could not delete', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not delete', description: apiErrorMessage(err), color: 'error' })
   }
 }
 </script>

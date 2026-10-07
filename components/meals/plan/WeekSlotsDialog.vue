@@ -2,9 +2,9 @@
 // "Edit meals for this week": the week's own copy of the meals. Changes here
 // never touch the templates in Settings. An unedited week is materialized on
 // the first change (`ensure`), then edited by slot id.
+import { apiErrorBody, apiErrorMessage, isProblem } from '~/utils/apiError'
 import type { WeekPlan } from '~/composables/meals.types'
 import { MAX_MEAL_SLOTS, SLOT_NAME_MAX_LENGTH } from '~/composables/meals.types'
-import { extractMessage } from '~/composables/useTodos'
 import { formatKcal, parseSlot, slotSaveError, type SlotErrors } from '~/utils/mealSlots'
 
 const props = defineProps<{
@@ -61,7 +61,7 @@ async function save(row: Row) {
     await updateWeekSlot(await slotId(row.position), changes)
     emit('changed')
   } catch (err: unknown) {
-    row.errors = slotSaveError(err, extractMessage(err))
+    row.errors = slotSaveError(err, apiErrorMessage(err))
   } finally {
     row.saving = false
   }
@@ -80,7 +80,7 @@ async function move(index: number, by: -1 | 1) {
     await reorderWeekSlots(week.isoYear, week.isoWeek, ids)
     emit('changed')
   } catch (err: unknown) {
-    toast.add({ title: 'Could not reorder', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not reorder', description: apiErrorMessage(err), color: 'error' })
   } finally {
     busy.value = false
   }
@@ -100,10 +100,10 @@ async function remove(position: number, force = false) {
     try {
       await deleteWeekSlot(id, force)
     } catch (err: unknown) {
-      const data = (err as { data?: { code?: string, entries?: number } }).data
-      if (data?.code === 'SLOT_HAS_ENTRIES') {
+      if (isProblem(err, 'slot-has-entries', 'SLOT_HAS_ENTRIES')) {
         const name = props.week.slots.find((s) => s.position === position)?.name ?? ''
-        removing.value = { position, name, entries: data.entries ?? 0 }
+        const entries = apiErrorBody(err)?.entries
+        removing.value = { position, name, entries: typeof entries === 'number' ? entries : 0 }
         return
       }
       throw err
@@ -111,7 +111,7 @@ async function remove(position: number, force = false) {
     removing.value = null
     emit('changed')
   } catch (err: unknown) {
-    toast.add({ title: 'Could not remove the meal', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not remove the meal', description: apiErrorMessage(err), color: 'error' })
   } finally {
     busy.value = false
   }
@@ -134,7 +134,7 @@ async function add() {
     newKcal.value = ''
     emit('changed')
   } catch (err: unknown) {
-    newErrors.value = slotSaveError(err, extractMessage(err))
+    newErrors.value = slotSaveError(err, apiErrorMessage(err))
   } finally {
     busy.value = false
   }

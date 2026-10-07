@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { RecipePage, RecipeSort } from '~/composables/meals.types'
-import { extractMessage } from '~/composables/useTodos'
 
 const PAGE_SIZE = 24
 
@@ -28,7 +28,7 @@ async function load() {
       pageSize: PAGE_SIZE,
     })
   } catch (err: unknown) {
-    toast.add({ title: 'Could not load recipes', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load recipes', description: apiErrorMessage(err), color: 'error' })
   } finally {
     loading.value = false
   }

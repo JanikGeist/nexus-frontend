@@ -1,6 +1,7 @@
 // Client-side model and validation of the recipe form. The limits mirror the
 // nexus-meals API, so a form that passes here is accepted there.
 import type { PickedIngredient, Recipe, SaveRecipeDto } from '~/composables/meals.types'
+import type { FieldError } from '~/utils/apiError'
 import type { UnitCode } from '~/utils/mealUnits'
 
 /** USelect can't hold an empty value, so "no unit" is this sentinel. */
@@ -178,21 +179,19 @@ export function validateDraft(d: RecipeDraft): ValidationResult {
 }
 
 /**
- * Maps the API's validation messages ("ingredients.2.unit is required …",
- * "kcalPerPortion must not be …") onto form fields. Unmatched messages are
- * returned for a form-level alert.
+ * Maps the API's field errors (`ingredients[2].unit`, `steps[0]`, `title` …)
+ * onto form fields. Unmatched ones are returned for a form-level alert.
  */
 export function mapServerErrors(
-  messages: string[],
+  fieldErrors: FieldError[],
   lineRows: number[],
   stepRows: number[],
 ): { errors: FieldErrors, unmatched: string[] } {
   const errors: FieldErrors = {}
   const unmatched: string[] = []
-  for (const message of messages) {
-    const path = message.split(' ')[0] ?? ''
-    const line = /^ingredients\.(\d+)\.(\w+)$/.exec(path)
-    const step = /^steps\.(\d+)$/.exec(path)
+  for (const { field: path, message } of fieldErrors) {
+    const line = /^ingredients\[(\d+)\]\.(\w+)$/.exec(path)
+    const step = /^steps\[(\d+)\]$/.exec(path)
     if (line && lineRows[Number(line[1])] !== undefined) {
       const field = line[2] === 'ingredientId' ? 'ingredient' : line[2]
       errors[`lines.${lineRows[Number(line[1])]}.${field}`] = message

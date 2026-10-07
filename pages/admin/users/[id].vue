@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 definePageMeta({
   middleware: ['admin'],
 })
@@ -59,8 +60,7 @@ async function fetchUser() {
     }
   }
   catch (err: unknown) {
-    const e = err as { data?: { error?: string }; message?: string }
-    error.value = e?.data?.error ?? e?.message ?? 'Failed to load user'
+    error.value = apiErrorMessage(err, 'Failed to load user')
   }
   finally {
     loading.value = false
@@ -86,8 +86,7 @@ async function saveUser() {
     await navigateTo('/admin/users')
   }
   catch (err: unknown) {
-    const e = err as { data?: { error?: string }; message?: string }
-    error.value = e?.data?.error ?? e?.message ?? 'Failed to save user'
+    error.value = apiErrorMessage(err, 'Failed to save user')
   }
   finally {
     saving.value = false
@@ -104,8 +103,7 @@ async function deleteUser() {
     await navigateTo('/admin/users')
   }
   catch (err: unknown) {
-    const e = err as { data?: { error?: string }; message?: string }
-    error.value = e?.data?.error ?? e?.message ?? 'Failed to delete user'
+    error.value = apiErrorMessage(err, 'Failed to delete user')
   }
   finally {
     deleting.value = false

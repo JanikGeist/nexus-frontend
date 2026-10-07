@@ -4,9 +4,9 @@
 // recipe (more = cook the whole pot, 0 = leftovers), and add. One-offs go on
 // the list as custom items ("Apple (2×)"). Nothing remembers what was added
 // before (dropped in review 2026-10-02): everything starts checked.
+import { apiErrorMessage } from '~/utils/apiError'
 import type { PlanCandidate, PlanOneOffCandidate, WeekPlan } from '~/composables/meals.types'
 import { MAX_SHOPPING_PORTIONS } from '~/composables/meals.types'
-import { extractMessage } from '~/composables/useTodos'
 import { DAY_SHORT } from '~/utils/isoWeek'
 
 const props = defineProps<{ week: WeekPlan, today: string }>()
@@ -46,7 +46,7 @@ async function load() {
     recipes.value = c.recipes
     oneOffs.value = c.oneOffs
   } catch (err: unknown) {
-    toast.add({ title: 'Could not load the planned meals', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load the planned meals', description: apiErrorMessage(err), color: 'error' })
   } finally {
     if (mine === seq) loading.value = false
   }
@@ -109,7 +109,7 @@ async function confirm() {
       actions: [{ label: 'Open list', icon: 'i-lucide-shopping-cart', onClick: () => { navigateTo('/meals/shopping') } }],
     })
   } catch (err: unknown) {
-    toast.add({ title: 'Could not add to the list', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not add to the list', description: apiErrorMessage(err), color: 'error' })
   } finally {
     busy.value = false
   }

@@ -2,8 +2,8 @@
 // Shared by /meals/recipes/new and /meals/recipes/:id/edit. Validates on the
 // client with the API's limits, maps server 400s onto fields, and guards
 // against leaving with unsaved changes.
+import { apiErrorMessage, apiErrorStatus, apiFieldErrors } from '~/utils/apiError'
 import type { Recipe, SaveRecipeDto } from '~/composables/meals.types'
-import { extractMessage } from '~/composables/useTodos'
 
 const props = defineProps<{ recipe?: Recipe | null }>()
 const emit = defineEmits<{ saved: [recipe: Recipe] }>()
@@ -53,14 +53,13 @@ async function submit() {
     snapshot.value = JSON.stringify(draft.value)
     emit('saved', saved)
   } catch (err: unknown) {
-    const e = err as { statusCode?: number, data?: { message?: string | string[] } }
-    if (e.statusCode === 400 && e.data?.message) {
-      const messages = Array.isArray(e.data.message) ? e.data.message : [e.data.message]
-      const mapped = mapServerErrors(messages, result.lineRows, result.stepRows)
+    const fieldErrors = apiErrorStatus(err) === 400 ? apiFieldErrors(err) : []
+    if (fieldErrors.length > 0) {
+      const mapped = mapServerErrors(fieldErrors, result.lineRows, result.stepRows)
       errors.value = mapped.errors
       formError.value = mapped.unmatched
     } else {
-      toast.add({ title: 'Could not save the recipe', description: extractMessage(err), color: 'error' })
+      toast.add({ title: 'Could not save the recipe', description: apiErrorMessage(err), color: 'error' })
     }
   } finally {
     saving.value = false

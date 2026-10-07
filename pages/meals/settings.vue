@@ -2,8 +2,8 @@
 // Meals → Settings: the user's meals (slot templates) with their kcal targets.
 // A week copies these on its first edit; already planned weeks keep their own
 // copy, so changes here only reach weeks that haven't been edited yet.
+import { apiErrorMessage } from '~/utils/apiError'
 import { MAX_MEAL_SLOTS, SLOT_KCAL_MAX, SLOT_NAME_MAX_LENGTH, type MealSlot } from '~/composables/meals.types'
-import { extractMessage } from '~/composables/useTodos'
 import { formatKcal, parseSlot, slotSaveError, type SlotErrors } from '~/utils/mealSlots'
 
 const { listSlots, createSlot, updateSlot, deleteSlot, reorderSlots } = useMeals()
@@ -32,7 +32,7 @@ async function load() {
   try {
     rows.value = (await listSlots()).slots.map(toRow)
   } catch (err: unknown) {
-    toast.add({ title: 'Could not load your meals', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load your meals', description: apiErrorMessage(err), color: 'error' })
   } finally {
     loading.value = false
   }
@@ -67,7 +67,7 @@ async function save(row: Row) {
     row.name = row.slot.name
     row.kcalTarget = String(row.slot.kcalTarget)
   } catch (err: unknown) {
-    row.errors = slotSaveError(err, extractMessage(err))
+    row.errors = slotSaveError(err, apiErrorMessage(err))
   } finally {
     row.saving = false
   }
@@ -92,7 +92,7 @@ async function move(index: number, by: -1 | 1) {
   try {
     await reorderSlots(next.map((r) => r.slot.id))
   } catch (err: unknown) {
-    toast.add({ title: 'Could not reorder your meals', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not reorder your meals', description: apiErrorMessage(err), color: 'error' })
     await load()
   } finally {
     reordering.value = false
@@ -116,7 +116,7 @@ async function add() {
     newName.value = ''
     newKcal.value = ''
   } catch (err: unknown) {
-    newErrors.value = slotSaveError(err, extractMessage(err))
+    newErrors.value = slotSaveError(err, apiErrorMessage(err))
   } finally {
     adding.value = false
   }
@@ -139,7 +139,7 @@ async function confirmDelete() {
     rows.value = rows.value.filter((r) => r !== row)
     deleting.value = null
   } catch (err: unknown) {
-    toast.add({ title: 'Could not delete the meal', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not delete the meal', description: apiErrorMessage(err), color: 'error' })
   } finally {
     busy.value = false
   }

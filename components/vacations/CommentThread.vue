@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { apiErrorMessage, responseErrorMessage } from '~/utils/apiError'
 import type { CommentAttachment, Proposal, TripComment } from '~/composables/useVacations'
 import { useVacations, proposalTitle } from '~/composables/useVacations'
-import { errorMessage } from '~/composables/useSharing'
 import { ensureFolderPath } from '~/composables/useFolderPath'
 import { downscaleImage } from '~/composables/useImageDownscale'
 import { linkifyText } from '~/utils/linkifyText'
@@ -117,8 +117,7 @@ async function stagePhotos(event: Event) {
         body: file,
       })
       if (!res.ok) {
-        const body = await res.json().catch(() => ({})) as { message?: string }
-        throw new Error(body.message ?? `Upload failed with status ${res.status}`)
+        throw new Error(await responseErrorMessage(res, `Upload failed with status ${res.status}`))
       }
       const uploaded = await res.json() as { id: string }
       staged.value.push({
@@ -129,7 +128,7 @@ async function stagePhotos(event: Event) {
     }
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not upload photo', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not upload photo', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     uploading.value = false
@@ -167,7 +166,7 @@ async function load(silent = false, pollAttempt = 0) {
   }
   catch (err: unknown) {
     if (!silent) {
-      toast.add({ title: 'Could not load comments', description: errorMessage(err), color: 'error' })
+      toast.add({ title: 'Could not load comments', description: apiErrorMessage(err), color: 'error' })
     }
   }
   finally {
@@ -237,7 +236,7 @@ async function post() {
     emit('changed')
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not post comment', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not post comment', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     posting.value = false
@@ -252,7 +251,7 @@ async function remove(comment: TripComment) {
     emit('changed')
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not delete comment', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not delete comment', description: apiErrorMessage(err), color: 'error' })
   }
 }
 

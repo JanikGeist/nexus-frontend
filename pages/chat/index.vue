@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import { roomLabel, useChat, type Room } from '~/composables/useChat'
-import { extractMessage } from '~/composables/useTodos'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -20,7 +20,7 @@ async function load() {
     rooms.value = await fetchRooms()
   }
   catch (err) {
-    toast.add({ title: 'Could not load chats', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load chats', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     pending.value = false
@@ -38,7 +38,7 @@ async function create() {
     await navigateTo(`/chat/${room.id}`)
   }
   catch (err) {
-    toast.add({ title: 'Could not create room', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not create room', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     creating.value = false

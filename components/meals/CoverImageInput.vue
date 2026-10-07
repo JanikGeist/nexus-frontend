@@ -3,8 +3,8 @@
 // the user's own Files (nexus/meals) and referenced by id; nexus-meals checks
 // that it's theirs when the recipe is saved. Removing it here only unlinks
 // it: the photo stays in Files.
+import { apiErrorMessage, responseErrorMessage } from '~/utils/apiError'
 import type { CoverDraft } from '~/utils/recipeForm'
-import { extractMessage } from '~/composables/useTodos'
 
 const cover = defineModel<CoverDraft | null>({ required: true })
 
@@ -63,8 +63,7 @@ async function upload(original: File) {
       body: file,
     })
     if (!res.ok) {
-      const body = await res.json().catch(() => ({})) as { message?: string }
-      throw new Error(body.message ?? `Upload failed with status ${res.status}`)
+      throw new Error(await responseErrorMessage(res, `Upload failed with status ${res.status}`))
     }
     const uploaded = await res.json() as { id: string }
     const previewUrl = URL.createObjectURL(file)
@@ -72,7 +71,7 @@ async function upload(original: File) {
     cover.value = { fileId: uploaded.id, previewUrl }
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not upload the photo', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not upload the photo', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     uploading.value = false

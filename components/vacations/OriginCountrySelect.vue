@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { CountryOption } from '~/composables/useVacations'
 import { useVacations, useOriginOverride } from '~/composables/useVacations'
-import { errorMessage } from '~/composables/useSharing'
 
 const props = defineProps<{
   tripId: string
@@ -30,7 +30,7 @@ onMounted(async () => {
     countries.value = await fetchCountries()
   }
   catch (err: unknown) {
-    toast.add({ title: 'Could not load countries', description: errorMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load countries', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     loading.value = false

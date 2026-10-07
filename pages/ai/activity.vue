@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { ActivityOutcome, AiActivity } from '~/composables/useConnectedAi'
 
 const toast = useToast()
@@ -39,7 +40,7 @@ async function loadMore() {
     cursor.value = page.nextCursor
   }
   catch (err) {
-    toast.add({ title: 'Could not load more activity', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not load more activity', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     loadingMore.value = false
@@ -47,7 +48,7 @@ async function loadMore() {
 }
 
 function loadOrToast() {
-  load().catch(err => toast.add({ title: 'Could not load the activity', description: extractMessage(err), color: 'error' }))
+  load().catch(err => toast.add({ title: 'Could not load the activity', description: apiErrorMessage(err), color: 'error' }))
 }
 
 watch(agent, () => {

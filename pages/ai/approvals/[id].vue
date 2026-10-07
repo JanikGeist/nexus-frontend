@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { AiApproval, ApprovalStatus } from '~/composables/useConnectedAi'
 
 // The page an AI approval link opens (notification, banner, or the agent's own
@@ -50,7 +51,7 @@ async function load() {
   catch (err) {
     loadError.value = (err as { statusCode?: number }).statusCode === 404
       ? 'This approval does not exist, or it is not yours.'
-      : extractMessage(err)
+      : apiErrorMessage(err)
     return
   }
   if (items.value.length === 0 || items.value.some(i => i.state === 'error')) await loadItems()
@@ -116,7 +117,7 @@ async function decide(decision: 'APPROVED' | 'DENIED') {
     void refreshApprovals().catch(() => {})
   }
   catch (err) {
-    toast.add({ title: 'Could not save your decision', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not save your decision', description: apiErrorMessage(err), color: 'error' })
     await load()
   }
   finally {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { AiConnection, AiPermission } from '~/composables/useConnectedAi'
 
 const toast = useToast()
@@ -28,7 +29,7 @@ async function changeStatus(connection: AiConnection, status: 'ACTIVE' | 'BLOCKE
     })
   }
   catch (err) {
-    toast.add({ title: 'Could not change that connection', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not change that connection', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     busyId.value = null
@@ -41,7 +42,7 @@ async function switchPermission(connection: AiConnection, permission: AiPermissi
     replace(await api.setPermission(connection.id, permission.scope, enabled))
   }
   catch (err) {
-    toast.add({ title: 'Could not change that permission', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not change that permission', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     switching.value = null
@@ -57,7 +58,7 @@ async function disconnectEverything() {
     toast.add({ title: 'All AI agents disconnected', color: 'neutral' })
   }
   catch (err) {
-    toast.add({ title: 'Could not disconnect', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not disconnect', description: apiErrorMessage(err), color: 'error' })
   }
   finally {
     disconnectingAll.value = false

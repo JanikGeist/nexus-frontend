@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiErrorMessage } from '~/utils/apiError'
 import type { Todo } from '~/composables/useTodos'
 
 const props = defineProps<{
@@ -83,7 +84,7 @@ async function save() {
     emit('update:open', false)
     toast.add({ title: props.todo ? 'Todo updated' : 'Todo created', color: 'success' })
   } catch (err: unknown) {
-    toast.add({ title: 'Could not save todo', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not save todo', description: apiErrorMessage(err), color: 'error' })
   } finally {
     saving.value = false
   }
@@ -102,7 +103,7 @@ async function remove() {
     emit('update:open', false)
     toast.add({ title: 'Todo deleted', color: 'success' })
   } catch (err: unknown) {
-    toast.add({ title: 'Could not delete todo', description: extractMessage(err), color: 'error' })
+    toast.add({ title: 'Could not delete todo', description: apiErrorMessage(err), color: 'error' })
   } finally {
     saving.value = false
   }

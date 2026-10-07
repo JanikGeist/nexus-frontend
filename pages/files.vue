@@ -1111,12 +1111,13 @@ function isExpired(expiresAt: string | null): boolean {
                         {{ link.message ? "Edit" : "Add" }}
                       </UButton>
                     </div>
-                    <!-- eslint-disable-next-line vue/no-v-html -- sanitized via sanitizeMessageHtml -->
+                    <!-- eslint-disable vue/no-v-html -- sanitized via sanitizeMessageHtml -->
                     <div
                       v-if="link.message"
                       class="message-render text-xs text-gray-600 dark:text-gray-300 rounded bg-gray-50 dark:bg-gray-800/50 px-2 py-1.5"
                       v-html="sanitizeMessageHtml(link.message)"
                     />
+                    <!-- eslint-enable vue/no-v-html -->
                   </div>
                   <div
                     v-if="link.expiresAt"

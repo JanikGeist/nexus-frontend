@@ -335,12 +335,13 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [
         <div class="min-w-0">
           <!-- Sanitised in renderMarkdown; client-only because DOMPurify needs a DOM. -->
           <ClientOnly>
-            <!-- eslint-disable-next-line vue/no-v-html -->
+            <!-- eslint-disable vue/no-v-html -- sanitized in renderMarkdown -->
             <div
               v-if="descriptionHtml"
               class="recipe-markdown mb-8 text-[15px] leading-relaxed"
               v-html="descriptionHtml"
             />
+            <!-- eslint-enable vue/no-v-html -->
           </ClientOnly>
 
           <section v-if="recipe.steps.length > 0" data-steps>

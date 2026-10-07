@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { apiErrorMessage } from '~/utils/apiError'
+import { apiErrorMessage } from "~/utils/apiError";
 import {
   listGrantedShares,
   listOwnedShares,
@@ -8,405 +8,520 @@ import {
   revokeShare,
   updateLink,
   revokeLink,
-} from '~/composables/useSharing'
-import type { Share, PublicLink, SharePermissions } from '~/composables/sharing.types'
+} from "~/composables/useSharing";
+import type {
+  Share,
+  PublicLink,
+  SharePermissions,
+} from "~/composables/sharing.types";
 
 // ── Tab state ─────────────────────────────────────────────────────────────────
 
-const activeTab = ref<'mine' | 'shared' | 'myshares'>('mine')
+const activeTab = ref<"mine" | "shared" | "myshares">("mine");
 
 // ── Shared With Me ────────────────────────────────────────────────────────────
 
-const toast = useToast()
-const grants = ref<Share[]>([])
-const grantsLoading = ref(false)
+const toast = useToast();
+const grants = ref<Share[]>([]);
+const grantsLoading = ref(false);
 
 interface GrantEntry {
-  share: Share
-  name: string | null
-  nameLoading: boolean
-  ownerUsername: string | null
+  share: Share;
+  name: string | null;
+  nameLoading: boolean;
+  ownerUsername: string | null;
 }
 
-const grantEntries = ref<GrantEntry[]>([])
+const grantEntries = ref<GrantEntry[]>([]);
 
 async function loadGrants() {
-  grantsLoading.value = true
+  grantsLoading.value = true;
   try {
-    grants.value = await listGrantedShares()
-    grantEntries.value = grants.value.map(s => ({ share: s, name: null, nameLoading: true, ownerUsername: null }))
+    grants.value = await listGrantedShares();
+    grantEntries.value = grants.value.map((s) => ({
+      share: s,
+      name: null,
+      nameLoading: true,
+      ownerUsername: null,
+    }));
     for (let i = 0; i < grantEntries.value.length; i++) {
-      loadGrantName(i)
+      loadGrantName(i);
     }
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Failed to load shared items', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    grantsLoading.value = false
+  } catch (err: unknown) {
+    toast.add({
+      title: "Failed to load shared items",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    grantsLoading.value = false;
   }
 }
 
 async function loadGrantName(index: number) {
-  const entry = grantEntries.value[index]
-  if (!entry) return
+  const entry = grantEntries.value[index];
+  if (!entry) return;
   try {
-    const tokenResp = await getShareAccessToken(entry.share.resourceType, entry.share.resourceId)
-    const headers = { 'X-Share-Access-Token': tokenResp.accessToken }
-    let name: string | null = null
-    if (entry.share.resourceType === 'file') {
-      const file = await $fetch<{ filename: string }>(`/api/files/shared/user/files/${entry.share.resourceId}`, { headers })
-      name = file.filename
-    }
-    else {
-      const folder = await $fetch<{ name: string }>(`/api/files/shared/user/folders/${entry.share.resourceId}`, { headers })
-      name = folder.name
+    const tokenResp = await getShareAccessToken(
+      entry.share.resourceType,
+      entry.share.resourceId,
+    );
+    const headers = { "X-Share-Access-Token": tokenResp.accessToken };
+    let name: string | null = null;
+    if (entry.share.resourceType === "file") {
+      const file = await $fetch<{ filename: string }>(
+        `/api/files/shared/user/files/${entry.share.resourceId}`,
+        { headers },
+      );
+      name = file.filename;
+    } else {
+      const folder = await $fetch<{ name: string }>(
+        `/api/files/shared/user/folders/${entry.share.resourceId}`,
+        { headers },
+      );
+      name = folder.name;
     }
     // Fetch owner username (best-effort, uses session JWT)
-    let ownerUsername: string | null = null
+    let ownerUsername: string | null = null;
     try {
-      const owner = await $fetch<{ username: string }>(`/api/user/users/${entry.share.ownerUserId}`)
-      ownerUsername = owner.username
+      const owner = await $fetch<{ username: string }>(
+        `/api/user/users/${entry.share.ownerUserId}`,
+      );
+      ownerUsername = owner.username;
+    } catch {
+      /* non-critical */
     }
-    catch { /* non-critical */ }
-    grantEntries.value[index] = { ...entry, name, nameLoading: false, ownerUsername }
-  }
-  catch {
-    grantEntries.value[index] = { ...entry, name: null, nameLoading: false, ownerUsername: null }
+    grantEntries.value[index] = {
+      ...entry,
+      name,
+      nameLoading: false,
+      ownerUsername,
+    };
+  } catch {
+    grantEntries.value[index] = {
+      ...entry,
+      name: null,
+      nameLoading: false,
+      ownerUsername: null,
+    };
   }
 }
 
 watch(activeTab, (tab) => {
-  if (tab === 'shared' && grants.value.length === 0 && !grantsLoading.value) {
-    loadGrants()
+  if (tab === "shared" && grants.value.length === 0 && !grantsLoading.value) {
+    loadGrants();
   }
-  if (tab === 'myshares' && resourceGroups.value.length === 0 && !ownedLoading.value) {
-    loadOwnedShares()
+  if (
+    tab === "myshares" &&
+    resourceGroups.value.length === 0 &&
+    !ownedLoading.value
+  ) {
+    loadOwnedShares();
   }
-})
+});
 
 // ── Open shared item ──────────────────────────────────────────────────────────
 
-const openShareId = ref<string | null>(null)
-const openShareToken = ref('')
-const openShareType = ref<'file' | 'folder'>('file')
-const openShareName = ref('')
-const openShareLoading = ref<string | null>(null)
-const openSharePermissions = ref<SharePermissions | null>(null)
+const openShareId = ref<string | null>(null);
+const openShareToken = ref("");
+const openShareType = ref<"file" | "folder">("file");
+const openShareName = ref("");
+const openShareLoading = ref<string | null>(null);
+const openSharePermissions = ref<SharePermissions | null>(null);
 
-const openFileInfo = ref<{ filename: string; contentType: string; sizeBytes: string } | null>(null)
-const openFileDownloading = ref(false)
+const openFileInfo = ref<{
+  filename: string;
+  contentType: string;
+  sizeBytes: string;
+} | null>(null);
+const openFileDownloading = ref(false);
 
 async function openShare(entry: GrantEntry) {
-  openShareLoading.value = entry.share.id
+  openShareLoading.value = entry.share.id;
   try {
-    const tokenResp = await getShareAccessToken(entry.share.resourceType, entry.share.resourceId)
-    openShareToken.value = tokenResp.accessToken
-    openShareType.value = entry.share.resourceType as 'file' | 'folder'
-    openShareName.value = entry.name ?? entry.share.resourceId
-    openShareId.value = entry.share.resourceId
-    openSharePermissions.value = tokenResp.permissions
-    openFileInfo.value = null
-    if (entry.share.resourceType === 'file') {
-      openFileInfo.value = await $fetch(`/api/files/shared/user/files/${entry.share.resourceId}`, {
-        headers: { 'X-Share-Access-Token': tokenResp.accessToken },
-      })
+    const tokenResp = await getShareAccessToken(
+      entry.share.resourceType,
+      entry.share.resourceId,
+    );
+    openShareToken.value = tokenResp.accessToken;
+    openShareType.value = entry.share.resourceType as "file" | "folder";
+    openShareName.value = entry.name ?? entry.share.resourceId;
+    openShareId.value = entry.share.resourceId;
+    openSharePermissions.value = tokenResp.permissions;
+    openFileInfo.value = null;
+    if (entry.share.resourceType === "file") {
+      openFileInfo.value = await $fetch(
+        `/api/files/shared/user/files/${entry.share.resourceId}`,
+        {
+          headers: { "X-Share-Access-Token": tokenResp.accessToken },
+        },
+      );
     }
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Cannot open shared item', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    openShareLoading.value = null
+  } catch (err: unknown) {
+    toast.add({
+      title: "Cannot open shared item",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    openShareLoading.value = null;
   }
 }
 
 function closeSharedView() {
-  openShareId.value = null
-  openFileInfo.value = null
-  openSharePermissions.value = null
+  openShareId.value = null;
+  openFileInfo.value = null;
+  openSharePermissions.value = null;
 }
 
-async function downloadSharedFile(resourceId: string, filename: string, accessToken: string) {
-  openFileDownloading.value = true
+async function downloadSharedFile(
+  resourceId: string,
+  filename: string,
+  accessToken: string,
+) {
+  openFileDownloading.value = true;
   try {
-    const res = await fetch(`/api/files/shared/user/files/${resourceId}/content`, {
-      headers: { 'X-Share-Access-Token': accessToken },
-    })
-    if (!res.ok) throw new Error(`Download failed: ${res.status}`)
-    const blob = await res.blob()
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Download failed', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    openFileDownloading.value = false
+    const res = await fetch(
+      `/api/files/shared/user/files/${resourceId}/content`,
+      {
+        headers: { "X-Share-Access-Token": accessToken },
+      },
+    );
+    if (!res.ok) throw new Error(`Download failed: ${res.status}`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (err: unknown) {
+    toast.add({
+      title: "Download failed",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    openFileDownloading.value = false;
   }
 }
 
-type PermHolder = { permWrite: boolean; permModify: boolean; permDelete: boolean }
+type PermHolder = {
+  permWrite: boolean;
+  permModify: boolean;
+  permDelete: boolean;
+};
 
 function permissionLabels(item: PermHolder): string[] {
-  const labels: string[] = ['Read']
-  if (item.permWrite) labels.push('Write')
-  if (item.permModify) labels.push('Modify')
-  if (item.permDelete) labels.push('Delete')
-  return labels
+  const labels: string[] = ["Read"];
+  if (item.permWrite) labels.push("Write");
+  if (item.permModify) labels.push("Modify");
+  if (item.permDelete) labels.push("Delete");
+  return labels;
 }
 
 // ── Notification channels ─────────────────────────────────────────────────────
 
 const { data: channelOptions } = await useAsyncData(
-  'notification-channels',
-  () => $fetch<{ channel: string; label: string }[]>('/api/notifications/channels'),
+  "notification-channels",
+  () =>
+    $fetch<{ channel: string; label: string }[]>("/api/notifications/channels"),
   { default: () => [] },
-)
+);
 
 // ── My Shares — grouped by resource ──────────────────────────────────────────
 
 interface ResourceGroup {
-  resourceId: string
-  resourceType: 'file' | 'folder'
-  name: string | null
-  nameLoading: boolean
-  contentType?: string
-  shares: Share[]
-  links: PublicLink[]
+  resourceId: string;
+  resourceType: "file" | "folder";
+  name: string | null;
+  nameLoading: boolean;
+  contentType?: string;
+  shares: Share[];
+  links: PublicLink[];
 }
 
-const resourceGroups = ref<ResourceGroup[]>([])
-const ownedLoading = ref(false)
+const resourceGroups = ref<ResourceGroup[]>([]);
+const ownedLoading = ref(false);
 
 async function loadOwnedShares() {
-  ownedLoading.value = true
+  ownedLoading.value = true;
   try {
-    const [shares, links] = await Promise.all([listOwnedShares(), listOwnedLinks()])
-    const activeShares = shares.filter(s => s.revokedAt === null)
-    const activeLinks = links.filter(l => l.revokedAt === null)
+    const [shares, links] = await Promise.all([
+      listOwnedShares(),
+      listOwnedLinks(),
+    ]);
+    const activeShares = shares.filter((s) => s.revokedAt === null);
+    const activeLinks = links.filter((l) => l.revokedAt === null);
 
     // Build groups keyed by resourceType + resourceId
-    const groupMap = new Map<string, ResourceGroup>()
+    const groupMap = new Map<string, ResourceGroup>();
     for (const share of activeShares) {
-      const key = `${share.resourceType}:${share.resourceId}`
+      const key = `${share.resourceType}:${share.resourceId}`;
       if (!groupMap.has(key)) {
         groupMap.set(key, {
           resourceId: share.resourceId,
-          resourceType: share.resourceType as 'file' | 'folder',
+          resourceType: share.resourceType as "file" | "folder",
           name: null,
           nameLoading: true,
           shares: [],
           links: [],
-        })
+        });
       }
-      groupMap.get(key)!.shares.push(share)
+      groupMap.get(key)!.shares.push(share);
     }
     for (const link of activeLinks) {
-      const key = `${link.resourceType}:${link.resourceId}`
+      const key = `${link.resourceType}:${link.resourceId}`;
       if (!groupMap.has(key)) {
         groupMap.set(key, {
           resourceId: link.resourceId,
-          resourceType: link.resourceType as 'file' | 'folder',
+          resourceType: link.resourceType as "file" | "folder",
           name: null,
           nameLoading: true,
           shares: [],
           links: [],
-        })
+        });
       }
-      groupMap.get(key)!.links.push(link)
+      groupMap.get(key)!.links.push(link);
     }
 
-    resourceGroups.value = [...groupMap.values()]
+    resourceGroups.value = [...groupMap.values()];
 
     // Fetch resource name once per group
     for (let i = 0; i < resourceGroups.value.length; i++) {
-      fetchGroupName(i)
+      fetchGroupName(i);
     }
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Failed to load shares', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    ownedLoading.value = false
+  } catch (err: unknown) {
+    toast.add({
+      title: "Failed to load shares",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    ownedLoading.value = false;
   }
 }
 
 async function fetchGroupName(index: number) {
-  const group = resourceGroups.value[index]
-  if (!group) return
+  const group = resourceGroups.value[index];
+  if (!group) return;
   try {
-    let name: string
-    let contentType: string | undefined
-    if (group.resourceType === 'file') {
-      const file = await $fetch<{ filename: string; contentType: string }>(`/api/files/files/${group.resourceId}`)
-      name = file.filename
-      contentType = file.contentType
+    let name: string;
+    let contentType: string | undefined;
+    if (group.resourceType === "file") {
+      const file = await $fetch<{ filename: string; contentType: string }>(
+        `/api/files/files/${group.resourceId}`,
+      );
+      name = file.filename;
+      contentType = file.contentType;
+    } else {
+      const folder = await $fetch<{ name: string }>(
+        `/api/files/folders/${group.resourceId}`,
+      );
+      name = folder.name;
     }
-    else {
-      const folder = await $fetch<{ name: string }>(`/api/files/folders/${group.resourceId}`)
-      name = folder.name
-    }
-    resourceGroups.value[index] = { ...resourceGroups.value[index]!, name, nameLoading: false, contentType }
-  }
-  catch {
-    resourceGroups.value[index] = { ...resourceGroups.value[index]!, name: null, nameLoading: false }
+    resourceGroups.value[index] = {
+      ...resourceGroups.value[index]!,
+      name,
+      nameLoading: false,
+      contentType,
+    };
+  } catch {
+    resourceGroups.value[index] = {
+      ...resourceGroups.value[index]!,
+      name: null,
+      nameLoading: false,
+    };
   }
 }
 
-async function handleUpdateLink(link: PublicLink, patch: Partial<{ write: boolean; delete: boolean; modify: boolean; notifyOnUpload: boolean; notifyOnDelete: boolean; notifyOnModify: boolean; message: string | null }>) {
+async function handleUpdateLink(
+  link: PublicLink,
+  patch: Partial<{
+    write: boolean;
+    delete: boolean;
+    modify: boolean;
+    notifyOnUpload: boolean;
+    notifyOnDelete: boolean;
+    notifyOnModify: boolean;
+    message: string | null;
+  }>,
+) {
   try {
-    const updated = await updateLink(link.id, patch)
+    const updated = await updateLink(link.id, patch);
     for (const group of resourceGroups.value) {
-      const idx = group.links.findIndex(l => l.id === link.id)
-      if (idx !== -1) { group.links[idx] = updated; break }
+      const idx = group.links.findIndex((l) => l.id === link.id);
+      if (idx !== -1) {
+        group.links[idx] = updated;
+        break;
+      }
     }
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Update failed', description: apiErrorMessage(err), color: 'error' })
-    await loadOwnedShares()
+  } catch (err: unknown) {
+    toast.add({
+      title: "Update failed",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+    await loadOwnedShares();
   }
 }
 
-const revokingShareId = ref<string | null>(null)
-const revokingLinkId = ref<string | null>(null)
+const revokingShareId = ref<string | null>(null);
+const revokingLinkId = ref<string | null>(null);
 
 // ── Public link message editing (popup) ─────────────────────────────────────
-const messageModalOpen = ref(false)
-const messageModalLink = ref<PublicLink | null>(null)
-const messageSaving = ref(false)
+const messageModalOpen = ref(false);
+const messageModalLink = ref<PublicLink | null>(null);
+const messageSaving = ref(false);
 
 function openMessageModal(link: PublicLink) {
-  messageModalLink.value = link
-  messageModalOpen.value = true
+  messageModalLink.value = link;
+  messageModalOpen.value = true;
 }
 
 async function saveLinkMessage(html: string) {
-  const link = messageModalLink.value
-  if (!link) return
-  messageSaving.value = true
+  const link = messageModalLink.value;
+  if (!link) return;
+  messageSaving.value = true;
   try {
-    const updated = await updateLink(link.id, { message: html.trim() || null })
+    const updated = await updateLink(link.id, { message: html.trim() || null });
     for (const group of resourceGroups.value) {
-      const idx = group.links.findIndex(l => l.id === link.id)
-      if (idx !== -1) { group.links[idx] = updated; break }
+      const idx = group.links.findIndex((l) => l.id === link.id);
+      if (idx !== -1) {
+        group.links[idx] = updated;
+        break;
+      }
     }
-    toast.add({ title: 'Message saved', color: 'success' })
-    messageModalOpen.value = false
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Update failed', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    messageSaving.value = false
+    toast.add({ title: "Message saved", color: "success" });
+    messageModalOpen.value = false;
+  } catch (err: unknown) {
+    toast.add({
+      title: "Update failed",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    messageSaving.value = false;
   }
 }
 
 // ── Share edit modal ──────────────────────────────────────────────────────────
 
-const editingShare = ref<Share | null>(null)
-const editModalOpen = ref(false)
+const editingShare = ref<Share | null>(null);
+const editModalOpen = ref(false);
 
 function openEditModal(share: Share) {
-  editingShare.value = share
-  editModalOpen.value = true
+  editingShare.value = share;
+  editModalOpen.value = true;
 }
 
 function onShareUpdated(updated: Share) {
   for (const group of resourceGroups.value) {
-    const idx = group.shares.findIndex(s => s.id === updated.id)
-    if (idx !== -1) { group.shares[idx] = updated; break }
+    const idx = group.shares.findIndex((s) => s.id === updated.id);
+    if (idx !== -1) {
+      group.shares[idx] = updated;
+      break;
+    }
   }
   if (editingShare.value?.id === updated.id) {
-    editingShare.value = updated
+    editingShare.value = updated;
   }
 }
 
 async function handleRevokeShare(share: Share) {
-  revokingShareId.value = null
+  revokingShareId.value = null;
   try {
-    await revokeShare(share.id)
-    toast.add({ title: 'Share revoked', color: 'success' })
-    await loadOwnedShares()
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Revoke failed', description: apiErrorMessage(err), color: 'error' })
+    await revokeShare(share.id);
+    toast.add({ title: "Share revoked", color: "success" });
+    await loadOwnedShares();
+  } catch (err: unknown) {
+    toast.add({
+      title: "Revoke failed",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
   }
 }
 
 async function handleRevokeLink(link: PublicLink) {
-  revokingLinkId.value = null
+  revokingLinkId.value = null;
   try {
-    await revokeLink(link.id)
-    toast.add({ title: 'Link revoked', color: 'success' })
-    await loadOwnedShares()
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Revoke failed', description: apiErrorMessage(err), color: 'error' })
+    await revokeLink(link.id);
+    toast.add({ title: "Link revoked", color: "success" });
+    await loadOwnedShares();
+  } catch (err: unknown) {
+    toast.add({
+      title: "Revoke failed",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
   }
 }
 
 function publicLinkUrl(link: PublicLink): string {
-  const base = import.meta.client ? window.location.origin : ''
-  return `${base}/share/${link.token}`
+  const base = import.meta.client ? window.location.origin : "";
+  return `${base}/share/${link.token}`;
 }
 
-const copiedLinkId = ref<string | null>(null)
+const copiedLinkId = ref<string | null>(null);
 async function copyLink(link: PublicLink) {
-  await navigator.clipboard.writeText(publicLinkUrl(link))
-  copiedLinkId.value = link.id
-  setTimeout(() => { copiedLinkId.value = null }, 2000)
+  await navigator.clipboard.writeText(publicLinkUrl(link));
+  copiedLinkId.value = link.id;
+  setTimeout(() => {
+    copiedLinkId.value = null;
+  }, 2000);
 }
 
-const canNativeShare = import.meta.client && !!navigator.share
+const canNativeShare = import.meta.client && !!navigator.share;
 
-interface SharingLink { id: string, message: string }
-const sharingLink = ref<SharingLink | null>(null)
+interface SharingLink {
+  id: string;
+  message: string;
+}
+const sharingLink = ref<SharingLink | null>(null);
 
 function openShareCompose(link: PublicLink, name: string | null) {
-  const label = name ?? 'a file'
-  const url = publicLinkUrl(link)
+  const label = name ?? "a file";
+  const url = publicLinkUrl(link);
   sharingLink.value = {
     id: link.id,
     message: `Check out "${label}" on NexusOfConstructs: ${url}`,
-  }
+  };
 }
 
 function confirmNativeShare(link: PublicLink, name: string | null) {
-  if (!sharingLink.value) return
-  navigator.share({
-    title: name ?? undefined,
-    text: sharingLink.value.message,
-    url: publicLinkUrl(link),
-  }).catch(() => {})
-  sharingLink.value = null
+  if (!sharingLink.value) return;
+  navigator
+    .share({
+      title: name ?? undefined,
+      text: sharingLink.value.message,
+      url: publicLinkUrl(link),
+    })
+    .catch(() => {});
+  sharingLink.value = null;
 }
 
 // ── Expiry helpers ─────────────────────────────────────────────────────────────
 
 function isExpired(expiresAt: string | null): boolean {
-  if (!expiresAt) return false
-  return new Date(expiresAt) < new Date()
+  if (!expiresAt) return false;
+  return new Date(expiresAt) < new Date();
 }
 </script>
 
 <template>
   <div>
-    <h1 class="text-2xl font-bold mb-6">
-      Files
-    </h1>
+    <h1 class="text-2xl font-bold mb-6">Files</h1>
 
     <!-- Tabs -->
     <div class="flex border-b border-gray-200 dark:border-gray-700 mb-6">
       <button
         class="px-4 py-2 text-sm font-medium border-b-2 transition-colors"
-        :class="activeTab === 'mine'
-          ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-          : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'"
+        :class="
+          activeTab === 'mine'
+            ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+            : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+        "
         @click="activeTab = 'mine'"
       >
         <UIcon name="i-lucide-hard-drive" class="w-4 h-4 inline mr-1.5" />
@@ -414,9 +529,11 @@ function isExpired(expiresAt: string | null): boolean {
       </button>
       <button
         class="px-4 py-2 text-sm font-medium border-b-2 transition-colors"
-        :class="activeTab === 'shared'
-          ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-          : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'"
+        :class="
+          activeTab === 'shared'
+            ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+            : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+        "
         @click="activeTab = 'shared'"
       >
         <UIcon name="i-lucide-share-2" class="w-4 h-4 inline mr-1.5" />
@@ -424,9 +541,11 @@ function isExpired(expiresAt: string | null): boolean {
       </button>
       <button
         class="px-4 py-2 text-sm font-medium border-b-2 transition-colors"
-        :class="activeTab === 'myshares'
-          ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-          : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'"
+        :class="
+          activeTab === 'myshares'
+            ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+            : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+        "
         @click="activeTab = 'myshares'"
       >
         <UIcon name="i-lucide-users" class="w-4 h-4 inline mr-1.5" />
@@ -444,7 +563,12 @@ function isExpired(expiresAt: string | null): boolean {
       <!-- Shared folder browser overlay -->
       <div v-if="openShareId && openShareType === 'folder'">
         <div class="flex items-center gap-2 mb-4">
-          <UButton variant="ghost" icon="i-lucide-arrow-left" size="sm" @click="closeSharedView">
+          <UButton
+            variant="ghost"
+            icon="i-lucide-arrow-left"
+            size="sm"
+            @click="closeSharedView"
+          >
             Back to shared items
           </UButton>
           <span class="text-sm text-gray-500">{{ openShareName }}</span>
@@ -454,14 +578,27 @@ function isExpired(expiresAt: string | null): boolean {
           :access-token="openShareToken"
           mode="user"
           :permissions="openSharePermissions"
-          :refresh-access-token="() => getShareAccessToken(openShareType, openShareId!).then(r => r.accessToken)"
+          :refresh-access-token="
+            () =>
+              getShareAccessToken(openShareType, openShareId!).then(
+                (r) => r.accessToken,
+              )
+          "
         />
       </div>
 
       <!-- Shared file info panel -->
-      <div v-else-if="openShareId && openShareType === 'file' && openFileInfo" class="max-w-lg">
+      <div
+        v-else-if="openShareId && openShareType === 'file' && openFileInfo"
+        class="max-w-lg"
+      >
         <div class="flex items-center gap-2 mb-4">
-          <UButton variant="ghost" icon="i-lucide-arrow-left" size="sm" @click="closeSharedView">
+          <UButton
+            variant="ghost"
+            icon="i-lucide-arrow-left"
+            size="sm"
+            @click="closeSharedView"
+          >
             Back to shared items
           </UButton>
         </div>
@@ -471,7 +608,9 @@ function isExpired(expiresAt: string | null): boolean {
               <UIcon name="i-lucide-file" class="w-8 h-8 text-gray-400" />
               <div>
                 <p class="font-medium">{{ openFileInfo.filename }}</p>
-                <p class="text-xs text-gray-400">{{ openFileInfo.contentType }}</p>
+                <p class="text-xs text-gray-400">
+                  {{ openFileInfo.contentType }}
+                </p>
               </div>
             </div>
           </template>
@@ -480,7 +619,13 @@ function isExpired(expiresAt: string | null): boolean {
               <UButton
                 icon="i-lucide-download"
                 :loading="openFileDownloading"
-                @click="downloadSharedFile(openShareId!, openFileInfo.filename, openShareToken)"
+                @click="
+                  downloadSharedFile(
+                    openShareId!,
+                    openFileInfo.filename,
+                    openShareToken,
+                  )
+                "
               >
                 Download
               </UButton>
@@ -492,7 +637,10 @@ function isExpired(expiresAt: string | null): boolean {
       <!-- Grants list -->
       <div v-else>
         <div v-if="grantsLoading" class="flex justify-center py-16">
-          <UIcon name="i-lucide-loader-circle" class="w-6 h-6 animate-spin text-gray-400" />
+          <UIcon
+            name="i-lucide-loader-circle"
+            class="w-6 h-6 animate-spin text-gray-400"
+          />
         </div>
 
         <div
@@ -511,16 +659,33 @@ function isExpired(expiresAt: string | null): boolean {
           >
             <div class="flex items-center gap-3">
               <UIcon
-                :name="entry.share.resourceType === 'folder' ? 'i-lucide-folder' : 'i-lucide-file'"
-                :class="entry.share.resourceType === 'folder' ? 'text-yellow-400' : 'text-gray-400'"
+                :name="
+                  entry.share.resourceType === 'folder'
+                    ? 'i-lucide-folder'
+                    : 'i-lucide-file'
+                "
+                :class="
+                  entry.share.resourceType === 'folder'
+                    ? 'text-yellow-400'
+                    : 'text-gray-400'
+                "
                 class="w-6 h-6 flex-shrink-0"
               />
               <div class="flex-1 min-w-0">
-                <p v-if="entry.nameLoading" class="h-4 w-40 bg-gray-200 dark:bg-gray-700 animate-pulse rounded" />
+                <p
+                  v-if="entry.nameLoading"
+                  class="h-4 w-40 bg-gray-200 dark:bg-gray-700 animate-pulse rounded"
+                />
                 <p v-else class="text-sm font-medium truncate">
-                  {{ entry.name ?? `${entry.share.resourceType} (${entry.share.resourceId.slice(0, 8)}…)` }}
+                  {{
+                    entry.name ??
+                    `${entry.share.resourceType} (${entry.share.resourceId.slice(0, 8)}…)`
+                  }}
                 </p>
-                <p v-if="entry.ownerUsername" class="text-xs text-gray-400 mt-0.5">
+                <p
+                  v-if="entry.ownerUsername"
+                  class="text-xs text-gray-400 mt-0.5"
+                >
                   Shared by {{ entry.ownerUsername }}
                 </p>
                 <div class="flex gap-1 mt-0.5 flex-wrap">
@@ -528,7 +693,8 @@ function isExpired(expiresAt: string | null): boolean {
                     v-for="perm in permissionLabels(entry.share)"
                     :key="perm"
                     class="text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 px-1.5 py-0.5 rounded"
-                  >{{ perm }}</span>
+                    >{{ perm }}</span
+                  >
                 </div>
               </div>
               <UButton
@@ -559,7 +725,10 @@ function isExpired(expiresAt: string | null): boolean {
     <!-- My Shares tab -->
     <div v-else-if="activeTab === 'myshares'">
       <div v-if="ownedLoading" class="flex justify-center py-16">
-        <UIcon name="i-lucide-loader-circle" class="w-6 h-6 animate-spin text-gray-400" />
+        <UIcon
+          name="i-lucide-loader-circle"
+          class="w-6 h-6 animate-spin text-gray-400"
+        />
       </div>
 
       <div
@@ -577,25 +746,44 @@ function isExpired(expiresAt: string | null): boolean {
           <!-- Group header: resource name + icon -->
           <template #header>
             <div class="flex items-center gap-3">
-              <div class="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded overflow-hidden">
+              <div
+                class="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded overflow-hidden"
+              >
                 <img
-                  v-if="group.contentType?.startsWith('image/') && !group.nameLoading"
+                  v-if="
+                    group.contentType?.startsWith('image/') &&
+                    !group.nameLoading
+                  "
                   :src="`/api/files/files/${group.resourceId}/content`"
                   loading="lazy"
                   class="w-full h-full object-cover rounded"
                   :alt="group.name ?? ''"
-                >
+                />
                 <UIcon
                   v-else
-                  :name="group.resourceType === 'folder' ? 'i-lucide-folder' : 'i-lucide-file'"
-                  :class="group.resourceType === 'folder' ? 'text-yellow-400' : 'text-gray-400'"
+                  :name="
+                    group.resourceType === 'folder'
+                      ? 'i-lucide-folder'
+                      : 'i-lucide-file'
+                  "
+                  :class="
+                    group.resourceType === 'folder'
+                      ? 'text-yellow-400'
+                      : 'text-gray-400'
+                  "
                   class="w-5 h-5"
                 />
               </div>
               <div class="flex-1 min-w-0">
-                <p v-if="group.nameLoading" class="h-4 w-40 bg-gray-200 dark:bg-gray-700 animate-pulse rounded" />
+                <p
+                  v-if="group.nameLoading"
+                  class="h-4 w-40 bg-gray-200 dark:bg-gray-700 animate-pulse rounded"
+                />
                 <p v-else class="text-sm font-semibold truncate">
-                  {{ group.name ?? `${group.resourceType} (${group.resourceId.slice(0, 8)}…)` }}
+                  {{
+                    group.name ??
+                    `${group.resourceType} (${group.resourceId.slice(0, 8)}…)`
+                  }}
                 </p>
                 <p class="text-xs text-gray-400 capitalize">
                   {{ group.resourceType }}
@@ -607,42 +795,92 @@ function isExpired(expiresAt: string | null): boolean {
           <!-- Rows: user shares + public links -->
           <ul class="divide-y divide-gray-100 dark:divide-gray-800 -my-1">
             <!-- Share rows -->
-            <li
-              v-for="share in group.shares"
-              :key="share.id"
-              class="py-2.5"
-            >
+            <li v-for="share in group.shares" :key="share.id" class="py-2.5">
               <!-- Revoke confirmation -->
-              <div v-if="revokingShareId === share.id" class="flex items-center justify-between gap-2">
+              <div
+                v-if="revokingShareId === share.id"
+                class="flex items-center justify-between gap-2"
+              >
                 <p class="text-sm text-gray-600 dark:text-gray-400">
-                  Remove access for <strong>{{ share.granteeUsername || share.granteeUserId }}</strong>?
+                  Remove access for
+                  <strong>{{
+                    share.granteeUsername || share.granteeUserId
+                  }}</strong
+                  >?
                 </p>
                 <div class="flex gap-2 flex-shrink-0">
-                  <UButton size="xs" color="error" @click="handleRevokeShare(share)">Remove</UButton>
-                  <UButton size="xs" variant="ghost" @click="revokingShareId = null">Cancel</UButton>
+                  <UButton
+                    size="xs"
+                    color="error"
+                    @click="handleRevokeShare(share)"
+                    >Remove</UButton
+                  >
+                  <UButton
+                    size="xs"
+                    variant="ghost"
+                    @click="revokingShareId = null"
+                    >Cancel</UButton
+                  >
                 </div>
               </div>
 
               <!-- Compact row -->
               <div v-else class="flex items-center gap-3">
-                <UAvatar size="xs" :alt="share.granteeUsername || share.granteeUserId" />
+                <UAvatar
+                  size="xs"
+                  :alt="share.granteeUsername || share.granteeUserId"
+                />
                 <div class="flex-1 min-w-0">
-                  <p class="text-sm truncate">{{ share.granteeUsername || share.granteeUserId }}</p>
+                  <p class="text-sm truncate">
+                    {{ share.granteeUsername || share.granteeUserId }}
+                  </p>
                   <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
-                    <UBadge size="xs" variant="subtle" color="success">Read</UBadge>
-                    <UBadge v-if="share.permWrite" size="xs" variant="subtle" color="info">Write</UBadge>
-                    <UBadge v-if="share.permModify" size="xs" variant="subtle" color="info">Modify</UBadge>
-                    <UBadge v-if="share.permDelete" size="xs" variant="subtle" color="error">Delete</UBadge>
+                    <UBadge size="xs" variant="subtle" color="success"
+                      >Read</UBadge
+                    >
+                    <UBadge
+                      v-if="share.permWrite"
+                      size="xs"
+                      variant="subtle"
+                      color="info"
+                      >Write</UBadge
+                    >
+                    <UBadge
+                      v-if="share.permModify"
+                      size="xs"
+                      variant="subtle"
+                      color="info"
+                      >Modify</UBadge
+                    >
+                    <UBadge
+                      v-if="share.permDelete"
+                      size="xs"
+                      variant="subtle"
+                      color="error"
+                      >Delete</UBadge
+                    >
                     <span
                       v-if="share.expiresAt"
                       class="text-xs flex items-center gap-0.5"
-                      :class="isExpired(share.expiresAt) ? 'text-red-500 font-medium' : 'text-amber-500'"
+                      :class="
+                        isExpired(share.expiresAt)
+                          ? 'text-red-500 font-medium'
+                          : 'text-amber-500'
+                      "
                     >
                       <UIcon name="i-lucide-clock" class="w-3 h-3" />
-                      {{ isExpired(share.expiresAt) ? 'Expired' : new Date(share.expiresAt).toLocaleDateString() }}
+                      {{
+                        isExpired(share.expiresAt)
+                          ? "Expired"
+                          : new Date(share.expiresAt).toLocaleDateString()
+                      }}
                     </span>
                     <UIcon
-                      v-if="share.notifyOnUpload || share.notifyOnDelete || share.notifyOnModify"
+                      v-if="
+                        share.notifyOnUpload ||
+                        share.notifyOnDelete ||
+                        share.notifyOnModify
+                      "
                       name="i-lucide-bell"
                       class="w-3 h-3 text-gray-400"
                       title="Notifications enabled"
@@ -668,28 +906,44 @@ function isExpired(expiresAt: string | null): boolean {
             </li>
 
             <!-- Link rows -->
-            <li
-              v-for="link in group.links"
-              :key="link.id"
-              class="py-3"
-            >
+            <li v-for="link in group.links" :key="link.id" class="py-3">
               <!-- Revoke confirmation -->
-              <div v-if="revokingLinkId === link.id" class="flex items-center justify-between gap-2">
+              <div
+                v-if="revokingLinkId === link.id"
+                class="flex items-center justify-between gap-2"
+              >
                 <p class="text-sm text-gray-600 dark:text-gray-400">
                   Revoke this public link?
                 </p>
                 <div class="flex gap-2 flex-shrink-0">
-                  <UButton size="xs" color="error" @click="handleRevokeLink(link)">Revoke</UButton>
-                  <UButton size="xs" variant="ghost" @click="revokingLinkId = null">Cancel</UButton>
+                  <UButton
+                    size="xs"
+                    color="error"
+                    @click="handleRevokeLink(link)"
+                    >Revoke</UButton
+                  >
+                  <UButton
+                    size="xs"
+                    variant="ghost"
+                    @click="revokingLinkId = null"
+                    >Cancel</UButton
+                  >
                 </div>
               </div>
 
               <!-- Normal state -->
               <div v-else>
                 <div class="flex items-center gap-2 mb-2">
-                  <UIcon name="i-lucide-link" class="w-4 h-4 text-gray-400 flex-shrink-0" />
                   <UIcon
-                    v-if="link.notifyOnUpload || link.notifyOnDelete || link.notifyOnModify"
+                    name="i-lucide-link"
+                    class="w-4 h-4 text-gray-400 flex-shrink-0"
+                  />
+                  <UIcon
+                    v-if="
+                      link.notifyOnUpload ||
+                      link.notifyOnDelete ||
+                      link.notifyOnModify
+                    "
                     name="i-lucide-bell"
                     class="w-3 h-3 text-gray-400 flex-shrink-0"
                     title="Notifications enabled"
@@ -698,11 +952,15 @@ function isExpired(expiresAt: string | null): boolean {
                     :value="publicLinkUrl(link)"
                     readonly
                     class="text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded px-2 py-0.5 font-mono truncate flex-1 min-w-0 outline-none"
-                  >
+                  />
                   <UButton
                     size="xs"
                     variant="outline"
-                    :icon="copiedLinkId === link.id ? 'i-lucide-check' : 'i-lucide-copy'"
+                    :icon="
+                      copiedLinkId === link.id
+                        ? 'i-lucide-check'
+                        : 'i-lucide-copy'
+                    "
                     :color="copiedLinkId === link.id ? 'success' : 'default'"
                     @click="copyLink(link)"
                   />
@@ -725,7 +983,10 @@ function isExpired(expiresAt: string | null): boolean {
                 </div>
 
                 <!-- Share compose row -->
-                <div v-if="canNativeShare && sharingLink?.id === link.id" class="flex gap-2 mb-2">
+                <div
+                  v-if="canNativeShare && sharingLink?.id === link.id"
+                  class="flex gap-2 mb-2"
+                >
                   <UTextarea
                     v-model="sharingLink.message"
                     class="flex-1 text-xs"
@@ -733,10 +994,18 @@ function isExpired(expiresAt: string | null): boolean {
                     placeholder="Message"
                   />
                   <div class="flex flex-col gap-1">
-                    <UButton size="xs" icon="i-lucide-send" @click="confirmNativeShare(link, group.name)">
+                    <UButton
+                      size="xs"
+                      icon="i-lucide-send"
+                      @click="confirmNativeShare(link, group.name)"
+                    >
                       Send
                     </UButton>
-                    <UButton size="xs" variant="ghost" @click="sharingLink = null">
+                    <UButton
+                      size="xs"
+                      variant="ghost"
+                      @click="sharingLink = null"
+                    >
                       Cancel
                     </UButton>
                   </div>
@@ -748,50 +1017,123 @@ function isExpired(expiresAt: string | null): boolean {
                     <span class="text-xs text-gray-400 italic">always</span>
                   </div>
                   <div class="flex items-center justify-between">
-                    <span class="text-xs text-gray-600 dark:text-gray-400">Write</span>
-                    <USwitch :model-value="link.permWrite" size="xs" @update:model-value="handleUpdateLink(link, { write: $event })" />
+                    <span class="text-xs text-gray-600 dark:text-gray-400"
+                      >Write</span
+                    >
+                    <USwitch
+                      :model-value="link.permWrite"
+                      size="xs"
+                      @update:model-value="
+                        handleUpdateLink(link, { write: $event })
+                      "
+                    />
                   </div>
                   <div class="flex items-center justify-between">
-                    <span class="text-xs text-gray-600 dark:text-gray-400">Modify</span>
-                    <USwitch :model-value="link.permModify" size="xs" @update:model-value="handleUpdateLink(link, { modify: $event })" />
+                    <span class="text-xs text-gray-600 dark:text-gray-400"
+                      >Modify</span
+                    >
+                    <USwitch
+                      :model-value="link.permModify"
+                      size="xs"
+                      @update:model-value="
+                        handleUpdateLink(link, { modify: $event })
+                      "
+                    />
                   </div>
                   <div class="flex items-center justify-between">
-                    <span class="text-xs text-gray-600 dark:text-gray-400">Delete</span>
-                    <USwitch :model-value="link.permDelete" size="xs" @update:model-value="handleUpdateLink(link, { delete: $event })" />
+                    <span class="text-xs text-gray-600 dark:text-gray-400"
+                      >Delete</span
+                    >
+                    <USwitch
+                      :model-value="link.permDelete"
+                      size="xs"
+                      @update:model-value="
+                        handleUpdateLink(link, { delete: $event })
+                      "
+                    />
                   </div>
-                  <div class="pt-1 border-t border-gray-100 dark:border-gray-800 mt-1 space-y-1.5">
-                    <p class="text-xs text-gray-400 font-medium">Notify me when…</p>
+                  <div
+                    class="pt-1 border-t border-gray-100 dark:border-gray-800 mt-1 space-y-1.5"
+                  >
+                    <p class="text-xs text-gray-400 font-medium">
+                      Notify me when…
+                    </p>
                     <div class="flex items-center justify-between">
-                      <span class="text-xs text-gray-600 dark:text-gray-400">Files uploaded</span>
-                      <USwitch :model-value="link.notifyOnUpload" size="xs" @update:model-value="handleUpdateLink(link, { notifyOnUpload: $event })" />
+                      <span class="text-xs text-gray-600 dark:text-gray-400"
+                        >Files uploaded</span
+                      >
+                      <USwitch
+                        :model-value="link.notifyOnUpload"
+                        size="xs"
+                        @update:model-value="
+                          handleUpdateLink(link, { notifyOnUpload: $event })
+                        "
+                      />
                     </div>
                     <div class="flex items-center justify-between">
-                      <span class="text-xs text-gray-600 dark:text-gray-400">Items deleted</span>
-                      <USwitch :model-value="link.notifyOnDelete" size="xs" @update:model-value="handleUpdateLink(link, { notifyOnDelete: $event })" />
+                      <span class="text-xs text-gray-600 dark:text-gray-400"
+                        >Items deleted</span
+                      >
+                      <USwitch
+                        :model-value="link.notifyOnDelete"
+                        size="xs"
+                        @update:model-value="
+                          handleUpdateLink(link, { notifyOnDelete: $event })
+                        "
+                      />
                     </div>
                     <div class="flex items-center justify-between">
-                      <span class="text-xs text-gray-600 dark:text-gray-400">Items renamed/moved</span>
-                      <USwitch :model-value="link.notifyOnModify" size="xs" @update:model-value="handleUpdateLink(link, { notifyOnModify: $event })" />
+                      <span class="text-xs text-gray-600 dark:text-gray-400"
+                        >Items renamed/moved</span
+                      >
+                      <USwitch
+                        :model-value="link.notifyOnModify"
+                        size="xs"
+                        @update:model-value="
+                          handleUpdateLink(link, { notifyOnModify: $event })
+                        "
+                      />
                     </div>
                   </div>
-                  <div class="pt-1 border-t border-gray-100 dark:border-gray-800 mt-1 space-y-1.5">
+                  <div
+                    class="pt-1 border-t border-gray-100 dark:border-gray-800 mt-1 space-y-1.5"
+                  >
                     <div class="flex items-center justify-between">
                       <p class="text-xs text-gray-400 font-medium">Message</p>
                       <UButton
                         size="xs"
                         variant="ghost"
-                        :icon="link.message ? 'i-lucide-pencil' : 'i-lucide-plus'"
+                        :icon="
+                          link.message ? 'i-lucide-pencil' : 'i-lucide-plus'
+                        "
                         @click="openMessageModal(link)"
                       >
-                        {{ link.message ? 'Edit' : 'Add' }}
+                        {{ link.message ? "Edit" : "Add" }}
                       </UButton>
                     </div>
-                    <!-- eslint-disable-next-line vue/no-v-html -- sanitized via sanitizeMessageHtml -->
-                    <div v-if="link.message" class="message-render text-xs text-gray-600 dark:text-gray-300 rounded bg-gray-50 dark:bg-gray-800/50 px-2 py-1.5" v-html="sanitizeMessageHtml(link.message)" />
+                    <!-- eslint-disable vue/no-v-html -- sanitized via sanitizeMessageHtml -->
+                    <div
+                      v-if="link.message"
+                      class="message-render text-xs text-gray-600 dark:text-gray-300 rounded bg-gray-50 dark:bg-gray-800/50 px-2 py-1.5"
+                      v-html="sanitizeMessageHtml(link.message)"
+                    />
+                    <!-- eslint-enable vue/no-v-html -->
                   </div>
-                  <div v-if="link.expiresAt" class="flex items-center gap-0.5 text-xs pt-0.5" :class="isExpired(link.expiresAt) ? 'text-red-500 font-medium' : 'text-amber-500'">
+                  <div
+                    v-if="link.expiresAt"
+                    class="flex items-center gap-0.5 text-xs pt-0.5"
+                    :class="
+                      isExpired(link.expiresAt)
+                        ? 'text-red-500 font-medium'
+                        : 'text-amber-500'
+                    "
+                  >
                     <UIcon name="i-lucide-clock" class="w-3 h-3" />
-                    {{ isExpired(link.expiresAt) ? 'Expired' : `Expires ${new Date(link.expiresAt).toLocaleDateString()}` }}
+                    {{
+                      isExpired(link.expiresAt)
+                        ? "Expired"
+                        : `Expires ${new Date(link.expiresAt).toLocaleDateString()}`
+                    }}
                   </div>
                 </div>
               </div>

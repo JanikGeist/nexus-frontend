@@ -1,37 +1,39 @@
 <script setup lang="ts">
-import { FILE_TYPE_OPTIONS, type FileType } from '~/composables/files.types'
+import { FILE_TYPE_OPTIONS, type FileType } from "~/composables/files.types";
 
 const props = defineProps<{
-  view: 'list' | 'grid' | 'gallery'
-  fileType: FileType
-  readonly: boolean
-  uploading: boolean
-  canUpload: boolean
-}>()
+  view: "list" | "grid" | "gallery";
+  fileType: FileType;
+  readonly: boolean;
+  uploading: boolean;
+  canUpload: boolean;
+}>();
 
 const emit = defineEmits<{
-  'view-change': ['list' | 'grid' | 'gallery']
-  'file-type-change': [FileType]
-  upload: [files: FileList]
-  'new-folder': [name: string]
-}>()
+  "view-change": ["list" | "grid" | "gallery"];
+  "file-type-change": [FileType];
+  upload: [files: FileList];
+  "new-folder": [name: string];
+}>();
 
-const showNewFolder = ref(false)
+const showNewFolder = ref(false);
 
 const currentType = computed(
-  () => FILE_TYPE_OPTIONS.find(o => o.value === props.fileType) ?? FILE_TYPE_OPTIONS[0]!,
-)
+  () =>
+    FILE_TYPE_OPTIONS.find((o) => o.value === props.fileType) ??
+    FILE_TYPE_OPTIONS[0]!,
+);
 const typeItems = computed(() => [
-  FILE_TYPE_OPTIONS.map(o => ({
+  FILE_TYPE_OPTIONS.map((o) => ({
     label: o.label,
     icon: o.icon,
-    onSelect: () => emit('file-type-change', o.value),
+    onSelect: () => emit("file-type-change", o.value),
   })),
-])
+]);
 
 function handleNewFolder(name: string) {
-  emit('new-folder', name)
-  showNewFolder.value = false
+  emit("new-folder", name);
+  showNewFolder.value = false;
 }
 </script>
 
@@ -71,7 +73,9 @@ function handleNewFolder(name: string) {
       </UDropdownMenu>
 
       <!-- View toggle -->
-      <div class="flex border border-gray-200 dark:border-gray-700 rounded-md overflow-hidden">
+      <div
+        class="flex border border-gray-200 dark:border-gray-700 rounded-md overflow-hidden"
+      >
         <UButton
           size="sm"
           :variant="view === 'list' ? 'solid' : 'ghost'"

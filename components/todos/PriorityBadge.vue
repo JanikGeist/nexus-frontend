@@ -1,13 +1,15 @@
 <script setup lang="ts">
 const props = withDefaults(
-  defineProps<{ priority: number; size?: 'xs' | 'sm' }>(),
-  { size: 'sm' },
-)
+  defineProps<{ priority: number; size?: "xs" | "sm" }>(),
+  { size: "sm" },
+);
 
-const meta = computed(() => priorityMeta(props.priority))
+const meta = computed(() => priorityMeta(props.priority));
 const sizeClass = computed(() =>
-  props.size === 'xs' ? 'text-[10px] px-1.5 py-0.5 gap-0.5' : 'text-xs px-2 py-0.5 gap-1',
-)
+  props.size === "xs"
+    ? "text-[10px] px-1.5 py-0.5 gap-0.5"
+    : "text-xs px-2 py-0.5 gap-1",
+);
 </script>
 
 <template>

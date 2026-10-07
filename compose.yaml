@@ -3,6 +3,8 @@ services:
     build:
       context: .
       target: dev
+      secrets:
+        - npm_token
     ports:
       - "3000:3000"
     environment:
@@ -26,3 +28,8 @@ services:
 networks:
   nexus-net:
     external: true
+
+secrets:
+  # Classic PAT with only read:packages, for installing @janikgeist/* from GitHub Packages.
+  npm_token:
+    file: ${HOME}/.npm-token

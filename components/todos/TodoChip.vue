@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import type { Todo } from '~/composables/useTodos'
+import type { Todo } from "~/composables/useTodos";
 
-const props = defineProps<{ todo: Todo }>()
-defineEmits<{ edit: [todo: Todo] }>()
+const props = defineProps<{ todo: Todo }>();
+defineEmits<{ edit: [todo: Todo] }>();
 
-const meta = computed(() => priorityMeta(props.todo.priority))
-const done = computed(() => props.todo.status === 'DONE')
+const meta = computed(() => priorityMeta(props.todo.priority));
+const done = computed(() => props.todo.status === "DONE");
 
 function onDragStart(e: DragEvent) {
-  if (!e.dataTransfer) return
-  e.dataTransfer.setData('text/plain', props.todo.id)
-  e.dataTransfer.effectAllowed = 'move'
+  if (!e.dataTransfer) return;
+  e.dataTransfer.setData("text/plain", props.todo.id);
+  e.dataTransfer.effectAllowed = "move";
 }
 </script>
 
@@ -23,8 +23,16 @@ function onDragStart(e: DragEvent) {
     @dragstart="onDragStart"
     @click.stop="$emit('edit', todo)"
   >
-    <span class="w-1.5 h-1.5 rounded-full flex-shrink-0" :class="done ? 'bg-primary-500' : meta.dot" />
-    <span class="truncate" :class="done ? 'line-through text-gray-400' : 'text-gray-700 dark:text-gray-200'">
+    <span
+      class="w-1.5 h-1.5 rounded-full flex-shrink-0"
+      :class="done ? 'bg-primary-500' : meta.dot"
+    />
+    <span
+      class="truncate"
+      :class="
+        done ? 'line-through text-gray-400' : 'text-gray-700 dark:text-gray-200'
+      "
+    >
       {{ todo.title }}
     </span>
   </button>

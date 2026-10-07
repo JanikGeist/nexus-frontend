@@ -1,26 +1,30 @@
 <script setup lang="ts">
-import type { CommentLinkPreview } from '~/composables/useVacations'
+import type { CommentLinkPreview } from "~/composables/useVacations";
 
 const props = defineProps<{
-  link: CommentLinkPreview
-}>()
+  link: CommentLinkPreview;
+}>();
 
 // The unfurl can find a title but no usable image, and the source can stop
 // serving one it did find weeks later. Either way the card keeps its text.
-const imageBroken = ref(false)
-watch(() => props.link.imageUrl, () => { imageBroken.value = false })
+const imageBroken = ref(false);
+watch(
+  () => props.link.imageUrl,
+  () => {
+    imageBroken.value = false;
+  },
+);
 
-const showImage = computed(() => !!props.link.imageUrl && !imageBroken.value)
+const showImage = computed(() => !!props.link.imageUrl && !imageBroken.value);
 
 /** The host, as a last-resort caption for a site with no og:site_name. */
 const fallbackSite = computed(() => {
   try {
-    return new URL(props.link.url).hostname.replace(/^www\./, '')
+    return new URL(props.link.url).hostname.replace(/^www\./, "");
+  } catch {
+    return props.link.url;
   }
-  catch {
-    return props.link.url
-  }
-})
+});
 </script>
 
 <template>
@@ -51,7 +55,7 @@ const fallbackSite = computed(() => {
       loading="lazy"
       class="w-full aspect-video object-cover bg-gray-100 dark:bg-gray-900"
       @error="imageBroken = true"
-    >
+    />
     <div class="px-3 py-2">
       <p class="text-xs text-gray-400 truncate">
         {{ link.siteName || fallbackSite }}

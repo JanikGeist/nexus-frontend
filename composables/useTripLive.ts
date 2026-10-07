@@ -10,28 +10,28 @@
 
 /** Mirrors nexus-vacations' PresenceView. */
 export type PresenceView =
-  | { kind: 'trip' }
-  | { kind: 'proposal', id: string }
-  | { kind: 'comments', id: string }
+  | { kind: "trip" }
+  | { kind: "proposal"; id: string }
+  | { kind: "comments"; id: string }
   /** In a thread with an unsent draft — what "is typing…" renders from. */
-  | { kind: 'composing', id: string }
+  | { kind: "composing"; id: string };
 
 export interface PresenceMember {
-  userId: string
-  username: string
+  userId: string;
+  username: string;
   /** All of that member's open tabs, freshest first. */
-  views: PresenceView[]
+  views: PresenceView[];
   /** Epoch ms of their earliest live connection. */
-  since: number
+  since: number;
 }
 
 /** Everything the server pushes that is not a presence snapshot. */
 export interface TripLiveEvent {
-  type: string
-  actorUserId: string | null
-  proposalId?: string
-  commentId?: string
-  linkId?: string
+  type: string;
+  actorUserId: string | null;
+  proposalId?: string;
+  commentId?: string;
+  linkId?: string;
 }
 
 /**
@@ -42,22 +42,22 @@ export interface TripLiveEvent {
  * gone.
  */
 export interface TripPing {
-  id: string
-  userId: string
-  username: string
-  lat: number
-  lng: number
+  id: string;
+  userId: string;
+  username: string;
+  lat: number;
+  lng: number;
   /** Epoch ms; the marker is dropped when this passes. */
-  expiresAt: number
+  expiresAt: number;
   /** True for your own ping — shown too, as confirmation it went out. */
-  isSelf: boolean
+  isSelf: boolean;
 }
 
 export interface UseTripLiveOptions {
   /** A trip mutation landed. The caller decides what to re-fetch. */
-  onEvent?: (event: TripLiveEvent) => void
+  onEvent?: (event: TripLiveEvent) => void;
   /** The trip was deleted out from under this viewer. */
-  onDeleted?: (event: TripLiveEvent) => void
+  onDeleted?: (event: TripLiveEvent) => void;
 }
 
 /**
@@ -66,36 +66,36 @@ export interface UseTripLiveOptions {
  * should not throw the viewer out of the page — so this is deliberately several
  * retries deep rather than one.
  */
-const MAX_RETRIES = 5
+const MAX_RETRIES = 5;
 
 export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
-  const { user } = useAuth()
+  const { user } = useAuth();
 
-  const members = ref<PresenceMember[]>([])
-  const pings = ref<TripPing[]>([])
+  const members = ref<PresenceMember[]>([]);
+  const pings = ref<TripPing[]>([]);
   /** True while the stream is open and this viewer is on the roster. */
-  const connected = ref(false)
+  const connected = ref(false);
   /** True once retries are exhausted: the page is stale and says so. */
-  const lost = ref(false)
+  const lost = ref(false);
 
-  let source: EventSource | null = null
-  let connectionId: string | null = null
-  let heartbeat: ReturnType<typeof setInterval> | null = null
-  let heartbeatMs = 20_000
-  let retries = 0
-  let stopped = false
-  const pingTimers = new Set<ReturnType<typeof setTimeout>>()
-  let view: PresenceView = { kind: 'trip' }
+  let source: EventSource | null = null;
+  let connectionId: string | null = null;
+  let heartbeat: ReturnType<typeof setInterval> | null = null;
+  let heartbeatMs = 20_000;
+  let retries = 0;
+  let stopped = false;
+  const pingTimers = new Set<ReturnType<typeof setTimeout>>();
+  let view: PresenceView = { kind: "trip" };
 
-  const isSelf = (userId: string) => userId === user.value?.idpId
+  const isSelf = (userId: string) => userId === user.value?.idpId;
 
   function stopHeartbeat() {
-    if (heartbeat) clearInterval(heartbeat)
-    heartbeat = null
+    if (heartbeat) clearInterval(heartbeat);
+    heartbeat = null;
   }
 
   function dropPing(id: string) {
-    pings.value = pings.value.filter(p => p.id !== id)
+    pings.value = pings.value.filter((p) => p.id !== id);
   }
 
   /**
@@ -107,24 +107,29 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
    * the sender about, since a ping that vanishes silently is indistinguishable
    * from one nobody reacted to.
    */
-  async function sendPing(
-    coords: { lat: number, lng: number },
-  ): Promise<'sent' | 'throttled' | 'failed'> {
+  async function sendPing(coords: {
+    lat: number;
+    lng: number;
+  }): Promise<"sent" | "throttled" | "failed"> {
     try {
-      await $fetch(`/api/vacations/${tripId}/ping`, { method: 'POST', body: coords })
-      return 'sent'
-    }
-    catch (err: unknown) {
-      return (err as { statusCode?: number }).statusCode === 429 ? 'throttled' : 'failed'
+      await $fetch(`/api/vacations/${tripId}/ping`, {
+        method: "POST",
+        body: coords,
+      });
+      return "sent";
+    } catch (err: unknown) {
+      return (err as { statusCode?: number }).statusCode === 429
+        ? "throttled"
+        : "failed";
     }
   }
 
   function close() {
-    stopHeartbeat()
-    source?.close()
-    source = null
-    connectionId = null
-    connected.value = false
+    stopHeartbeat();
+    source?.close();
+    source = null;
+    connectionId = null;
+    connected.value = false;
   }
 
   /**
@@ -133,24 +138,24 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
    * restart), which is a reconnect rather than an error to show.
    */
   async function beat() {
-    if (!connectionId) return
+    if (!connectionId) return;
     try {
       await $fetch(`/api/vacations/${tripId}/presence`, {
-        method: 'POST',
+        method: "POST",
         body: { connectionId, view },
-      })
-    }
-    catch (err: unknown) {
-      const status = (err as { statusCode?: number, status?: number }).statusCode
-        ?? (err as { status?: number }).status
-      if (status === 410) reconnect()
+      });
+    } catch (err: unknown) {
+      const status =
+        (err as { statusCode?: number; status?: number }).statusCode ??
+        (err as { status?: number }).status;
+      if (status === 410) reconnect();
     }
   }
 
   function reconnect() {
-    if (stopped) return
-    close()
-    connect()
+    if (stopped) return;
+    close();
+    connect();
   }
 
   /**
@@ -159,151 +164,166 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
    * a 401 is the session, and only that should send the viewer to /login.
    */
   async function giveUp() {
-    close()
-    lost.value = true
+    close();
+    lost.value = true;
     try {
-      await $fetch(`/api/vacations/${tripId}`)
-    }
-    catch (err: unknown) {
-      const status = (err as { statusCode?: number }).statusCode
-      if (status === 401) await navigateTo('/login')
+      await $fetch(`/api/vacations/${tripId}`);
+    } catch (err: unknown) {
+      const status = (err as { statusCode?: number }).statusCode;
+      if (status === 401) await navigateTo("/login");
     }
   }
 
   function connect() {
-    if (stopped) return
+    if (stopped) return;
 
-    const es = new EventSource(`/api/vacations/${tripId}/events`)
-    source = es
+    const es = new EventSource(`/api/vacations/${tripId}/events`);
+    source = es;
 
-    es.addEventListener('ready', (e) => {
+    es.addEventListener("ready", (e) => {
       const data = JSON.parse((e as MessageEvent<string>).data) as {
-        connectionId: string
-        heartbeatMs: number
-      }
-      connectionId = data.connectionId
-      heartbeatMs = data.heartbeatMs
-      connected.value = true
-      lost.value = false
-      retries = 0
+        connectionId: string;
+        heartbeatMs: number;
+      };
+      connectionId = data.connectionId;
+      heartbeatMs = data.heartbeatMs;
+      connected.value = true;
+      lost.value = false;
+      retries = 0;
 
       // Announce the view this viewer already had before (re)connecting, so a
       // reconnect mid-thread does not silently demote them to "viewing trip".
-      stopHeartbeat()
-      void beat()
-      heartbeat = setInterval(() => void beat(), heartbeatMs)
-    })
+      stopHeartbeat();
+      void beat();
+      heartbeat = setInterval(() => void beat(), heartbeatMs);
+    });
 
-    es.addEventListener('presence', (e) => {
+    es.addEventListener("presence", (e) => {
       const data = JSON.parse((e as MessageEvent<string>).data) as {
-        members: PresenceMember[]
-      }
-      members.value = data.members
-    })
+        members: PresenceMember[];
+      };
+      members.value = data.members;
+    });
 
     // The server closes the stream when it notices access has been revoked.
     // Stop rather than reconnect: retrying would just fail the membership check.
-    es.addEventListener('revoked', () => {
-      stopped = true
-      close()
-      lost.value = true
-    })
+    es.addEventListener("revoked", () => {
+      stopped = true;
+      close();
+      lost.value = true;
+    });
 
-    es.addEventListener('ping', (e) => {
+    es.addEventListener("ping", (e) => {
       const data = JSON.parse((e as MessageEvent<string>).data) as {
-        pingId: string
-        actorUserId: string
-        username: string
-        lat: number
-        lng: number
-        ttlMs: number
-      }
+        pingId: string;
+        actorUserId: string;
+        username: string;
+        lat: number;
+        lng: number;
+        ttlMs: number;
+      };
       // Not filtered as a self-echo the way mutations are: seeing your own ping
       // land is the only confirmation you get that it went out.
-      pings.value = [...pings.value, {
-        id: data.pingId,
-        userId: data.actorUserId,
-        username: data.username,
-        lat: data.lat,
-        lng: data.lng,
-        expiresAt: Date.now() + data.ttlMs,
-        isSelf: isSelf(data.actorUserId),
-      }]
+      pings.value = [
+        ...pings.value,
+        {
+          id: data.pingId,
+          userId: data.actorUserId,
+          username: data.username,
+          lat: data.lat,
+          lng: data.lng,
+          expiresAt: Date.now() + data.ttlMs,
+          isSelf: isSelf(data.actorUserId),
+        },
+      ];
       const timer = setTimeout(() => {
-        pingTimers.delete(timer)
-        dropPing(data.pingId)
-      }, data.ttlMs)
-      pingTimers.add(timer)
-    })
+        pingTimers.delete(timer);
+        dropPing(data.pingId);
+      }, data.ttlMs);
+      pingTimers.add(timer);
+    });
 
-    es.onmessage = (e: MessageEvent<string>) => handleEvent(e.data)
+    es.onmessage = (e: MessageEvent<string>) => handleEvent(e.data);
     for (const type of DOMAIN_EVENTS) {
-      es.addEventListener(type, e => handleEvent((e as MessageEvent<string>).data))
+      es.addEventListener(type, (e) =>
+        handleEvent((e as MessageEvent<string>).data),
+      );
     }
 
     es.onerror = () => {
-      connected.value = false
-      stopHeartbeat()
-      if (stopped) return
+      connected.value = false;
+      stopHeartbeat();
+      if (stopped) return;
       if (++retries >= MAX_RETRIES) {
-        void giveUp()
-        return
+        void giveUp();
+        return;
       }
       // Anything short of the cap is left to EventSource's own retry timer
       // (the stream sends `retry: 3000`), which is already backing off for us.
-    }
+    };
   }
 
   function handleEvent(raw: string) {
-    let event: TripLiveEvent
+    let event: TripLiveEvent;
     try {
-      event = JSON.parse(raw) as TripLiveEvent
-    }
-    catch {
-      return
+      event = JSON.parse(raw) as TripLiveEvent;
+    } catch {
+      return;
     }
     // The actor already applied this locally when their own call returned.
-    if (event.actorUserId && isSelf(event.actorUserId)) return
-    if (event.type === 'trip.deleted') {
-      stopped = true
-      close()
-      options.onDeleted?.(event)
-      return
+    if (event.actorUserId && isSelf(event.actorUserId)) return;
+    if (event.type === "trip.deleted") {
+      stopped = true;
+      close();
+      options.onDeleted?.(event);
+      return;
     }
-    options.onEvent?.(event)
+    options.onEvent?.(event);
   }
 
   /** Tells the trip what this viewer is looking at. Cheap to call repeatedly. */
   function setView(next: PresenceView) {
-    if (sameView(view, next)) return
-    view = next
-    void beat()
+    if (sameView(view, next)) return;
+    view = next;
+    void beat();
   }
 
-  onMounted(connect)
+  onMounted(connect);
   onBeforeUnmount(() => {
-    stopped = true
-    close()
-    for (const timer of pingTimers) clearTimeout(timer)
-    pingTimers.clear()
-  })
+    stopped = true;
+    close();
+    for (const timer of pingTimers) clearTimeout(timer);
+    pingTimers.clear();
+  });
 
   /** Members other than this viewer with the given proposal open, in any form. */
   function viewersOf(proposalId: string): PresenceMember[] {
     return members.value.filter(
-      m => !isSelf(m.userId) && m.views.some(v => 'id' in v && v.id === proposalId),
-    )
+      (m) =>
+        !isSelf(m.userId) &&
+        m.views.some((v) => "id" in v && v.id === proposalId),
+    );
   }
 
   /** Members other than this viewer with an unsent draft in that thread. */
   function composersOf(proposalId: string): PresenceMember[] {
     return members.value.filter(
-      m => !isSelf(m.userId)
-        && m.views.some(v => v.kind === 'composing' && v.id === proposalId),
-    )
+      (m) =>
+        !isSelf(m.userId) &&
+        m.views.some((v) => v.kind === "composing" && v.id === proposalId),
+    );
   }
 
-  return { members, connected, lost, pings, sendPing, setView, viewersOf, composersOf }
+  return {
+    members,
+    connected,
+    lost,
+    pings,
+    sendPing,
+    setView,
+    viewersOf,
+    composersOf,
+  };
 }
 
 /**
@@ -313,44 +333,48 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
  * everything they mean, so neither is worth a fetch.
  */
 const DOMAIN_EVENTS = [
-  'proposal.created',
-  'proposal.deleted',
-  'vote.changed',
-  'comment.added',
-  'comment.deleted',
-  'comment.link.resolved',
-  'trip.renamed',
-  'trip.settings.changed',
-  'trip.locked',
-  'trip.unlocked',
-  'runoff.started',
-  'runoff.cancelled',
-  'runoff.vote.changed',
-  'trip.deleted',
-  'access.changed',
-]
+  "proposal.created",
+  "proposal.deleted",
+  "vote.changed",
+  "comment.added",
+  "comment.deleted",
+  "comment.link.resolved",
+  "trip.renamed",
+  "trip.settings.changed",
+  "trip.locked",
+  "trip.unlocked",
+  "runoff.started",
+  "runoff.cancelled",
+  "runoff.vote.changed",
+  "trip.deleted",
+  "access.changed",
+];
 
 function sameView(a: PresenceView, b: PresenceView): boolean {
-  if (a.kind !== b.kind) return false
-  return 'id' in a && 'id' in b ? a.id === b.id : true
+  if (a.kind !== b.kind) return false;
+  return "id" in a && "id" in b ? a.id === b.id : true;
 }
 
 /** "Ana", "Ana and Bo", "Ana and 3 others" — for a presence label. */
 export function presenceLabel(members: PresenceMember[]): string {
-  const names = members.map(m => m.username)
-  if (names.length === 0) return ''
-  if (names.length === 1) return names[0]!
-  if (names.length === 2) return `${names[0]} and ${names[1]}`
-  return `${names[0]} and ${names.length - 1} others`
+  const names = members.map((m) => m.username);
+  if (names.length === 0) return "";
+  if (names.length === 1) return names[0]!;
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names[0]} and ${names.length - 1} others`;
 }
 
 /** How a member's freshest view reads in a tooltip. */
 export function viewLabel(member: PresenceMember): string {
-  const view = member.views[0]
+  const view = member.views[0];
   switch (view?.kind) {
-    case 'proposal': return 'looking at a proposal'
-    case 'comments': return 'reading a thread'
-    case 'composing': return 'writing a comment'
-    default: return 'viewing the trip'
+    case "proposal":
+      return "looking at a proposal";
+    case "comments":
+      return "reading a thread";
+    case "composing":
+      return "writing a comment";
+    default:
+      return "viewing the trip";
   }
 }

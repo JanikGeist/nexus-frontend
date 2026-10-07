@@ -1,58 +1,69 @@
 <script setup lang="ts">
-import type { Folder, FileItem } from '~/composables/files.types'
+import type { Folder, FileItem } from "~/composables/files.types";
 
-const props = withDefaults(defineProps<{
-  folders: Folder[]
-  files: FileItem[]
-  loading: boolean
-  view: 'list' | 'grid' | 'gallery'
-  deletingId: string | null
-  readonly: boolean
-  canMoveUp: boolean
-  selectedIds: string[]
-  thumbnailUrlFetcher: (id: string) => Promise<string>
-  canRename?: boolean
-  canMove?: boolean
-  canDelete?: boolean
-  showShare?: boolean
-}>(), {
-  canRename: true,
-  canMove: true,
-  canDelete: true,
-  showShare: true,
-})
+const props = withDefaults(
+  defineProps<{
+    folders: Folder[];
+    files: FileItem[];
+    loading: boolean;
+    view: "list" | "grid" | "gallery";
+    deletingId: string | null;
+    readonly: boolean;
+    canMoveUp: boolean;
+    selectedIds: string[];
+    thumbnailUrlFetcher: (id: string) => Promise<string>;
+    canRename?: boolean;
+    canMove?: boolean;
+    canDelete?: boolean;
+    showShare?: boolean;
+  }>(),
+  {
+    canRename: true,
+    canMove: true,
+    canDelete: true,
+    showShare: true,
+  },
+);
 
 const emit = defineEmits<{
-  enterFolder: [folder: Folder]
-  deleteFolder: [folder: Folder]
-  deleteFile: [file: FileItem]
-  download: [file: FileItem]
-  renameFile: [file: FileItem, newName: string]
-  renameFolder: [folder: Folder, newName: string]
-  moveFile: [file: FileItem]
-  moveFolder: [folder: Folder]
-  moveUpFile: [file: FileItem]
-  moveUpFolder: [folder: Folder]
-  shareFile: [file: FileItem]
-  shareFolder: [folder: Folder]
-  dropMove: [sourceId: string, sourceType: 'file' | 'folder', targetFolderId: string]
-  toggleSelect: [id: string]
-  select: [file: FileItem]
-  preview: [file: FileItem]
-}>()
+  enterFolder: [folder: Folder];
+  deleteFolder: [folder: Folder];
+  deleteFile: [file: FileItem];
+  download: [file: FileItem];
+  renameFile: [file: FileItem, newName: string];
+  renameFolder: [folder: Folder, newName: string];
+  moveFile: [file: FileItem];
+  moveFolder: [folder: Folder];
+  moveUpFile: [file: FileItem];
+  moveUpFolder: [folder: Folder];
+  shareFile: [file: FileItem];
+  shareFolder: [folder: Folder];
+  dropMove: [
+    sourceId: string,
+    sourceType: "file" | "folder",
+    targetFolderId: string,
+  ];
+  toggleSelect: [id: string];
+  select: [file: FileItem];
+  preview: [file: FileItem];
+}>();
 
 // Gallery shows media that has a thumbnail — images and videos.
 const mediaFiles = computed(() =>
   props.files.filter(
-    f => f.contentType.startsWith('image/') || f.contentType.startsWith('video/'),
+    (f) =>
+      f.contentType.startsWith("image/") || f.contentType.startsWith("video/"),
   ),
-)
+);
 </script>
 
 <template>
   <!-- Loading state -->
   <div v-if="loading" class="flex justify-center py-16">
-    <UIcon name="i-lucide-loader-circle" class="animate-spin text-2xl text-gray-400" />
+    <UIcon
+      name="i-lucide-loader-circle"
+      class="animate-spin text-2xl text-gray-400"
+    />
   </div>
 
   <!-- Empty state -->
@@ -91,7 +102,10 @@ const mediaFiles = computed(() =>
           @move-up="emit('moveUpFolder', folder)"
           @share="emit('shareFolder', folder)"
           @toggle-select="emit('toggleSelect', folder.id)"
-          @drop-move="(sourceId, sourceType) => emit('dropMove', sourceId, sourceType, folder.id)"
+          @drop-move="
+            (sourceId, sourceType) =>
+              emit('dropMove', sourceId, sourceType, folder.id)
+          "
         />
         <FilesFileBrowserItem
           v-for="file in files"
@@ -127,10 +141,7 @@ const mediaFiles = computed(() =>
       v-else-if="view === 'grid'"
       class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3"
     >
-      <ul
-        v-if="folders.length"
-        class="contents"
-      >
+      <ul v-if="folders.length" class="contents">
         <FilesFileBrowserItem
           v-for="folder in folders"
           :key="folder.id"
@@ -154,13 +165,13 @@ const mediaFiles = computed(() =>
           @move-up="emit('moveUpFolder', folder)"
           @share="emit('shareFolder', folder)"
           @toggle-select="emit('toggleSelect', folder.id)"
-          @drop-move="(sourceId, sourceType) => emit('dropMove', sourceId, sourceType, folder.id)"
+          @drop-move="
+            (sourceId, sourceType) =>
+              emit('dropMove', sourceId, sourceType, folder.id)
+          "
         />
       </ul>
-      <ul
-        v-if="files.length"
-        class="contents"
-      >
+      <ul v-if="files.length" class="contents">
         <FilesFileBrowserItem
           v-for="file in files"
           :key="file.id"
@@ -197,7 +208,10 @@ const mediaFiles = computed(() =>
       >
         No media in this folder.
       </div>
-      <ul v-else class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-1.5">
+      <ul
+        v-else
+        class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-1.5"
+      >
         <FilesGalleryItem
           v-for="file in mediaFiles"
           :key="file.id"

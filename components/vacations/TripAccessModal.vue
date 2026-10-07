@@ -1,88 +1,100 @@
 <script setup lang="ts">
-import { apiErrorMessage } from '~/utils/apiError'
-import type { TripMember } from '~/composables/useVacations'
-import { useVacations } from '~/composables/useVacations'
-import { createShare } from '~/composables/useSharing'
+import { apiErrorMessage } from "~/utils/apiError";
+import type { TripMember } from "~/composables/useVacations";
+import { useVacations } from "~/composables/useVacations";
+import { createShare } from "~/composables/useSharing";
 
 const props = defineProps<{
-  open: boolean
-  tripId: string
-  tripName: string
-  isOwner?: boolean
-}>()
+  open: boolean;
+  tripId: string;
+  tripName: string;
+  isOwner?: boolean;
+}>();
 
 const emit = defineEmits<{
-  'update:open': [value: boolean]
-  'changed': []
-}>()
+  "update:open": [value: boolean];
+  changed: [];
+}>();
 
-const { listAccess, revokeAccess } = useVacations()
-const toast = useToast()
+const { listAccess, revokeAccess } = useVacations();
+const toast = useToast();
 
-const members = ref<TripMember[]>([])
-const loading = ref(false)
-const username = ref('')
-const canPropose = ref(true)
-const inviting = ref(false)
-const revokingId = ref<string | null>(null)
+const members = ref<TripMember[]>([]);
+const loading = ref(false);
+const username = ref("");
+const canPropose = ref(true);
+const inviting = ref(false);
+const revokingId = ref<string | null>(null);
 
 async function load() {
-  loading.value = true
+  loading.value = true;
   try {
-    members.value = await listAccess(props.tripId)
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Could not load access list', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    loading.value = false
+    members.value = await listAccess(props.tripId);
+  } catch (err: unknown) {
+    toast.add({
+      title: "Could not load access list",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    loading.value = false;
   }
 }
 
-watch(() => props.open, (open) => {
-  if (open) {
-    username.value = ''
-    canPropose.value = true
-    load()
-  }
-})
+watch(
+  () => props.open,
+  (open) => {
+    if (open) {
+      username.value = "";
+      canPropose.value = true;
+      load();
+    }
+  },
+);
 
 // Inviting is a direct nexus-sharing call — nexus-vacations has no invite
 // endpoint, it only ever reads the resulting roster back.
 async function invite() {
-  const name = username.value.trim()
-  if (!name) return
-  inviting.value = true
+  const name = username.value.trim();
+  if (!name) return;
+  inviting.value = true;
   try {
-    await createShare('trip', props.tripId, name, { write: canPropose.value })
-    toast.add({ title: `${props.tripName} shared with ${name}`, color: 'success' })
-    username.value = ''
-    await load()
-    emit('changed')
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Could not share trip', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    inviting.value = false
+    await createShare("trip", props.tripId, name, { write: canPropose.value });
+    toast.add({
+      title: `${props.tripName} shared with ${name}`,
+      color: "success",
+    });
+    username.value = "";
+    await load();
+    emit("changed");
+  } catch (err: unknown) {
+    toast.add({
+      title: "Could not share trip",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    inviting.value = false;
   }
 }
 
 async function revoke(member: TripMember) {
   // The owner has no share to revoke; the UI hides the button for them anyway.
-  if (!member.shareId) return
-  revokingId.value = member.shareId
+  if (!member.shareId) return;
+  revokingId.value = member.shareId;
   try {
-    await revokeAccess(props.tripId, member.shareId)
-    toast.add({ title: `Removed ${member.username}`, color: 'success' })
-    await load()
-    emit('changed')
-  }
-  catch (err: unknown) {
-    toast.add({ title: 'Could not remove access', description: apiErrorMessage(err), color: 'error' })
-  }
-  finally {
-    revokingId.value = null
+    await revokeAccess(props.tripId, member.shareId);
+    toast.add({ title: `Removed ${member.username}`, color: "success" });
+    await load();
+    emit("changed");
+  } catch (err: unknown) {
+    toast.add({
+      title: "Could not remove access",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
+  } finally {
+    revokingId.value = null;
   }
 }
 </script>
@@ -91,7 +103,11 @@ async function revoke(member: TripMember) {
   <UModal
     :open="open"
     title="Who has access"
-    :description="isOwner ? 'Invite people and manage their access.' : 'Everyone on this trip.'"
+    :description="
+      isOwner
+        ? 'Invite people and manage their access.'
+        : 'Everyone on this trip.'
+    "
     @update:open="emit('update:open', $event)"
   >
     <template #body>
@@ -105,7 +121,11 @@ async function revoke(member: TripMember) {
                 class="flex-1"
                 @keydown.enter="invite"
               />
-              <UButton :loading="inviting" :disabled="!username.trim()" @click="invite">
+              <UButton
+                :loading="inviting"
+                :disabled="!username.trim()"
+                @click="invite"
+              >
                 Invite
               </UButton>
             </div>
@@ -121,12 +141,18 @@ async function revoke(member: TripMember) {
 
         <div>
           <div v-if="loading" class="flex justify-center py-6">
-            <UIcon name="i-lucide-loader-circle" class="animate-spin text-xl text-gray-400" />
+            <UIcon
+              name="i-lucide-loader-circle"
+              class="animate-spin text-xl text-gray-400"
+            />
           </div>
 
           <!-- The owner is always listed, so an empty roster only means nobody
                has been invited — the list itself is never truly empty. -->
-          <p v-else-if="members.length === 0" class="text-sm text-gray-500 py-4 text-center">
+          <p
+            v-else-if="members.length === 0"
+            class="text-sm text-gray-500 py-4 text-center"
+          >
             Nobody has access to this trip yet.
           </p>
 
@@ -142,14 +168,23 @@ async function revoke(member: TripMember) {
                   <p class="text-sm font-medium truncate">
                     {{ member.username }}
                   </p>
-                  <UBadge v-if="member.owner" color="primary" size="xs" variant="subtle">
+                  <UBadge
+                    v-if="member.owner"
+                    color="primary"
+                    size="xs"
+                    variant="subtle"
+                  >
                     Owner
                   </UBadge>
                 </div>
                 <p class="text-xs text-gray-500">
-                  {{ member.owner
-                    ? 'Created this trip'
-                    : member.write ? 'Can propose and vote' : 'View only' }}
+                  {{
+                    member.owner
+                      ? "Created this trip"
+                      : member.write
+                        ? "Can propose and vote"
+                        : "View only"
+                  }}
                 </p>
               </div>
               <!-- Ownership is not a grant, so there is nothing to revoke —

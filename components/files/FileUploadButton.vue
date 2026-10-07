@@ -1,18 +1,18 @@
 <script setup lang="ts">
 defineProps<{
-  loading: boolean
-}>()
+  loading: boolean;
+}>();
 
 const emit = defineEmits<{
-  upload: [files: FileList]
-}>()
+  upload: [files: FileList];
+}>();
 
 function onFileSelected(event: Event) {
-  const input = event.target as HTMLInputElement
-  const files = input.files
-  if (!files || files.length === 0) return
-  emit('upload', files)
-  input.value = ''
+  const input = event.target as HTMLInputElement;
+  const files = input.files;
+  if (!files || files.length === 0) return;
+  emit("upload", files);
+  input.value = "";
 }
 </script>
 
@@ -25,7 +25,7 @@ function onFileSelected(event: Event) {
       multiple
       :disabled="loading"
       @change="onFileSelected"
-    >
+    />
     <UButton
       as="span"
       size="sm"

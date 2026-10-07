@@ -1,61 +1,73 @@
 <script setup lang="ts">
-import { apiErrorMessage } from '~/utils/apiError'
-import type { Todo } from '~/composables/useTodos'
+import { apiErrorMessage } from "~/utils/apiError";
+import type { Todo } from "~/composables/useTodos";
 
-const props = defineProps<{ refDate: string; reloadSignal: number }>()
+const props = defineProps<{ refDate: string; reloadSignal: number }>();
 const emit = defineEmits<{
-  edit: [todo: Todo]
-  create: [date: string | null]
-  changed: []
-  'update:refDate': [date: string]
-  openDay: [date: string]
-}>()
+  edit: [todo: Todo];
+  create: [date: string | null];
+  changed: [];
+  "update:refDate": [date: string];
+  openDay: [date: string];
+}>();
 
-const { fetchTodos, updateTodo } = useTodos()
-const toast = useToast()
+const { fetchTodos, updateTodo } = useTodos();
+const toast = useToast();
 
-const todos = ref<Todo[]>([])
-const loading = ref(false)
-const dropDate = ref<string | null>(null)
+const todos = ref<Todo[]>([]);
+const loading = ref(false);
+const dropDate = ref<string | null>(null);
 
-const cells = computed(() => monthGridDays(props.refDate))
-const monthAnchor = computed(() => startOfMonth(props.refDate))
-const weekdayHeader = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const cells = computed(() => monthGridDays(props.refDate));
+const monthAnchor = computed(() => startOfMonth(props.refDate));
+const weekdayHeader = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const byDay = computed(() => {
-  const map: Record<string, Todo[]> = {}
+  const map: Record<string, Todo[]> = {};
   for (const t of todos.value) {
-    if (!t.dueDate) continue
-    const d = toDateStr(t.dueDate)
-    ;(map[d] ??= []).push(t)
+    if (!t.dueDate) continue;
+    const d = toDateStr(t.dueDate);
+    (map[d] ??= []).push(t);
   }
-  for (const d of Object.keys(map)) map[d].sort((a, b) => b.priority - a.priority)
-  return map
-})
+  for (const d of Object.keys(map))
+    map[d].sort((a, b) => b.priority - a.priority);
+  return map;
+});
 
 async function load() {
-  loading.value = true
+  loading.value = true;
   try {
-    todos.value = await fetchTodos({ from: cells.value[0], to: cells.value[41] })
+    todos.value = await fetchTodos({
+      from: cells.value[0],
+      to: cells.value[41],
+    });
   } catch (err: unknown) {
-    toast.add({ title: 'Could not load month', description: apiErrorMessage(err), color: 'error' })
+    toast.add({
+      title: "Could not load month",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
-watch([() => props.refDate, () => props.reloadSignal], load)
-onMounted(load)
+watch([() => props.refDate, () => props.reloadSignal], load);
+onMounted(load);
 
 async function reschedule(e: DragEvent, date: string) {
-  dropDate.value = null
-  const id = e.dataTransfer?.getData('text/plain')
-  if (!id) return
+  dropDate.value = null;
+  const id = e.dataTransfer?.getData("text/plain");
+  if (!id) return;
   try {
-    await updateTodo(id, { dueDate: date })
-    emit('changed')
+    await updateTodo(id, { dueDate: date });
+    emit("changed");
   } catch (err: unknown) {
-    toast.add({ title: 'Could not reschedule', description: apiErrorMessage(err), color: 'error' })
+    toast.add({
+      title: "Could not reschedule",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
   }
 }
 </script>
@@ -64,15 +76,38 @@ async function reschedule(e: DragEvent, date: string) {
   <div class="space-y-4">
     <div class="flex items-center justify-between">
       <div class="flex items-center gap-1">
-        <UButton variant="ghost" size="sm" icon="i-lucide-chevron-left" @click="emit('update:refDate', addMonths(refDate, -1))" />
-        <p class="font-semibold min-w-[9rem] text-center">{{ formatMonthYear(refDate) }}</p>
-        <UButton variant="ghost" size="sm" icon="i-lucide-chevron-right" @click="emit('update:refDate', addMonths(refDate, 1))" />
+        <UButton
+          variant="ghost"
+          size="sm"
+          icon="i-lucide-chevron-left"
+          @click="emit('update:refDate', addMonths(refDate, -1))"
+        />
+        <p class="font-semibold min-w-[9rem] text-center">
+          {{ formatMonthYear(refDate) }}
+        </p>
+        <UButton
+          variant="ghost"
+          size="sm"
+          icon="i-lucide-chevron-right"
+          @click="emit('update:refDate', addMonths(refDate, 1))"
+        />
       </div>
-      <UButton variant="ghost" size="xs" @click="emit('update:refDate', todayStr())">This month</UButton>
+      <UButton
+        variant="ghost"
+        size="xs"
+        @click="emit('update:refDate', todayStr())"
+        >This month</UButton
+      >
     </div>
 
     <div class="grid grid-cols-7 gap-px text-center">
-      <div v-for="w in weekdayHeader" :key="w" class="text-[10px] uppercase text-gray-400 pb-1">{{ w }}</div>
+      <div
+        v-for="w in weekdayHeader"
+        :key="w"
+        class="text-[10px] uppercase text-gray-400 pb-1"
+      >
+        {{ w }}
+      </div>
     </div>
 
     <div class="grid grid-cols-7 gap-1.5">
@@ -94,8 +129,13 @@ async function reschedule(e: DragEvent, date: string) {
         <div class="flex items-center justify-between px-0.5">
           <span
             class="text-xs font-medium"
-            :class="isToday(d) ? 'flex items-center justify-center w-5 h-5 rounded-full bg-primary-500 text-white' : ''"
-          >{{ d.slice(8) }}</span>
+            :class="
+              isToday(d)
+                ? 'flex items-center justify-center w-5 h-5 rounded-full bg-primary-500 text-white'
+                : ''
+            "
+            >{{ d.slice(8) }}</span
+          >
           <button
             class="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-primary-500 transition-opacity"
             @click="emit('create', d)"

@@ -1,29 +1,29 @@
 <script setup lang="ts">
 defineProps<{
-  loading: boolean
-}>()
+  loading: boolean;
+}>();
 
 const emit = defineEmits<{
-  create: [name: string]
-  cancel: []
-}>()
+  create: [name: string];
+  cancel: [];
+}>();
 
-const name = ref('')
-const inputRef = ref<HTMLInputElement | null>(null)
+const name = ref("");
+const inputRef = ref<HTMLInputElement | null>(null);
 
 onMounted(() => {
-  nextTick(() => inputRef.value?.focus())
-})
+  nextTick(() => inputRef.value?.focus());
+});
 
 function submit() {
-  if (!name.value.trim()) return
-  emit('create', name.value.trim())
-  name.value = ''
+  if (!name.value.trim()) return;
+  emit("create", name.value.trim());
+  name.value = "";
 }
 
 function cancel() {
-  name.value = ''
-  emit('cancel')
+  name.value = "";
+  emit("cancel");
 }
 </script>
 

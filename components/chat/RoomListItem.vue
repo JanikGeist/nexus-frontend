@@ -1,23 +1,23 @@
 <script setup lang="ts">
-import type { Room } from '~/composables/useChat'
+import type { Room } from "~/composables/useChat";
 
-const props = defineProps<{ room: Room, label: string }>()
+const props = defineProps<{ room: Room; label: string }>();
 
 const icon = computed(() => {
-  if (props.room.kind === 'DM') return 'i-lucide-user'
+  if (props.room.kind === "DM") return "i-lucide-user";
   // A linked room is another service's resource wearing a chat — worth showing
   // as distinct from a group someone opened here.
-  if (props.room.kind === 'LINKED') return 'i-lucide-link'
-  return 'i-lucide-users'
-})
+  if (props.room.kind === "LINKED") return "i-lucide-link";
+  return "i-lucide-users";
+});
 
 const when = computed(() => {
-  const d = new Date(props.room.updatedAt)
-  const sameDay = d.toDateString() === new Date().toDateString()
+  const d = new Date(props.room.updatedAt);
+  const sameDay = d.toDateString() === new Date().toDateString();
   return sameDay
-    ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleDateString([], { day: '2-digit', month: 'short' })
-})
+    ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString([], { day: "2-digit", month: "short" });
+});
 </script>
 
 <template>
@@ -47,7 +47,7 @@ const when = computed(() => {
     />
 
     <UBadge v-if="room.unread" color="primary" size="sm" class="shrink-0">
-      {{ room.unread > 99 ? '99+' : room.unread }}
+      {{ room.unread > 99 ? "99+" : room.unread }}
     </UBadge>
   </NuxtLink>
 </template>

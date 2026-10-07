@@ -1,68 +1,68 @@
 <script setup lang="ts">
-import { apiErrorMessage } from '~/utils/apiError'
-import type { Todo } from '~/composables/useTodos'
+import { apiErrorMessage } from "~/utils/apiError";
+import type { Todo } from "~/composables/useTodos";
 
 const props = defineProps<{
-  open: boolean
-  todo: Todo | null // null = create mode
-  defaultDate?: string | null // prefill dueDate when creating from a calendar cell
-}>()
+  open: boolean;
+  todo: Todo | null; // null = create mode
+  defaultDate?: string | null; // prefill dueDate when creating from a calendar cell
+}>();
 const emit = defineEmits<{
-  'update:open': [value: boolean]
-  saved: [todo: Todo]
-  deleted: [id: string]
-  manageLabels: []
-}>()
+  "update:open": [value: boolean];
+  saved: [todo: Todo];
+  deleted: [id: string];
+  manageLabels: [];
+}>();
 
-const { createTodo, updateTodo, deleteTodo, labels, ensureLabels } = useTodos()
-const toast = useToast()
+const { createTodo, updateTodo, deleteTodo, labels, ensureLabels } = useTodos();
+const toast = useToast();
 
-const isEdit = computed(() => props.todo !== null)
+const isEdit = computed(() => props.todo !== null);
 
-const title = ref('')
-const description = ref('')
-const dueDate = ref('')
-const priority = ref(2)
-const selectedLabelIds = ref<string[]>([])
-const saving = ref(false)
-const confirmDelete = ref(false)
+const title = ref("");
+const description = ref("");
+const dueDate = ref("");
+const priority = ref(2);
+const selectedLabelIds = ref<string[]>([]);
+const saving = ref(false);
+const confirmDelete = ref(false);
 
 watch(
   () => props.open,
   (open) => {
-    if (!open) return
-    ensureLabels()
-    confirmDelete.value = false
+    if (!open) return;
+    ensureLabels();
+    confirmDelete.value = false;
     if (props.todo) {
-      title.value = props.todo.title
-      description.value = props.todo.description ?? ''
-      dueDate.value = props.todo.dueDate ? toDateStr(props.todo.dueDate) : ''
-      priority.value = props.todo.priority
-      selectedLabelIds.value = props.todo.labels.map((l) => l.id)
+      title.value = props.todo.title;
+      description.value = props.todo.description ?? "";
+      dueDate.value = props.todo.dueDate ? toDateStr(props.todo.dueDate) : "";
+      priority.value = props.todo.priority;
+      selectedLabelIds.value = props.todo.labels.map((l) => l.id);
     } else {
-      title.value = ''
-      description.value = ''
-      dueDate.value = props.defaultDate ?? ''
-      priority.value = 2
-      selectedLabelIds.value = []
+      title.value = "";
+      description.value = "";
+      dueDate.value = props.defaultDate ?? "";
+      priority.value = 2;
+      selectedLabelIds.value = [];
     }
   },
-)
+);
 
 function toggleLabel(id: string) {
-  const i = selectedLabelIds.value.indexOf(id)
-  if (i === -1) selectedLabelIds.value.push(id)
-  else selectedLabelIds.value.splice(i, 1)
+  const i = selectedLabelIds.value.indexOf(id);
+  if (i === -1) selectedLabelIds.value.push(id);
+  else selectedLabelIds.value.splice(i, 1);
 }
 
 async function save() {
   if (!title.value.trim()) {
-    toast.add({ title: 'Title is required', color: 'error' })
-    return
+    toast.add({ title: "Title is required", color: "error" });
+    return;
   }
-  saving.value = true
+  saving.value = true;
   try {
-    let result: Todo
+    let result: Todo;
     if (props.todo) {
       result = await updateTodo(props.todo.id, {
         title: title.value.trim(),
@@ -70,42 +70,55 @@ async function save() {
         dueDate: dueDate.value || null,
         priority: priority.value,
         labelIds: [...selectedLabelIds.value],
-      })
+      });
     } else {
       result = await createTodo({
         title: title.value.trim(),
-        ...(description.value.trim() ? { description: description.value.trim() } : {}),
+        ...(description.value.trim()
+          ? { description: description.value.trim() }
+          : {}),
         ...(dueDate.value ? { dueDate: dueDate.value } : {}),
         priority: priority.value,
         labelIds: [...selectedLabelIds.value],
-      })
+      });
     }
-    emit('saved', result)
-    emit('update:open', false)
-    toast.add({ title: props.todo ? 'Todo updated' : 'Todo created', color: 'success' })
+    emit("saved", result);
+    emit("update:open", false);
+    toast.add({
+      title: props.todo ? "Todo updated" : "Todo created",
+      color: "success",
+    });
   } catch (err: unknown) {
-    toast.add({ title: 'Could not save todo', description: apiErrorMessage(err), color: 'error' })
+    toast.add({
+      title: "Could not save todo",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
   } finally {
-    saving.value = false
+    saving.value = false;
   }
 }
 
 async function remove() {
-  if (!props.todo) return
+  if (!props.todo) return;
   if (!confirmDelete.value) {
-    confirmDelete.value = true
-    return
+    confirmDelete.value = true;
+    return;
   }
-  saving.value = true
+  saving.value = true;
   try {
-    await deleteTodo(props.todo.id)
-    emit('deleted', props.todo.id)
-    emit('update:open', false)
-    toast.add({ title: 'Todo deleted', color: 'success' })
+    await deleteTodo(props.todo.id);
+    emit("deleted", props.todo.id);
+    emit("update:open", false);
+    toast.add({ title: "Todo deleted", color: "success" });
   } catch (err: unknown) {
-    toast.add({ title: 'Could not delete todo', description: apiErrorMessage(err), color: 'error' })
+    toast.add({
+      title: "Could not delete todo",
+      description: apiErrorMessage(err),
+      color: "error",
+    });
   } finally {
-    saving.value = false
+    saving.value = false;
   }
 }
 </script>
@@ -130,7 +143,12 @@ async function remove() {
         </UFormField>
 
         <UFormField label="Description">
-          <UTextarea v-model="description" :rows="3" placeholder="Optional details…" class="w-full" />
+          <UTextarea
+            v-model="description"
+            :rows="3"
+            placeholder="Optional details…"
+            class="w-full"
+          />
         </UFormField>
 
         <div class="grid grid-cols-2 gap-3">
@@ -138,7 +156,11 @@ async function remove() {
             <UInput v-model="dueDate" type="date" class="w-full" />
           </UFormField>
           <UFormField label="Priority">
-            <USelect v-model="priority" :items="PRIORITY_OPTIONS" class="w-full" />
+            <USelect
+              v-model="priority"
+              :items="PRIORITY_OPTIONS"
+              class="w-full"
+            />
           </UFormField>
         </div>
         <button
@@ -157,7 +179,9 @@ async function remove() {
               :key="l.id"
               type="button"
               class="transition-transform hover:scale-105"
-              :class="selectedLabelIds.includes(l.id) ? '' : 'opacity-40 grayscale'"
+              :class="
+                selectedLabelIds.includes(l.id) ? '' : 'opacity-40 grayscale'
+              "
               @click="toggleLabel(l.id)"
             >
               <TodosLabelChip :label="l" />
@@ -168,7 +192,7 @@ async function remove() {
               icon="i-lucide-settings-2"
               @click="emit('manageLabels')"
             >
-              {{ labels.length ? 'Manage' : 'Add labels' }}
+              {{ labels.length ? "Manage" : "Add labels" }}
             </UButton>
           </div>
         </UFormField>
@@ -189,15 +213,24 @@ async function remove() {
             </UButton>
             <div v-else class="flex items-center gap-1.5">
               <span class="text-xs text-gray-500">Sure?</span>
-              <UButton color="error" size="xs" :loading="saving" @click="remove">Delete</UButton>
-              <UButton variant="ghost" size="xs" @click="confirmDelete = false">Cancel</UButton>
+              <UButton color="error" size="xs" :loading="saving" @click="remove"
+                >Delete</UButton
+              >
+              <UButton variant="ghost" size="xs" @click="confirmDelete = false"
+                >Cancel</UButton
+              >
             </div>
           </template>
         </div>
         <div class="flex items-center gap-2">
-          <UButton variant="ghost" :disabled="saving" @click="emit('update:open', false)">Cancel</UButton>
+          <UButton
+            variant="ghost"
+            :disabled="saving"
+            @click="emit('update:open', false)"
+            >Cancel</UButton
+          >
           <UButton icon="i-lucide-check" :loading="saving" @click="save">
-            {{ isEdit ? 'Save' : 'Create' }}
+            {{ isEdit ? "Save" : "Create" }}
           </UButton>
         </div>
       </div>

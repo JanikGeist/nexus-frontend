@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ApiReference } from '@scalar/api-reference'
-import '@scalar/api-reference/style.css'
+import { ApiReference } from "@scalar/api-reference";
+import "@scalar/api-reference/style.css";
 
 // Each service serves its own auto-generated OpenAPI document at
 // /api/<service>/openapi.json (behind the same oauth2-proxy gate). Listing them
@@ -8,12 +8,21 @@ import '@scalar/api-reference/style.css'
 // appear automatically — the specs are generated from the live route table.
 const configuration = {
   sources: [
-    { title: 'Files', slug: 'files', url: '/api/files/openapi.json', default: true },
-    { title: 'Sharing', slug: 'sharing', url: '/api/sharing/openapi.json' },
-    { title: 'Notifications', slug: 'notifications', url: '/api/notifications/openapi.json' },
-    { title: 'Meals', slug: 'meals', url: '/api/meals/openapi.json' },
+    {
+      title: "Files",
+      slug: "files",
+      url: "/api/files/openapi.json",
+      default: true,
+    },
+    { title: "Sharing", slug: "sharing", url: "/api/sharing/openapi.json" },
+    {
+      title: "Notifications",
+      slug: "notifications",
+      url: "/api/notifications/openapi.json",
+    },
+    { title: "Meals", slug: "meals", url: "/api/meals/openapi.json" },
   ],
-}
+};
 </script>
 
 <template>

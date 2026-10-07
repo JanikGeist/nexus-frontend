@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { PresenceMember } from '~/composables/useRealtime'
+import type { PresenceMember } from "~/composables/useRealtime";
 
-defineProps<{ members: PresenceMember[] }>()
+defineProps<{ members: PresenceMember[] }>();
 
 function initials(name: string): string {
-  return name.slice(0, 2).toUpperCase()
+  return name.slice(0, 2).toUpperCase();
 }
 </script>
 

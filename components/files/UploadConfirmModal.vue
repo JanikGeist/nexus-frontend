@@ -4,51 +4,57 @@
  * thumbnails) so the user can review and drop any unwanted ones before
  * uploading them all at once.
  */
-import { formatBytes } from '~/composables/useFileBrowser'
-import type { FileUploadStatus } from '~/composables/files.types'
+import { formatBytes } from "~/composables/useFileBrowser";
+import type { FileUploadStatus } from "~/composables/files.types";
 
 const props = defineProps<{
-  open: boolean
-  files: File[]
-  uploading: boolean
+  open: boolean;
+  files: File[];
+  uploading: boolean;
   /** Per-file progress, parallel to `files`, while a batch upload is in flight. */
-  statuses?: FileUploadStatus[]
-}>()
+  statuses?: FileUploadStatus[];
+}>();
 
 const emit = defineEmits<{
-  'update:open': [value: boolean]
-  confirm: []
-  remove: [index: number]
-}>()
+  "update:open": [value: boolean];
+  confirm: [];
+  remove: [index: number];
+}>();
 
 // Object URLs for image previews, kept parallel to props.files. Creating the
 // URL itself is cheap; the `loading="lazy"` on the <img> below is what keeps
 // the browser from decoding all of them up front when a batch has 100+ photos.
-const previews = ref<(string | null)[]>([])
+const previews = ref<(string | null)[]>([]);
 
 function clearPreviews() {
-  for (const url of previews.value) if (url) URL.revokeObjectURL(url)
-  previews.value = []
+  for (const url of previews.value) if (url) URL.revokeObjectURL(url);
+  previews.value = [];
 }
 
 watch(
   () => props.files,
   (files) => {
-    clearPreviews()
-    previews.value = files.map(f => (f.type.startsWith('image/') ? URL.createObjectURL(f) : null))
+    clearPreviews();
+    previews.value = files.map((f) =>
+      f.type.startsWith("image/") ? URL.createObjectURL(f) : null,
+    );
   },
   { immediate: true },
-)
+);
 
-onUnmounted(clearPreviews)
+onUnmounted(clearPreviews);
 
-const totalSize = computed(() => props.files.reduce((sum, f) => sum + f.size, 0))
+const totalSize = computed(() =>
+  props.files.reduce((sum, f) => sum + f.size, 0),
+);
 
-const doneCount = computed(() =>
-  (props.statuses ?? []).filter(s => s === 'success' || s === 'error').length,
-)
+const doneCount = computed(
+  () =>
+    (props.statuses ?? []).filter((s) => s === "success" || s === "error")
+      .length,
+);
 function statusOf(index: number): FileUploadStatus {
-  return props.statuses?.[index] ?? 'pending'
+  return props.statuses?.[index] ?? "pending";
 }
 </script>
 
@@ -61,7 +67,8 @@ function statusOf(index: number): FileUploadStatus {
   >
     <template #body>
       <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">
-        Review the {{ files.length }} file{{ files.length !== 1 ? 's' : '' }} below, then upload.
+        Review the {{ files.length }} file{{ files.length !== 1 ? "s" : "" }}
+        below, then upload.
       </p>
       <ul class="space-y-2 max-h-80 overflow-y-auto">
         <li
@@ -69,7 +76,9 @@ function statusOf(index: number): FileUploadStatus {
           :key="`${file.name}-${index}`"
           class="flex items-center gap-3 rounded-md border border-gray-200 dark:border-gray-800 p-2"
         >
-          <div class="w-12 h-12 flex-shrink-0 rounded overflow-hidden bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
+          <div
+            class="w-12 h-12 flex-shrink-0 rounded overflow-hidden bg-gray-100 dark:bg-gray-800 flex items-center justify-center"
+          >
             <img
               v-if="previews[index]"
               :src="previews[index]!"
@@ -77,7 +86,7 @@ function statusOf(index: number): FileUploadStatus {
               loading="lazy"
               decoding="async"
               class="w-full h-full object-cover"
-            >
+            />
             <UIcon v-else name="i-lucide-file" class="w-6 h-6 text-gray-400" />
           </div>
           <div class="min-w-0 flex-1">
@@ -122,11 +131,16 @@ function statusOf(index: number): FileUploadStatus {
             Uploading {{ doneCount }} / {{ files.length }}…
           </template>
           <template v-else>
-            {{ files.length }} file{{ files.length !== 1 ? 's' : '' }} · {{ formatBytes(totalSize) }}
+            {{ files.length }} file{{ files.length !== 1 ? "s" : "" }} ·
+            {{ formatBytes(totalSize) }}
           </template>
         </span>
         <div class="flex gap-2">
-          <UButton variant="ghost" :disabled="uploading" @click="emit('update:open', false)">
+          <UButton
+            variant="ghost"
+            :disabled="uploading"
+            @click="emit('update:open', false)"
+          >
             Cancel
           </UButton>
           <UButton
@@ -135,7 +149,7 @@ function statusOf(index: number): FileUploadStatus {
             :disabled="files.length === 0"
             @click="emit('confirm')"
           >
-            Upload {{ files.length }} file{{ files.length !== 1 ? 's' : '' }}
+            Upload {{ files.length }} file{{ files.length !== 1 ? "s" : "" }}
           </UButton>
         </div>
       </div>

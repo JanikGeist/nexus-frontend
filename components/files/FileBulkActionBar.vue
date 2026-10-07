@@ -1,44 +1,52 @@
 <script setup lang="ts">
-withDefaults(defineProps<{
-  selectedCount: number
-  fileCount: number
-  folderCount: number
-  totalCount: number
-  bulkWorking: boolean
-  showShare?: boolean
-  showMove?: boolean
-  showDelete?: boolean
-}>(), {
-  showShare: true,
-  showMove: true,
-  showDelete: true,
-})
+withDefaults(
+  defineProps<{
+    selectedCount: number;
+    fileCount: number;
+    folderCount: number;
+    totalCount: number;
+    bulkWorking: boolean;
+    showShare?: boolean;
+    showMove?: boolean;
+    showDelete?: boolean;
+  }>(),
+  {
+    showShare: true,
+    showMove: true,
+    showDelete: true,
+  },
+);
 
 const emit = defineEmits<{
-  delete: []
-  move: []
-  download: []
-  share: []
-  selectAll: []
-  clear: []
-}>()
+  delete: [];
+  move: [];
+  download: [];
+  share: [];
+  selectAll: [];
+  clear: [];
+}>();
 </script>
 
 <template>
-  <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800 rounded-lg flex-wrap">
+  <div
+    class="flex items-center gap-2 px-3 py-2 mb-4 bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800 rounded-lg flex-wrap"
+  >
     <!-- Count summary -->
-    <span class="text-sm font-medium text-primary-700 dark:text-primary-300 mr-1">
+    <span
+      class="text-sm font-medium text-primary-700 dark:text-primary-300 mr-1"
+    >
       {{ selectedCount }} selected
     </span>
     <span class="text-xs text-primary-500 dark:text-primary-400">
       <template v-if="folderCount && fileCount">
-        ({{ folderCount }} folder{{ folderCount !== 1 ? 's' : '' }}, {{ fileCount }} file{{ fileCount !== 1 ? 's' : '' }})
+        ({{ folderCount }} folder{{ folderCount !== 1 ? "s" : "" }},
+        {{ fileCount }} file{{ fileCount !== 1 ? "s" : "" }})
       </template>
       <template v-else-if="folderCount">
-        ({{ folderCount }} folder{{ folderCount !== 1 ? 's' : '' }})
+        ({{ folderCount }} folder{{ folderCount !== 1 ? "s" : "" }})
       </template>
       <template v-else-if="fileCount">
-        ({{ fileCount }} file{{ fileCount !== 1 ? 's' : '' }})
+        ({{ fileCount }} file{{ fileCount !== 1 ? "s" : "" }})
       </template>
     </span>
 

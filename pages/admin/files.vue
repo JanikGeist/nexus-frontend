@@ -1,35 +1,31 @@
 <script setup lang="ts">
 definePageMeta({
-  middleware: ['admin'],
-})
+  middleware: ["admin"],
+});
 
 interface AdminUser {
-  id: string
-  idpId: string  // Keycloak sub — kept for display/reference only
-  username: string
-  email: string
-  firstName: string | null
-  lastName: string | null
-  roles: string[]
+  id: string;
+  idpId: string; // Keycloak sub — kept for display/reference only
+  username: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  roles: string[];
 }
 
-const selectedUser = ref<AdminUser | null>(null)
+const selectedUser = ref<AdminUser | null>(null);
 
 function displayName(user: AdminUser): string {
-  const name = [user.firstName, user.lastName].filter(Boolean).join(' ')
-  return name || user.username
+  const name = [user.firstName, user.lastName].filter(Boolean).join(" ");
+  return name || user.username;
 }
 </script>
 
 <template>
   <div>
     <div class="flex items-center justify-between mb-6">
-      <h1 class="text-2xl font-bold">
-        Files — Admin
-      </h1>
-      <UButton to="/admin" variant="ghost" size="sm">
-        Back to Admin
-      </UButton>
+      <h1 class="text-2xl font-bold">Files — Admin</h1>
+      <UButton to="/admin" variant="ghost" size="sm"> Back to Admin </UButton>
     </div>
 
     <div v-if="!selectedUser">

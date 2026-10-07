@@ -10,9 +10,9 @@ type HealthStatus = 'unknown' | 'ok' | 'error'
 const healthStatuses = ref<Record<string, HealthStatus>>({})
 
 async function checkHealth(service: ServiceEntry) {
-  if (!service.health_url) return
+  if (!service.healthUrl) return
   try {
-    await $fetch(service.health_url)
+    await $fetch(service.healthUrl)
     healthStatuses.value[service.slug] = 'ok'
   }
   catch {
@@ -52,7 +52,7 @@ function cardAttrs(service: ServiceEntry) {
 
     <template v-else-if="user">
       <h1 class="text-2xl font-bold mb-1">
-        Welcome, {{ user.first_name || user.username }}.
+        Welcome, {{ user.firstName || user.username }}.
       </h1>
       <p class="text-gray-500 text-sm mb-8">
         Here are your available services.
@@ -110,7 +110,7 @@ function cardAttrs(service: ServiceEntry) {
               <div class="flex items-center justify-between">
                 <h2 class="font-medium">{{ service.label }}</h2>
                 <span
-                  v-if="service.health_url"
+                  v-if="service.healthUrl"
                   class="w-2.5 h-2.5 rounded-full flex-shrink-0"
                   :class="{
                     'bg-green-500': healthStatuses[service.slug] === 'ok',

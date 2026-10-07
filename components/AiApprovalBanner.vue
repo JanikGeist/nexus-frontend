@@ -23,7 +23,7 @@ async function refresh() {
 }
 
 watch(
-  () => user.value?.idp_id,
+  () => user.value?.idpId,
   (id) => {
     unsubscribe?.()
     unsubscribe = undefined

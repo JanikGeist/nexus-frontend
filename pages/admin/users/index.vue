@@ -6,13 +6,13 @@ definePageMeta({
 
 interface User {
   id: string
-  idp_id: string
+  idpId: string
   email: string
   username: string
-  first_name: string | null
-  last_name: string | null
+  firstName: string | null
+  lastName: string | null
   roles: string[]
-  created_at: string
+  createdAt: string
 }
 
 interface Role {
@@ -20,40 +20,98 @@ interface Role {
   name: string
 }
 
+const PAGE_SIZE = 20
+
 const toast = useToast()
+const route = useRoute()
+const router = useRouter()
 const loading = ref(true)
 const error = ref<string | null>(null)
 const users = ref<User[]>([])
+const total = ref(0)
 const availableRoles = ref<Role[]>([])
+
+// Search and page live in the query string, so they survive a reload and the back button.
+const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const page = ref(Math.max(1, Number(route.query.page) || 1))
 
 const showCreateModal = ref(false)
 const creating = ref(false)
 const createError = ref<string | null>(null)
-const createForm = ref({ username: '', email: '', password: '', first_name: '', last_name: '', age: '', roles: [] as string[] })
+const createForm = ref({ username: '', email: '', password: '', firstName: '', lastName: '', age: '', roles: [] as string[] })
 
 const deletingId = ref<string | null>(null)
 
+// Only the latest request may fill the table: an older search answering late
+// would otherwise overwrite the results of what is typed now.
+let latestRequest = 0
+
 async function fetchUsers() {
+  const request = ++latestRequest
   loading.value = true
   error.value = null
   try {
-    const [usersData, rolesData] = await Promise.all([
-      $fetch<{ users: User[] }>('/api/user/users'),
-      $fetch<{ roles: Role[] }>('/api/user/roles'),
-    ])
-    users.value = usersData.users
-    availableRoles.value = rolesData.roles
+    const data = await $fetch<{ items: User[], total: number }>('/api/user/users', {
+      query: { search: search.value.trim() || undefined, page: page.value, pageSize: PAGE_SIZE },
+    })
+    if (request !== latestRequest) return
+    const lastPage = Math.max(1, Math.ceil(data.total / PAGE_SIZE))
+    if (data.items.length === 0 && page.value > lastPage) {
+      // Past the end (the last user on the last page was deleted, or an old
+      // ?page= in the URL): go to the last page, which the page watcher loads.
+      page.value = lastPage
+      return
+    }
+    users.value = data.items
+    total.value = data.total
   }
   catch (err: unknown) {
-    error.value = apiErrorMessage(err, 'Failed to load')
+    if (request === latestRequest) error.value = apiErrorMessage(err, 'Failed to load')
   }
   finally {
-    loading.value = false
+    if (request === latestRequest) loading.value = false
   }
 }
 
+async function fetchRoles() {
+  try {
+    availableRoles.value = (await $fetch<{ items: Role[] }>('/api/user/roles')).items
+  }
+  catch (err: unknown) {
+    error.value = apiErrorMessage(err, 'Failed to load roles')
+  }
+}
+
+function syncQuery() {
+  router.replace({
+    query: {
+      ...(search.value.trim() ? { q: search.value.trim() } : {}),
+      ...(page.value > 1 ? { page: String(page.value) } : {}),
+    },
+  })
+}
+
+let debounce: ReturnType<typeof setTimeout> | undefined
+watch(search, () => {
+  clearTimeout(debounce)
+  debounce = setTimeout(() => {
+    // From a later page, resetting the page triggers the page watcher's fetch.
+    if (page.value !== 1) {
+      page.value = 1
+      return
+    }
+    syncQuery()
+    fetchUsers()
+  }, 300)
+})
+watch(page, () => {
+  syncQuery()
+  fetchUsers()
+})
+onBeforeUnmount(() => clearTimeout(debounce))
+
 function openCreateModal() {
-  createForm.value = { username: '', email: '', password: '', first_name: '', last_name: '', age: '', roles: ['ROLE_USER'] }
+  createForm.value = { username: '', email: '', password: '', firstName: '', lastName: '', age: '', roles: ['ROLE_USER'] }
   createError.value = null
   showCreateModal.value = true
 }
@@ -68,8 +126,8 @@ async function createUser() {
         username: createForm.value.username,
         email: createForm.value.email,
         password: createForm.value.password,
-        first_name: createForm.value.first_name || undefined,
-        last_name: createForm.value.last_name || undefined,
+        firstName: createForm.value.firstName || undefined,
+        lastName: createForm.value.lastName || undefined,
         age: createForm.value.age !== '' ? Number(createForm.value.age) : undefined,
         roles: createForm.value.roles,
       },
@@ -102,7 +160,10 @@ async function deleteUser(user: User) {
   }
 }
 
-onMounted(fetchUsers)
+onMounted(() => {
+  fetchUsers()
+  fetchRoles()
+})
 
 const columns = [
   { accessorKey: 'name', header: 'Name' },
@@ -124,10 +185,18 @@ const columns = [
 
     <UAlert v-if="error" color="error" :title="error" class="mb-4" />
 
+    <UInput
+      v-model="search"
+      icon="i-lucide-search"
+      placeholder="Search by name, username or email"
+      class="w-full sm:max-w-sm mb-4"
+      :maxlength="200"
+    />
+
     <UTable :data="users" :columns="columns" :loading="loading">
       <template #name-cell="{ row }">
         <div>
-          <p class="font-medium">{{ [row.original.first_name, row.original.last_name].filter(Boolean).join(' ') || row.original.username }}</p>
+          <p class="font-medium">{{ [row.original.firstName, row.original.lastName].filter(Boolean).join(' ') || row.original.username }}</p>
           <p class="text-xs text-gray-500">{{ row.original.username }}</p>
         </div>
       </template>
@@ -144,16 +213,20 @@ const columns = [
       </template>
     </UTable>
 
+    <div v-if="total > PAGE_SIZE" class="flex justify-center mt-6">
+      <UPagination v-model:page="page" :total="total" :items-per-page="PAGE_SIZE" />
+    </div>
+
     <UModal v-model:open="showCreateModal" title="New User">
       <template #body>
         <form class="space-y-4" @submit.prevent="createUser">
           <UAlert v-if="createError" color="error" :title="createError" />
           <div class="grid grid-cols-2 gap-3">
             <UFormField label="First name">
-              <UInput v-model="createForm.first_name" />
+              <UInput v-model="createForm.firstName" />
             </UFormField>
             <UFormField label="Last name">
-              <UInput v-model="createForm.last_name" />
+              <UInput v-model="createForm.lastName" />
             </UFormField>
           </div>
           <UFormField label="Username" required>

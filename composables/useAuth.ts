@@ -1,25 +1,22 @@
 export interface UserProfile {
   id: string
-  idp_id: string
+  idpId: string
   email: string
   username: string
-  first_name: string | null
-  last_name: string | null
+  firstName: string | null
+  lastName: string | null
   age: number | null
-  avatar_url: string | null
+  avatarUrl: string | null
   roles: string[]
+  createdAt: string
+  updatedAt: string
 }
 
 export interface ServiceEntry {
   slug: string
   label: string
-  health_url: string | null
+  healthUrl: string | null
   url: string | null
-}
-
-interface MeResponse {
-  user: UserProfile | null
-  services: ServiceEntry[]
 }
 
 const user = ref<UserProfile | null>(null)
@@ -37,9 +34,14 @@ export function useAuth() {
     error.value = null
 
     try {
-      const data = await $fetch<MeResponse>('/api/user/me')
-      user.value = data.user
-      services.value = data.services
+      // The profile and the dashboard cards are separate resources; both are
+      // needed for the first render, so they load side by side.
+      const [me, cards] = await Promise.all([
+        $fetch<UserProfile>('/api/user/me'),
+        $fetch<{ items: ServiceEntry[] }>('/api/user/me/services'),
+      ])
+      user.value = me
+      services.value = cards.items
     }
     catch (err: unknown) {
       const e = err as { status?: number; statusCode?: number; response?: { status?: number }; message?: string }

@@ -118,8 +118,8 @@ onUnmounted(() => disconnectStream())
         </UPopover>
         <UDropdownMenu v-if="user" :items="userMenuItems">
           <UAvatar
-            :src="user.avatar_url ? `/api/user${user.avatar_url}` : undefined"
-            :alt="[user.first_name, user.last_name].filter(Boolean).join(' ') || user.username"
+            :src="user.avatarUrl ? `/api/user${user.avatarUrl}` : undefined"
+            :alt="[user.firstName, user.lastName].filter(Boolean).join(' ') || user.username"
             size="sm"
             class="cursor-pointer"
           />

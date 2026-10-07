@@ -8,10 +8,10 @@ interface ServiceEntryFull {
   id: number
   slug: string
   label: string
-  min_role: string
-  health_url: string | null
+  minRole: string
+  healthUrl: string | null
   url: string | null
-  created_at: string
+  createdAt: string
 }
 
 const toast = useToast()
@@ -23,9 +23,9 @@ type HealthStatus = 'unknown' | 'ok' | 'error'
 const healthStatuses = ref<Record<string, HealthStatus>>({})
 
 async function checkHealth(entry: ServiceEntryFull) {
-  if (!entry.health_url) return
+  if (!entry.healthUrl) return
   try {
-    await $fetch(entry.health_url)
+    await $fetch(entry.healthUrl)
     healthStatuses.value[entry.slug] = 'ok'
   }
   catch {
@@ -37,19 +37,19 @@ const showCreateModal = ref(false)
 const editingEntry = ref<ServiceEntryFull | null>(null)
 const saving = ref(false)
 
-const form = ref({ slug: '', label: '', min_role: 'ROLE_USER', health_url: '', url: '' })
+const form = ref({ slug: '', label: '', minRole: 'ROLE_USER', healthUrl: '', url: '' })
 
 function resetForm() {
-  form.value = { slug: '', label: '', min_role: 'ROLE_USER', health_url: '', url: '' }
+  form.value = { slug: '', label: '', minRole: 'ROLE_USER', healthUrl: '', url: '' }
 }
 
 async function fetchEntries() {
   loading.value = true
   error.value = null
   try {
-    const data = await $fetch<{ service_entries: ServiceEntryFull[] }>('/api/user/service-entries')
-    entries.value = data.service_entries
-    data.service_entries.forEach(checkHealth)
+    const data = await $fetch<{ items: ServiceEntryFull[] }>('/api/user/service-entries')
+    entries.value = data.items
+    data.items.forEach(checkHealth)
   }
   catch (err: unknown) {
     error.value = apiErrorMessage(err, 'Failed to load service entries')
@@ -66,7 +66,7 @@ function openCreate() {
 }
 
 function openEdit(entry: ServiceEntryFull) {
-  form.value = { slug: entry.slug, label: entry.label, min_role: entry.min_role, health_url: entry.health_url ?? '', url: entry.url ?? '' }
+  form.value = { slug: entry.slug, label: entry.label, minRole: entry.minRole, healthUrl: entry.healthUrl ?? '', url: entry.url ?? '' }
   editingEntry.value = entry
   showCreateModal.value = true
 }
@@ -77,13 +77,13 @@ async function saveEntry() {
     const body = {
       slug: form.value.slug,
       label: form.value.label,
-      min_role: form.value.min_role,
-      health_url: form.value.health_url || null,
+      minRole: form.value.minRole,
+      healthUrl: form.value.healthUrl || null,
       url: form.value.url || null,
     }
     if (editingEntry.value) {
       await $fetch(`/api/user/service-entries/${editingEntry.value.id}`, {
-        method: 'PUT',
+        method: 'PATCH',
         body,
       })
       toast.add({ title: 'Service entry updated', color: 'success' })
@@ -121,8 +121,8 @@ async function deleteEntry(entry: ServiceEntryFull) {
 const columns = [
   { accessorKey: 'slug', header: 'Slug' },
   { accessorKey: 'label', header: 'Label' },
-  { accessorKey: 'min_role', header: 'Min Role' },
-  { accessorKey: 'health_url', header: 'Health URL' },
+  { accessorKey: 'minRole', header: 'Min Role' },
+  { accessorKey: 'healthUrl', header: 'Health URL' },
   { accessorKey: 'url', header: 'URL' },
   { id: 'actions', header: '' },
 ]
@@ -149,13 +149,13 @@ onMounted(fetchEntries)
     <UAlert v-if="error" color="error" :title="error" class="mb-4" />
 
     <UTable :data="entries" :columns="columns" :loading="loading">
-      <template #min_role-cell="{ row }">
+      <template #minRole-cell="{ row }">
         <UBadge size="sm" variant="subtle">
-          {{ row.original.min_role }}
+          {{ row.original.minRole }}
         </UBadge>
       </template>
-      <template #health_url-cell="{ row }">
-        <div v-if="row.original.health_url" class="flex items-center gap-2">
+      <template #healthUrl-cell="{ row }">
+        <div v-if="row.original.healthUrl" class="flex items-center gap-2">
           <span
             class="w-2.5 h-2.5 rounded-full flex-shrink-0"
             :class="{
@@ -165,7 +165,7 @@ onMounted(fetchEntries)
             }"
             :title="healthStatuses[row.original.slug] === 'ok' ? 'Online' : healthStatuses[row.original.slug] === 'error' ? 'Offline' : 'Checking…'"
           />
-          <code class="text-xs text-gray-500">{{ row.original.health_url }}</code>
+          <code class="text-xs text-gray-500">{{ row.original.healthUrl }}</code>
         </div>
         <span v-else class="text-xs text-gray-400">—</span>
       </template>
@@ -203,10 +203,10 @@ onMounted(fetchEntries)
               <UInput v-model="form.label" required placeholder="My Service" />
             </UFormField>
             <UFormField label="Minimum Role">
-              <UInput v-model="form.min_role" required placeholder="ROLE_USER" />
+              <UInput v-model="form.minRole" required placeholder="ROLE_USER" />
             </UFormField>
             <UFormField label="Health URL" hint="Optional — public path to the /health endpoint">
-              <UInput v-model="form.health_url" placeholder="/api/svc-a/health" />
+              <UInput v-model="form.healthUrl" placeholder="/api/svc-a/health" />
             </UFormField>
             <UFormField label="URL" hint="Optional — direct link shown on the dashboard card">
               <UInput v-model="form.url" placeholder="https://ha.nexusofconstructs.de" />

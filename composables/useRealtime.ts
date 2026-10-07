@@ -69,7 +69,7 @@ const lost = ref(false)
 export function useRealtime() {
   const { user } = useAuth()
 
-  const isSelf = (userId: string | null) => !!userId && userId === user.value?.idp_id
+  const isSelf = (userId: string | null) => !!userId && userId === user.value?.idpId
 
   function stopHeartbeat() {
     if (heartbeat) clearInterval(heartbeat)

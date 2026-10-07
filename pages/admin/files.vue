@@ -5,18 +5,18 @@ definePageMeta({
 
 interface AdminUser {
   id: string
-  idp_id: string  // Keycloak sub — kept for display/reference only
+  idpId: string  // Keycloak sub — kept for display/reference only
   username: string
   email: string
-  first_name: string | null
-  last_name: string | null
+  firstName: string | null
+  lastName: string | null
   roles: string[]
 }
 
 const selectedUser = ref<AdminUser | null>(null)
 
 function displayName(user: AdminUser): string {
-  const name = [user.first_name, user.last_name].filter(Boolean).join(' ')
+  const name = [user.firstName, user.lastName].filter(Boolean).join(' ')
   return name || user.username
 }
 </script>

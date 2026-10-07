@@ -55,8 +55,8 @@ const form = ref({
 const channelOptions = ['email', 'discord', 'browser']
 
 onMounted(async () => {
-  const rolesData = await $fetch<{ roles: Role[] }>('/api/user/roles')
-  roles.value = rolesData.roles
+  const rolesData = await $fetch<{ items: Role[] }>('/api/user/roles')
+  roles.value = rolesData.items
 })
 
 watch(() => form.value.recipientType, () => {
@@ -73,11 +73,11 @@ watch(userSearch, (q) => {
   searchTimer = setTimeout(async () => {
     searchAbort = new AbortController()
     try {
-      const data = await $fetch<{ users: User[] }>('/api/user/users', {
-        query: { search: q.trim(), limit: 20 },
+      const data = await $fetch<{ items: User[] }>('/api/user/users', {
+        query: { search: q.trim(), pageSize: 20 },
         signal: searchAbort.signal,
       })
-      searchResults.value = data.users
+      searchResults.value = data.items
     }
     catch { /* aborted or failed — leave results as-is */ }
   }, 300)

@@ -77,7 +77,7 @@ export function provideConnectedAiState(): ConnectedAiState {
     }, 15_000)
   })
   watch(
-    () => user.value?.idp_id,
+    () => user.value?.idpId,
     (id) => {
       unsubscribe?.()
       unsubscribe = id

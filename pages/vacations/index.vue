@@ -55,7 +55,7 @@ async function submitCreate() {
 }
 
 function isOwner(trip: Trip): boolean {
-  return trip.createdBy === user.value?.idp_id
+  return trip.createdBy === user.value?.idpId
 }
 </script>
 

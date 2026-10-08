@@ -224,6 +224,11 @@ async function reloadMembers() {
   }
 }
 
+// Set once this room is closed to us. Deleting a trip first revokes its shares,
+// then closes the room, so both "revoked" and "room.deleted" arrive; only the
+// first one gets a toast.
+let closed = false;
+
 function onEvent(event: RealtimeEvent) {
   switch (event.type) {
     case "message.created":
@@ -253,6 +258,8 @@ function onEvent(event: RealtimeEvent) {
       void catchUp();
       break;
     case "revoked":
+      if (closed) break;
+      closed = true;
       toast.add({
         title: "You no longer have access to this conversation",
         color: "warning",
@@ -262,6 +269,8 @@ function onEvent(event: RealtimeEvent) {
     // The trip (or whatever else this room hangs off) was deleted. Same
     // outcome as a revocation: there is nothing left to show.
     case "room.deleted":
+      if (closed) break;
+      closed = true;
       toast.add({ title: "This conversation is gone", color: "warning" });
       emit("revoked");
       break;
@@ -406,6 +415,7 @@ let unsubscribe: (() => void) | null = null;
 // point it at a different room.
 watch(topic, (next, previous) => {
   if (next === previous) return;
+  closed = false;
   unsubscribe?.();
   unsubscribe = subscribe(next, onEvent);
   void load();

@@ -365,10 +365,15 @@ export function useFileBrowser(config: FileBrowserConfig) {
   }
 
   // Streams the folder's contents as a zip. The endpoint is cookie-authed and
-  // sets Content-Disposition: attachment, so a plain navigation downloads it —
-  // no blob round-trip (the zip is never held in memory).
+  // sets Content-Disposition: attachment, so following a link downloads it —
+  // no blob round-trip (the zip is never held in memory). A same-tab link with
+  // `download` rather than window.open: no popup blocker, and a failed request
+  // shows as a failed download instead of a tab full of error JSON.
   function downloadFolderZip(folder: Folder) {
-    window.open(urls.folderZip(folder.id), '_blank')
+    const link = document.createElement("a");
+    link.href = urls.folderZip(folder.id);
+    link.download = `${folder.name}.zip`;
+    link.click();
   }
 
   // Thumbnails are cookie-authed same-origin URLs, so <img> can load them

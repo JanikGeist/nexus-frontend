@@ -99,6 +99,12 @@ export interface Trip {
   anonymousVoting: boolean;
   status: TripStatus;
   lockedProposalId: string | null;
+  /**
+   * The nexus-realtime room for this trip's chat, or null if it has not been
+   * opened yet — a trip predating the feature, or one created while
+   * nexus-realtime was down. `ensureTripChat` opens it on demand.
+   */
+  chatRoomId: string | null;
   createdAt: string;
   updatedAt: string;
   /**
@@ -327,6 +333,17 @@ export function useVacations() {
 
   // ── Access ──────────────────────────────────────────────────────────────────
   // Reads the nexus-sharing roster; inviting is createShare() from useSharing.
+  /**
+   * The trip's chat room id, opening the room if it does not exist yet.
+   *
+   * Idempotent, and always owned to the trip's creator rather than the caller,
+   * so any member may heal a trip whose room was never opened.
+   */
+  const ensureTripChat = (tripId: string) =>
+    $fetch<{ chatRoomId: string | null }>(`/api/vacations/${tripId}/chat`, {
+      method: "POST",
+    });
+
   const listAccess = (tripId: string) =>
     $fetch<TripMember[]>(`/api/vacations/${tripId}/access`);
   const revokeAccess = (tripId: string, shareId: string) =>
@@ -354,6 +371,7 @@ export function useVacations() {
     listComments,
     addComment,
     deleteComment,
+    ensureTripChat,
     listAccess,
     revokeAccess,
   };

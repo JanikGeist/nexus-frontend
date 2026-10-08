@@ -16,12 +16,14 @@ const props = withDefaults(
     canMove?: boolean;
     canDelete?: boolean;
     showShare?: boolean;
+    canDownloadFolder?: boolean;
   }>(),
   {
     canRename: true,
     canMove: true,
     canDelete: true,
     showShare: true,
+    canDownloadFolder: true,
   },
 );
 
@@ -30,6 +32,7 @@ const emit = defineEmits<{
   deleteFolder: [folder: Folder];
   deleteFile: [file: FileItem];
   download: [file: FileItem];
+  downloadFolder: [folder: Folder];
   renameFile: [file: FileItem, newName: string];
   renameFolder: [folder: Folder, newName: string];
   moveFile: [file: FileItem];
@@ -95,7 +98,9 @@ const mediaFiles = computed(() =>
           :can-move-up="canMoveUp"
           :selected="selectedIds.includes(folder.id)"
           :thumbnail-url-fetcher="thumbnailUrlFetcher"
+          :can-download-folder="canDownloadFolder"
           @enter="emit('enterFolder', folder)"
+          @download="emit('downloadFolder', folder)"
           @delete="emit('deleteFolder', folder)"
           @rename="emit('renameFolder', folder, $event)"
           @move="emit('moveFolder', folder)"
@@ -158,7 +163,9 @@ const mediaFiles = computed(() =>
           :can-move-up="canMoveUp"
           :selected="selectedIds.includes(folder.id)"
           :thumbnail-url-fetcher="thumbnailUrlFetcher"
+          :can-download-folder="canDownloadFolder"
           @enter="emit('enterFolder', folder)"
+          @download="emit('downloadFolder', folder)"
           @delete="emit('deleteFolder', folder)"
           @rename="emit('renameFolder', folder, $event)"
           @move="emit('moveFolder', folder)"

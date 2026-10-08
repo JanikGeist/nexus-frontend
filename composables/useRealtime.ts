@@ -336,6 +336,7 @@ const HUB_EVENTS = [
   "message.read",
   "room.renamed",
   "room.members.changed",
+  "room.deleted",
   "approval.created",
   "approval.decided",
   "approval.used",

@@ -9,6 +9,8 @@ import {
   tripStatusBadge,
 } from "~/composables/useVacations";
 import { useTripLive, presenceLabel } from "~/composables/useTripLive";
+import { roomTopic, useChat } from "~/composables/useChat";
+import { useRealtime } from "~/composables/useRealtime";
 
 // The map is the whole point of this page, so it uses the full screen width
 // instead of the prose-width container every other page sits in.
@@ -29,6 +31,7 @@ const {
   cancelRunoff,
   castRunoffVote,
   removeRunoffVote,
+  ensureTripChat,
 } = useVacations();
 
 const tripId = computed(() => route.params.id as string);
@@ -52,6 +55,7 @@ const lockOpen = ref(false);
 const runoffOpen = ref(false);
 const commentsOpen = ref(false);
 const commentProposal = ref<Proposal | null>(null);
+const chatOpen = ref(false);
 
 async function load() {
   try {
@@ -115,6 +119,82 @@ const {
     router.push("/vacations");
   },
 });
+
+// ── Chat ──────────────────────────────────────────────────────────────────────
+
+// The trip's chat lives in nexus-realtime as a room linked to this trip, so its
+// members are the trip's members with nothing to keep in sync. It rides the
+// shared realtime hub rather than the trip's own live channel above — two
+// different streams, and merging them is the follow-up that retires src/live/.
+
+const chatRoomId = computed(() => trip.value?.chatRoomId ?? null);
+const chatUnread = ref(0);
+const chatOpening = ref(false);
+
+const { subscribe: subscribeHub } = useRealtime();
+const { fetchRoom } = useChat();
+
+/**
+ * Opens the drawer, opening the room first if this trip has never had one.
+ *
+ * Heals a trip created while nexus-realtime was down, or one the backfill
+ * missed. The call is idempotent, so there is no harm in it racing.
+ */
+async function openChat() {
+  if (!trip.value) return;
+
+  if (!chatRoomId.value) {
+    chatOpening.value = true;
+    try {
+      const { chatRoomId: id } = await ensureTripChat(tripId.value);
+      if (!id) throw new Error("No chat room");
+      trip.value = { ...trip.value, chatRoomId: id };
+    } catch (err: unknown) {
+      toast.add({
+        title: "Could not open the chat",
+        description: apiErrorMessage(err),
+        color: "error",
+      });
+      return;
+    } finally {
+      chatOpening.value = false;
+    }
+  }
+
+  chatUnread.value = 0;
+  chatOpen.value = true;
+}
+
+// Seed the badge from the server, then keep it live. The count is only ever
+// zeroed by opening the drawer — the panel marks messages read itself.
+let unsubscribeChat: (() => void) | null = null;
+
+watch(
+  chatRoomId,
+  async (id) => {
+    unsubscribeChat?.();
+    unsubscribeChat = null;
+    chatUnread.value = 0;
+    if (!id) return;
+
+    // A module-level singleton connection, so this adds a subscription rather
+    // than a second EventSource, and self-echoes are already dropped for us.
+    unsubscribeChat = subscribeHub(roomTopic(id), (event) => {
+      if (event.type === "message.created" && !chatOpen.value)
+        chatUnread.value += 1;
+    });
+
+    try {
+      const room = await fetchRoom(id);
+      if (!chatOpen.value) chatUnread.value = room.unread;
+    } catch {
+      // A missing badge is a worse header, not a broken page.
+    }
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => unsubscribeChat?.());
 
 // Any member may ping, read-only ones included — it points at a spot rather
 // than changing anything. Withheld once the live channel has given up, when a
@@ -453,6 +533,18 @@ const ownerMenu = computed(() => [
             :connected="connected"
             :lost="lost"
           />
+          <UChip :show="chatUnread > 0" :text="chatUnread" size="lg">
+            <UButton
+              icon="i-lucide-message-circle"
+              variant="ghost"
+              color="neutral"
+              size="sm"
+              :loading="chatOpening"
+              @click="openChat"
+            >
+              Chat
+            </UButton>
+          </UChip>
           <UButton
             icon="i-lucide-users"
             variant="ghost"
@@ -661,6 +753,12 @@ const ownerMenu = computed(() => [
         :trip-id="trip.id"
         :proposals="trip.proposals"
         @started="load"
+      />
+      <VacationsTripChatDrawer
+        v-if="chatRoomId"
+        v-model:open="chatOpen"
+        :room-id="chatRoomId"
+        :trip-name="trip.name"
       />
       <VacationsCommentThread
         v-model:open="commentsOpen"

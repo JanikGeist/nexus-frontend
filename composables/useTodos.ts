@@ -118,7 +118,7 @@ export function useTodos() {
 
   // ── Todos ─────────────────────────────────────────────────────────────────
   const fetchTodos = (query: TodoQuery = {}) =>
-    $fetch<Todo[]>("/api/todos", { query });
+    fetchAllPages<Todo>("/api/todos", { ...query });
   const getTodo = (id: string) => $fetch<Todo>(`/api/todos/${id}`);
   const createTodo = (dto: CreateTodoDto) =>
     $fetch<Todo>("/api/todos", { method: "POST", body: dto });
@@ -132,7 +132,8 @@ export function useTodos() {
     $fetch<Todo>(`/api/todos/${id}/uncomplete`, { method: "POST" });
 
   // ── Recurring templates ─────────────────────────────────────────────────────
-  const fetchRecurring = () => $fetch<RecurringTodo[]>("/api/todos/recurring");
+  const fetchRecurring = () =>
+    fetchAllPages<RecurringTodo>("/api/todos/recurring");
   const createRecurring = (dto: CreateRecurringDto) =>
     $fetch<RecurringTodo>("/api/todos/recurring", {
       method: "POST",
@@ -151,7 +152,7 @@ export function useTodos() {
 
   // ── Labels ────────────────────────────────────────────────────────────────
   async function fetchLabels(): Promise<Label[]> {
-    labels.value = await $fetch<Label[]>("/api/todos/labels");
+    labels.value = await fetchAllPages<Label>("/api/todos/labels");
     return labels.value;
   }
   async function ensureLabels(): Promise<void> {

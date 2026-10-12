@@ -49,7 +49,7 @@ export function roomTopic(roomId: string): string {
 }
 
 export function useChat() {
-  const fetchRooms = () => $fetch<Room[]>("/api/chat/rooms");
+  const fetchRooms = () => fetchAllPages<Room>("/api/chat/rooms");
   const fetchRoom = (id: string) => $fetch<Room>(`/api/chat/rooms/${id}`);
 
   const createGroup = (title: string) =>

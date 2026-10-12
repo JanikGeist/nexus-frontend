@@ -224,7 +224,7 @@ export interface CreateProposalDto {
 
 export function useVacations() {
   // ── Trips ───────────────────────────────────────────────────────────────────
-  const fetchTrips = () => $fetch<Trip[]>("/api/vacations");
+  const fetchTrips = () => fetchAllPages<Trip>("/api/vacations");
   // originOverride is session-only (see useOriginOverride) — it's never
   // written to the trip, just passed through on this one request.
   const getTrip = (id: string, originOverride?: string) =>

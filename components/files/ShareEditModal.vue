@@ -162,7 +162,7 @@ const notifyActive = computed(
   <UModal
     :open="open"
     :title="share ? `Share with ${share.granteeUsername}` : ''"
-    :ui="{ width: 'sm:max-w-md' }"
+    :ui="{ content: 'sm:max-w-md' }"
     @update:open="emit('update:open', $event)"
   >
     <template #body>
@@ -321,7 +321,9 @@ const notifyActive = computed(
                   }}</span>
                   <UCheckbox
                     :model-value="local.notifyChannels.includes(ch.channel)"
-                    @update:model-value="toggleChannel(ch.channel, $event)"
+                    @update:model-value="
+                      toggleChannel(ch.channel, $event === true)
+                    "
                   />
                 </div>
                 <div

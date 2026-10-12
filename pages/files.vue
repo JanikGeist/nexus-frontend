@@ -961,7 +961,7 @@ function isExpired(expiresAt: string | null): boolean {
                         ? 'i-lucide-check'
                         : 'i-lucide-copy'
                     "
-                    :color="copiedLinkId === link.id ? 'success' : 'default'"
+                    :color="copiedLinkId === link.id ? 'success' : 'neutral'"
                     @click="copyLink(link)"
                   />
                   <UButton

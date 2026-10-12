@@ -216,6 +216,11 @@ function downloadQrPng() {
   img.src = svgUrl;
 }
 
+async function copyUrl(url: string) {
+  await navigator.clipboard.writeText(url);
+  toast.add({ title: "Link copied", color: "success" });
+}
+
 function nativeShare(url: string) {
   navigator
     .share({
@@ -267,7 +272,7 @@ watch(
   <UModal
     :open="open"
     :title="`Share '${resourceName}'`"
-    :ui="{ width: 'sm:max-w-lg' }"
+    :ui="{ content: 'sm:max-w-lg' }"
     @update:open="emit('update:open', $event)"
   >
     <template #body>
@@ -618,7 +623,7 @@ watch(
             variant="ghost"
             icon="i-lucide-copy"
             aria-label="Copy link"
-            @click="() => navigator.clipboard.writeText(generatedUrl!)"
+            @click="copyUrl(generatedUrl!)"
           />
         </div>
 

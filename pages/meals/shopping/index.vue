@@ -275,8 +275,8 @@ async function confirmClear() {
 </script>
 
 <template>
-  <!-- One centered column: toolbar, list and empty state. -->
   <div class="max-w-2xl mx-auto">
+    <!-- One centered column: toolbar, list and empty state. -->
     <!-- An empty list carries its own buttons in the empty state. -->
     <div v-if="lines.length > 0" class="flex items-center gap-2 mb-4">
       <UButton icon="i-lucide-plus" size="sm" data-add-item @click="openAdd">

@@ -3,7 +3,7 @@ import VueApexCharts from "vue3-apexcharts";
 import type { ApexOptions } from "apexcharts";
 
 defineProps<{
-  type?: string;
+  type?: NonNullable<ApexOptions["chart"]>["type"];
   height?: number | string;
   options: ApexOptions;
   series: unknown[];

@@ -32,7 +32,7 @@ watch(
   <UModal
     :open="open"
     :title="title"
-    :ui="{ width: 'sm:max-w-lg' }"
+    :ui="{ content: 'sm:max-w-lg' }"
     @update:open="emit('update:open', $event)"
   >
     <template #body>

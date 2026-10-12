@@ -116,7 +116,10 @@ async function save() {
           ...common,
           active: active.value,
         })
-      : await createRecurring(common);
+      : await createRecurring({
+          ...common,
+          description: common.description ?? undefined,
+        });
     emit("saved", result);
     emit("update:open", false);
     toast.add({

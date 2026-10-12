@@ -11,14 +11,11 @@ const emit = defineEmits<{
   "update:modelValue": [value: string];
 }>();
 
-// Preset swatches for the colour picker. `null` resets to the default text colour.
+// Preset swatches for the colour picker. `null` resets to the default text
+// colour. Only MESSAGE_COLORS survive sanitizing, so there is no free picker.
 const colors: { label: string; value: string | null }[] = [
   { label: "Default", value: null },
-  { label: "Red", value: "#ef4444" },
-  { label: "Amber", value: "#f59e0b" },
-  { label: "Green", value: "#10b981" },
-  { label: "Blue", value: "#3b82f6" },
-  { label: "Purple", value: "#8b5cf6" },
+  ...MESSAGE_COLORS.map((c) => ({ label: c.label, value: c.hex })),
 ];
 
 const editor = useEditor({

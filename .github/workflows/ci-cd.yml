@@ -15,10 +15,14 @@ concurrency:
 
 jobs:
   ci:
-    uses: JanikGeist/nexus-packages/.github/workflows/frontend.yml@9c4574670e15ba701aef9dc6bb31689bf09fbe21 # v0.11.0
+    uses: JanikGeist/nexus-packages/.github/workflows/frontend.yml@233c9f311e031b25bc9fb155d7ed44c9bf61152d # v0.16.0
     permissions:
       contents: read
       packages: read
+    with:
+      node-version: "22"
+      typecheck: true
+      audit-blocking: true
 
   secret-scan:
     uses: JanikGeist/nexus-packages/.github/workflows/secret-scan.yml@9c4574670e15ba701aef9dc6bb31689bf09fbe21 # v0.11.0

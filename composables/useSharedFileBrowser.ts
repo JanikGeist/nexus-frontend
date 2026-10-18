@@ -98,12 +98,12 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
 
   async function sharedFetch<T>(url: string): Promise<T> {
     try {
-      return await $fetch<T>(url, {
+      return await $fetch<T, string>(url, {
         headers: { "X-Share-Access-Token": currentToken },
       });
     } catch (err: unknown) {
       if (isUnauthorized(err) && (await refreshToken())) {
-        return $fetch<T>(url, {
+        return $fetch<T, string>(url, {
           headers: { "X-Share-Access-Token": currentToken },
         });
       }

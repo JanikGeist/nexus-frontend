@@ -1,4 +1,4 @@
-FROM node:20-alpine AS dev
+FROM node:22-alpine AS dev
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 # The GitHub Packages token (for @janikgeist/*) is a BuildKit secret, so it never lands in a layer.
@@ -8,7 +8,7 @@ ENV NUXT_PORT=3000
 EXPOSE 3000
 CMD ["npm", "run", "dev"]
 
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN --mount=type=secret,id=npm_token NODE_AUTH_TOKEN="$(cat /run/secrets/npm_token)" npm ci
@@ -16,7 +16,7 @@ COPY . .
 ENV NODE_OPTIONS=--max-old-space-size=4096
 RUN npm run build
 
-FROM node:20-alpine AS final
+FROM node:22-alpine AS final
 # tini is PID 1: it forwards SIGTERM to node and reaps child processes.
 RUN apk add --no-cache tini
 ENV NODE_ENV=production

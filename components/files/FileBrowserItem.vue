@@ -355,7 +355,7 @@ function handleThumbnailClick(e: MouseEvent) {
       v-if="view === 'grid'"
       class="absolute top-1.5 left-1.5 z-10 transition-opacity"
       :class="selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'"
-      @click.stop="emit('toggleSelect')"
+      @click.stop="emit('toggleSelect', item.id)"
     >
       <input
         type="checkbox"
@@ -369,7 +369,7 @@ function handleThumbnailClick(e: MouseEvent) {
       v-if="view === 'list'"
       class="flex-shrink-0 flex items-center transition-opacity"
       :class="selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'"
-      @click.stop="emit('toggleSelect')"
+      @click.stop="emit('toggleSelect', item.id)"
     >
       <input
         type="checkbox"

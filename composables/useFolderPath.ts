@@ -21,7 +21,7 @@ export async function ensureFolderPath(segments: string[]): Promise<string> {
   let currentId: string | null = null;
 
   for (const name of segments) {
-    const page =
+    const page: FolderPage =
       currentId === null
         ? await $fetch<FolderPage>("/api/files/folders/root")
         : await $fetch<FolderPage>(`/api/files/folders/${currentId}/children`);

@@ -26,3 +26,6 @@ Thumbs.db
 
 # Local .env backups (contain real secrets — never commit)
 .env.bak.*
+
+# Release state on the VPS (nexus-infra scripts/release.sh)
+.release/

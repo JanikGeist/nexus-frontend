@@ -6,7 +6,10 @@ import "@scalar/api-reference/style.css";
 // /api/<service>/openapi.json (behind the same oauth2-proxy gate). Listing them
 // as sources gives Scalar a built-in document switcher. New endpoints/payloads
 // appear automatically — the specs are generated from the live route table.
+// withDefaultFonts off: Scalar would load Inter from fonts.scalar.com, which
+// the CSP doesn't allow (TKT-127); it falls back to the system font.
 const configuration = {
+  withDefaultFonts: false,
   sources: [
     {
       title: "Files",

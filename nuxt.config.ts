@@ -1,8 +1,21 @@
+// The only hosts outside the platform the browser may talk to: the trip map's
+// vector tiles and its satellite imagery (see runtimeConfig below). A provider
+// swapped via NUXT_PUBLIC_MAP_* needs its origin added here too.
+const MAP_TILE_HOSTS = [
+  "https://tiles.openfreemap.org",
+  "https://server.arcgisonline.com",
+];
+
+// `nuxt dev` serves Vite's modules and HMR socket from localhost:3000
+// (vite.server.origin below), not through Traefik.
+const DEV = process.env.NODE_ENV !== "production";
+const DEV_SERVER = DEV ? ["http://localhost:3000", "ws://localhost:3000"] : [];
+
 export default defineNuxtConfig({
   compatibilityDate: "2025-05-10",
   devtools: { enabled: true },
 
-  modules: ["@nuxt/ui", "@nuxt/eslint"],
+  modules: ["@nuxt/ui", "@nuxt/eslint", "nuxt-security"],
 
   css: ["~/assets/css/main.css"],
 
@@ -33,21 +46,83 @@ export default defineNuxtConfig({
     },
   },
 
-  // The Connected AI pages (approvals especially) must never be framed by
-  // another site: a hidden frame could trick a click on Approve.
-  routeRules: {
-    "/ai": {
-      headers: {
-        "X-Frame-Options": "DENY",
-        "Content-Security-Policy": "frame-ancestors 'none'",
+  // Content-Security-Policy with a fresh nonce per SSR response (TKT-127).
+  // Only the CSP comes from here: HSTS, nosniff, Referrer-Policy,
+  // Permissions-Policy and X-Frame-Options are set for every route by
+  // Traefik's security-headers middleware (nexus-infra), so nuxt-security's
+  // own copies and its other features stay off.
+  //
+  // frame-ancestors 'none' on every page replaces the old /ai routeRules: a
+  // hidden frame could trick a click on Approve, and route rules matched the
+  // path case-sensitively while vue-router doesn't (/AI/approvals/x).
+  //
+  // Rollback without a rebuild: NUXT_SECURITY_CONTENT_SECURITY_POLICY_REPORT_ONLY=true
+  // sends the same policy as Content-Security-Policy-Report-Only.
+  security: {
+    // `nuxt dev` serves unbundled modules (MapLibre's worker imports them, and
+    // a worker's imports carry no nonce) and fetches missing icons from
+    // Iconify in the browser, so dev only reports; prod builds enforce.
+    contentSecurityPolicyReportOnly: DEV,
+    nonce: true,
+    sri: true,
+    headers: {
+      contentSecurityPolicy: {
+        "default-src": ["'self'"],
+        "base-uri": ["'none'"],
+        "object-src": ["'none'"],
+        "form-action": ["'self'"],
+        "frame-ancestors": ["'none'"],
+        // Only same-origin frames: the admin Service Logs page embeds /grafana.
+        "frame-src": ["'self'"],
+        // The nonce marks Nuxt's own inline and entry scripts; 'strict-dynamic'
+        // lets them load the rest of the bundle. 'self', https: and
+        // 'unsafe-inline' are ignored by browsers that understand nonces and
+        // only matter as a fallback for ones that don't.
+        "script-src": [
+          "'self'",
+          "https:",
+          "'unsafe-inline'",
+          "'strict-dynamic'",
+          "'nonce-{{nonce}}'",
+        ],
+        "script-src-attr": ["'none'"],
+        // Vue, Nuxt UI, TipTap and MapLibre set inline styles all over.
+        "style-src": ["'self'", "'unsafe-inline'"],
+        "img-src": ["'self'", "data:", "blob:", ...MAP_TILE_HOSTS],
+        "font-src": ["'self'", "data:"],
+        "media-src": ["'self'", "blob:"],
+        // Same origin only, so a service entry's health URL has to be a
+        // same-origin path (e.g. /api/ha/health); MapLibre fetches tiles,
+        // sprites and glyphs.
+        "connect-src": ["'self'", ...MAP_TILE_HOSTS, ...DEV_SERVER],
+        // MapLibre parses vector tiles in a worker it creates from a blob.
+        "worker-src": ["'self'", "blob:"],
+        "manifest-src": ["'self'"],
+        "upgrade-insecure-requests": false,
       },
+      crossOriginEmbedderPolicy: false,
+      crossOriginOpenerPolicy: false,
+      crossOriginResourcePolicy: false,
+      originAgentCluster: false,
+      referrerPolicy: false,
+      strictTransportSecurity: false,
+      xContentTypeOptions: false,
+      xDNSPrefetchControl: false,
+      xDownloadOptions: false,
+      xFrameOptions: false,
+      xPermittedCrossDomainPolicies: false,
+      xXSSProtection: false,
+      permissionsPolicy: false,
     },
-    "/ai/**": {
-      headers: {
-        "X-Frame-Options": "DENY",
-        "Content-Security-Policy": "frame-ancestors 'none'",
-      },
-    },
+    requestSizeLimiter: false,
+    rateLimiter: false,
+    xssValidator: false,
+    corsHandler: false,
+    allowedMethodsRestricter: false,
+    hidePoweredBy: false,
+    basicAuth: false,
+    csrf: false,
+    removeLoggers: false,
   },
 
   devServer: {

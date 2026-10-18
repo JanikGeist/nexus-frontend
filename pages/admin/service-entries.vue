@@ -235,7 +235,7 @@ onMounted(fetchEntries);
             </UFormField>
             <UFormField
               label="Health URL"
-              hint="Optional — public path to the /health endpoint"
+              hint="Optional — same-origin path to the /health endpoint (the browser may not call other hosts)"
             >
               <UInput
                 v-model="form.healthUrl"

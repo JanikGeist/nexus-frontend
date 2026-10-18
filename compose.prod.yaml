@@ -12,6 +12,9 @@ services:
       # default http://login.nexus.localhost and login redirects break.
       - NUXT_PUBLIC_AUTH_BASE_URL=${NUXT_PUBLIC_AUTH_BASE_URL:?set to the OAuth2 Proxy login URL, e.g. https://login.nexusofconstructs.de}
     volumes: !reset []
+    # Only Traefik reaches the frontend (over nexus-edge); the dev port
+    # mapping from compose.yaml must not publish it on the VPS (TKT-127).
+    ports: !reset []
     # Runs as the image's non-root user with no capabilities and a read-only
     # root filesystem; /tmp is the only writable path.
     cap_drop: [ALL]

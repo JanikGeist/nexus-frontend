@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-10-18
+
 ### Added
 
 - Published under the Apache License 2.0, with NOTICE, SECURITY.md, CONTRIBUTING.md, a README and this changelog
@@ -395,7 +397,8 @@ No user-facing changes recorded.
 
 - Switch to tag-triggered deploy with health check and concurrency guard
 
-[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.7.0...v1.8.0

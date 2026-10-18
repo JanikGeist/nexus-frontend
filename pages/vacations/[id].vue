@@ -718,6 +718,8 @@ const ownerMenu = computed(() => [
               @remove="removeProposal(proposal)"
             />
           </div>
+
+          <VacationsDataCredit v-if="trip.proposals.length > 0" />
         </div>
       </div>
 

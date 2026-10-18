@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Client-only: maplibre-gl touches `window` at import time, so an SSR pass
 // crashes. The .client suffix keeps it out of the server bundle entirely —
-// same convention as AppChart.client.vue / RichTextEditor.client.vue.
+// same convention as RichTextEditor.client.vue.
 //
 // COORDINATE ORDER: MapLibre is [lng, lat] everywhere; our API is { lat, lng }.
 // Every crossing between the two is swapped explicitly below.

@@ -55,15 +55,6 @@ export default defineNuxtConfig({
     host: "0.0.0.0",
   },
 
-  nitro: {
-    // apexcharts and its Vue wrapper are client-only. vite.ssr.external only covers
-    // the Vite SSR transform — Nitro's rollup pass runs after and inlines them anyway,
-    // exhausting the heap. This prevents Nitro from bundling them at all.
-    externals: {
-      external: ["apexcharts", "vue3-apexcharts"],
-    },
-  },
-
   vite: {
     // maplibre-gl parses vector tiles in a Web Worker. Vite's dependency
     // pre-bundling rewrites that worker to a `.cache/vite/deps/...` URL which
@@ -78,9 +69,6 @@ export default defineNuxtConfig({
     // bypassing Traefik which rejects %2F in URLs (removed in Traefik v3).
     server: {
       origin: "http://localhost:3000",
-    },
-    ssr: {
-      external: ["apexcharts", "vue3-apexcharts"],
     },
   },
 });

@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Chrome no longer shows only the header bar: the app's scripts carry the CSP nonce again, because CSS is served as files instead of being inlined into the page; the build fails if a script or stylesheet lacks the nonce
+
 ## [1.11.1] - 2026-12-01
 
 ### Security

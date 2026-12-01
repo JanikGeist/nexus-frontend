@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Security
+
+- Updated undici, node-forge, cross-spawn, simple-git, @nuxt/devtools and dompurify to fix high and critical advisories
+
 ## [1.11.0] - 2026-10-18
 
 ### Added

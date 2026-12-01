@@ -19,6 +19,17 @@ export default defineNuxtConfig({
 
   css: ["~/assets/css/main.css"],
 
+  // CSS as <link> files, never inlined into the SSR head. nuxt-security adds
+  // the CSP nonce to tags with regexes after masking every "…" string; the
+  // inlined Tailwind CSS holds escaped quotes (Nuxt UI's
+  // data-[state="active"] variants) that break that masking, and every tag
+  // after them lost its nonce, the entry script included, which Chrome then
+  // blocked under 'strict-dynamic' (TKT-215). scripts/check-csp-nonce.mjs
+  // guards it.
+  features: {
+    inlineStyles: false,
+  },
+
   runtimeConfig: {
     public: {
       // Base URL of the OAuth2 Proxy login domain.

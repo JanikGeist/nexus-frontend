@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-01
+
 ### Security
 
 - Updated undici, node-forge, cross-spawn, simple-git, @nuxt/devtools and dompurify to fix high and critical advisories
@@ -401,7 +403,8 @@ No user-facing changes recorded.
 
 - Switch to tag-triggered deploy with health check and concurrency guard
 
-[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.1...HEAD
+[1.11.1]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.8.0...v1.9.0

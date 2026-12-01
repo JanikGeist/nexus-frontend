@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.11.2] - 2026-12-01
+
 ### Security
 
 - Updated ws (development server only) to fix a memory-exhaustion advisory
@@ -411,7 +413,8 @@ No user-facing changes recorded.
 
 - Switch to tag-triggered deploy with health check and concurrency guard
 
-[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.1...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.2...HEAD
+[1.11.2]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.9.0...v1.10.0

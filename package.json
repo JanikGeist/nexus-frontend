@@ -1,6 +1,6 @@
 {
   "name": "nexus-frontend",
-  "version": "1.11.0",
+  "version": "1.11.1",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
@@ -47,6 +47,7 @@
     "node": ">=22"
   },
   "overrides": {
-    "@nuxt/schema": "$nuxt"
+    "@nuxt/schema": "$nuxt",
+    "undici": "^7.30.2"
   }
 }

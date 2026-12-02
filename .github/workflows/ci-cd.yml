@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   ci:
-    uses: JanikGeist/nexus-packages/.github/workflows/frontend.yml@233c9f311e031b25bc9fb155d7ed44c9bf61152d # v0.16.0
+    uses: JanikGeist/nexus-packages/.github/workflows/frontend.yml@7e0ffab7ae451858f2126abfd8dc3b7943665a13 # main (TKT-214: job timeouts)
     permissions:
       contents: read
       packages: read
@@ -25,7 +25,7 @@ jobs:
       audit-blocking: true
 
   secret-scan:
-    uses: JanikGeist/nexus-packages/.github/workflows/secret-scan.yml@9c4574670e15ba701aef9dc6bb31689bf09fbe21 # v0.11.0
+    uses: JanikGeist/nexus-packages/.github/workflows/secret-scan.yml@7e0ffab7ae451858f2126abfd8dc3b7943665a13 # main (TKT-214: job timeouts)
     permissions:
       contents: read
 

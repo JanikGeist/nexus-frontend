@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.11.3] - 2026-12-02
+
 ### Changed
 
 - Releases are built once in CI and deployed by image digest: the VPS no longer builds, the migration runs before the swap, and a failed smoke test rolls back to the previous release (also by hand with the Rollback workflow)
@@ -417,7 +419,8 @@ No user-facing changes recorded.
 
 - Switch to tag-triggered deploy with health check and concurrency guard
 
-[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.2...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.3...HEAD
+[1.11.3]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.2...v1.11.3
 [1.11.2]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.10.0...v1.11.0

@@ -7,13 +7,31 @@
 // Every crossing between the two is swapped explicitly below.
 // maplibre-gl v6 has no default export, and its `Map` would shadow the built-in
 // Map used for the marker index — hence the aliased named imports.
+//
+// Always rendered as <LazyVacationsTripMap>: maplibre-gl (about 1 MB) then
+// lives in this component's own chunk, loaded only on the pages that show a
+// map, instead of in the entry chunk every page downloads.
 import {
   MapLibreMap,
   Marker,
   LngLatBounds,
   NavigationControl,
+  setWorkerUrl,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+// maplibre-gl v6 locates its worker by appending `maplibre-gl-worker.mjs` to
+// its own `import.meta.url`, expecting to sit unbundled beside its dist files.
+// After a Rollup build it lives in a hashed chunk (/_nuxt/<hash>.js), so that
+// resolves to /_nuxt/maplibre-gl-worker.mjs, which Rollup never emits.
+// Without the worker no vector tile is parsed, and the failure is near-silent:
+// the style's raster layer still draws, so the basemap looks alive while all
+// vector layers (streets, places, labels) never render, and `map.on('error')`
+// does not fire either. `vite.optimizeDeps.exclude` in nuxt.config.ts covers
+// the same symptom in dev only.
+// `?worker&url` makes Vite bundle the worker, including its own
+// ./maplibre-gl-shared.mjs import, and hands back the emitted asset's hashed
+// URL. Set in setup, before onMounted creates the map.
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import type { PlaceResult, Proposal } from "~/composables/useVacations";
 import type { TripPing } from "~/composables/useTripLive";
 import {
@@ -22,6 +40,8 @@ import {
   useMapBasemap,
   useMapFollowSelection,
 } from "~/composables/useVacations";
+
+setWorkerUrl(workerUrl);
 
 const props = withDefaults(
   defineProps<{
@@ -732,7 +752,7 @@ defineExpose({ tileError, flyToPlace });
       v-if="tileError"
       class="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-xl bg-gray-50 dark:bg-gray-900 text-center px-6"
     >
-      <UIcon name="i-lucide-map-off" class="w-8 h-8 text-gray-400" />
+      <UIcon name="i-lucide-map-pin-off" class="w-8 h-8 text-gray-400" />
       <p class="text-sm font-medium">Map unavailable</p>
       <p class="text-xs text-gray-500 max-w-xs">
         The tile server could not be reached. Coordinates still work — enter

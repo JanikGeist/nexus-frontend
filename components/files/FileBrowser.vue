@@ -335,6 +335,12 @@ function handlePreviewShare(file: FileItem) {
 
 // ── Share modal ────────────────────────────────────────────────────────────
 const shareOpen = ref(false);
+// The share modal (TipTap editor, QR encoder) is a lazy chunk, mounted on its
+// first open and kept afterwards so it can animate closed.
+const shareMounted = ref(false);
+watch(shareOpen, (open) => {
+  if (open) shareMounted.value = true;
+});
 const shareResourceType = ref<"file" | "folder">("file");
 const shareResourceId = ref("");
 const shareResourceName = ref("");
@@ -533,8 +539,8 @@ function onDrop(e: DragEvent) {
       @confirm="confirmMove"
     />
 
-    <FilesShareModal
-      v-if="!readonly"
+    <LazyFilesShareModal
+      v-if="!readonly && shareMounted"
       :open="shareOpen"
       :resource-type="shareResourceType"
       :resource-id="shareResourceId"

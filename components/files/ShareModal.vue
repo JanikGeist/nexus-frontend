@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { apiErrorMessage } from "~/utils/apiError";
-import { renderSVG } from "uqr";
 import { createShare, createLink } from "~/composables/useSharing";
 
 const props = defineProps<{
@@ -175,6 +174,8 @@ async function handleCreateLink() {
     const url = `${base}/share/${newLink.token}`;
     generatedUrl.value = url;
     showUrl.value = false;
+    // Loaded on first use: the QR encoder is only needed once a link exists.
+    const { renderSVG } = await import("uqr");
     qrSvg.value = renderSVG(url, { ecc: "M", border: 2 });
     shareMessage.value = `Check out "${props.resourceName}" on NexusOfConstructs: ${url}`;
     toast.add({ title: "Public link created", color: "success" });
@@ -265,6 +266,8 @@ watch(
       newNotifyRateLimitInputs.value = {};
     }
   },
+  // The modal is mounted on its first open (lazy chunk), already open.
+  { immediate: true },
 );
 </script>
 

@@ -6,6 +6,31 @@ const MAP_TILE_HOSTS = [
   "https://server.arcgisonline.com",
 ];
 
+// Icons Nuxt UI's own components render (appConfig.ui.icons defaults): the
+// client-bundle scan only sees names written in this repo's source.
+const NUXT_UI_ICONS = [
+  "arrow-left",
+  "arrow-right",
+  "arrow-up-right",
+  "check",
+  "chevron-down",
+  "chevron-left",
+  "chevron-right",
+  "chevron-up",
+  "chevrons-left",
+  "chevrons-right",
+  "ellipsis",
+  "file",
+  "folder",
+  "folder-open",
+  "loader-circle",
+  "minus",
+  "plus",
+  "search",
+  "upload",
+  "x",
+].map((name) => `lucide:${name}`);
+
 // `nuxt dev` serves Vite's modules and HMR socket from localhost:3000
 // (vite.server.origin below), not through Traefik.
 const DEV = process.env.NODE_ENV !== "production";
@@ -28,6 +53,37 @@ export default defineNuxtConfig({
   // guards it.
   features: {
     inlineStyles: false,
+  },
+
+  // Icons ship with the app instead of being fetched at runtime (from
+  // /api/_nuxt_icon, which in turn asked api.iconify.design). The scan finds
+  // every `i-lucide-*` name in components, pages and the .ts files that hold
+  // icon names (composables, utils); `icons` adds the ones Nuxt UI renders by
+  // itself (its appConfig.ui.icons defaults). An icon name built at runtime
+  // can't be scanned: add it to `icons`. Never fall back to the Iconify API,
+  // which the CSP's connect-src blocks anyway.
+  icon: {
+    clientBundle: {
+      scan: {
+        globInclude: [
+          "components/**/*.vue",
+          "pages/**/*.vue",
+          "layouts/**/*.vue",
+          "app.vue",
+          "composables/**/*.ts",
+          "utils/**/*.ts",
+        ],
+      },
+      icons: NUXT_UI_ICONS,
+    },
+    fallbackToApi: false,
+  },
+
+  // Precompressed .gz and .br copies of every built asset, served by Nitro
+  // to clients that accept them. HTML and API responses are compressed by
+  // Traefik's compress middleware (nexus-infra).
+  nitro: {
+    compressPublicAssets: true,
   },
 
   runtimeConfig: {

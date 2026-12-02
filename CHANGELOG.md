@@ -12,6 +12,10 @@ All notable changes to this project are documented here. The format is based on
 
 - Releases are built once in CI and deployed by image digest: the VPS no longer builds, the migration runs before the swap, and a failed smoke test rolls back to the previous release (also by hand with the Rollback workflow)
 
+### Security
+
+- tar 8 for the build toolchain (`@mapbox/node-pre-gyp` via `@vercel/nft`), fixing path-traversal and parser advisories in tar 7; build time only, not part of the shipped server
+
 ## [1.11.2] - 2026-12-01
 
 ### Security

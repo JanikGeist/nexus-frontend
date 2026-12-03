@@ -28,6 +28,7 @@ All notable changes to this project are documented here. The format is based on
 - The share dialogs on the files pages, with their rich-text editor, load on first open; the QR code encoder loads when a public link is created
 - The recipe cover image loads with high priority
 - The API reference viewer (about 3 MB) is no longer prefetched on every page, only loaded on the admin API documentation page
+- The Day view's backlog asks the server for undated todos instead of loading every open todo; the todo editor reads the description from the todo itself, since lists no longer carry it
 
 ### Removed
 

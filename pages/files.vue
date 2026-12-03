@@ -371,6 +371,12 @@ const revokingLinkId = ref<string | null>(null);
 
 // ── Public link message editing (popup) ─────────────────────────────────────
 const messageModalOpen = ref(false);
+// Both modals carry the TipTap editor and are lazy chunks, mounted on their
+// first open and kept afterwards so they can animate closed.
+const messageModalMounted = ref(false);
+watch(messageModalOpen, (open) => {
+  if (open) messageModalMounted.value = true;
+});
 const messageModalLink = ref<PublicLink | null>(null);
 const messageSaving = ref(false);
 
@@ -409,6 +415,10 @@ async function saveLinkMessage(html: string) {
 
 const editingShare = ref<Share | null>(null);
 const editModalOpen = ref(false);
+const editModalMounted = ref(false);
+watch(editModalOpen, (open) => {
+  if (open) editModalMounted.value = true;
+});
 
 function openEditModal(share: Share) {
   editingShare.value = share;
@@ -1155,14 +1165,16 @@ function isExpired(expiresAt: string | null): boolean {
       </div>
     </div>
 
-    <FilesShareEditModal
+    <LazyFilesShareEditModal
+      v-if="editModalMounted"
       v-model:open="editModalOpen"
       :share="editingShare"
       :channel-options="channelOptions ?? []"
       @updated="onShareUpdated"
     />
 
-    <FilesShareMessageModal
+    <LazyFilesShareMessageModal
+      v-if="messageModalMounted"
       v-model:open="messageModalOpen"
       :initial="messageModalLink?.message ?? null"
       :saving="messageSaving"

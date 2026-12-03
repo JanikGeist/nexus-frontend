@@ -637,7 +637,7 @@ const ownerMenu = computed(() => [
         class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_26rem] gap-5 lg:h-[calc(100vh-14rem)]"
       >
         <div class="order-1 h-[55vh] min-h-80 lg:h-full">
-          <VacationsTripMap
+          <LazyVacationsTripMap
             :proposals="trip.proposals"
             :selected-id="selectedId"
             :locked-proposal-id="trip.lockedProposalId"

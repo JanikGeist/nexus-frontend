@@ -207,6 +207,7 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [
           v-if="recipe.imageUrl"
           :src="recipe.imageUrl"
           :alt="recipe.title"
+          fetchpriority="high"
           class="absolute inset-0 w-full h-full object-cover"
         />
         <div

@@ -25,6 +25,8 @@ watch(
   (open) => {
     if (open) local.value = props.initial ?? "";
   },
+  // The modal is mounted on its first open (lazy chunk), already open.
+  { immediate: true },
 );
 </script>
 

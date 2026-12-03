@@ -100,7 +100,7 @@ async function submit() {
   >
     <template #body>
       <div class="space-y-4">
-        <VacationsTripMap
+        <LazyVacationsTripMap
           ref="mapRef"
           pick-mode
           :draft="coords"

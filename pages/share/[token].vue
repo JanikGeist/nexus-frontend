@@ -50,16 +50,17 @@ const videoSrc = computed(() => {
   return `/api/files/shared/public/files/${d.resourceId}/content?shareToken=${encodeURIComponent(d.accessToken)}`;
 });
 
-// Image preview: a plain <img> on the content URL (the access token travels as
-// the `shareToken` query param, as for the video above) instead of fetching the
-// whole file into a blob first. The browser decodes it as it arrives and the
-// page doesn't wait for it; nexus-files has no thumbnail route for a public
-// file, so the original is what it loads.
+// Image preview: a plain <img> on the file's thumbnail (the access token
+// travels as the `shareToken` query param, as for the video above) instead of
+// downloading the original into a blob. The card shows it at most 512 x 256 px.
+// A file without a thumbnail (or one that failed to generate) answers 404 and
+// the card shows the file icon only.
+const previewFailed = ref(false);
 const previewSrc = computed(() => {
   const d = accessData.value;
-  if (!d || d.resourceType !== "file") return null;
+  if (!d || d.resourceType !== "file" || previewFailed.value) return null;
   if (!fileInfo.value?.contentType.startsWith("image/")) return null;
-  return `/api/files/shared/public/files/${d.resourceId}/content?shareToken=${encodeURIComponent(d.accessToken)}`;
+  return `/api/files/shared/public/files/${d.resourceId}/thumbnail?width=512&height=256&shareToken=${encodeURIComponent(d.accessToken)}`;
 });
 
 onMounted(async () => {
@@ -270,6 +271,7 @@ function isExpired(expiresAt: string | null): boolean {
                   :alt="fileInfo.filename"
                   decoding="async"
                   class="max-h-64 w-full object-contain"
+                  @error="previewFailed = true"
                 />
               </div>
               <div class="flex items-center gap-4">

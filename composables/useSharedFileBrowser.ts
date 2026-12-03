@@ -390,10 +390,14 @@ export function useSharedFileBrowser(config: SharedFileBrowserConfig) {
   // Small WebP thumbnail for grid/list previews. The share access token must go
   // in a header, so it's a blob fetch rather than a direct <img src>, but the
   // payload is a fraction of the original — full-res is only fetched on preview.
-  async function getThumbnailUrl(fileId: string): Promise<string> {
+  async function getThumbnailUrl(
+    fileId: string,
+    size?: number,
+  ): Promise<string> {
     const folderId = currentFolderId.value;
+    const query = size ? `?width=${size}&height=${size}` : "";
     const res = await sharedNativeFetch(
-      `${folderBase}/${folderId}/files/${fileId}/thumbnail`,
+      `${folderBase}/${folderId}/files/${fileId}/thumbnail${query}`,
     );
     if (!res.ok) throw new Error(`Fetch failed: ${res.status}`);
     const blob = await res.blob();

@@ -90,6 +90,17 @@ export default defineNuxtConfig({
     "/share/**": { ssr: true },
   },
 
+  hooks: {
+    // The SPA shell (ssr: false) lists every route's chunks as <link
+    // rel="prefetch">: 42 on the first page against 7 when the server rendered
+    // it, including pages the visitor may never open. The router already
+    // prefetches the pages whose links are on screen, so the blanket hints go
+    // (TKT-151: fewer requests than before on /, /login and the inner pages).
+    "build:manifest": (manifest) => {
+      for (const chunk of Object.values(manifest)) chunk.prefetch = false;
+    },
+  },
+
   // Precompressed .gz and .br copies of every built asset, served by Nitro
   // to clients that accept them. HTML and API responses are compressed by
   // Traefik's compress middleware (nexus-infra).

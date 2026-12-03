@@ -791,7 +791,7 @@ function isExpired(expiresAt: string | null): boolean {
                     group.contentType?.startsWith('image/') &&
                     !group.nameLoading
                   "
-                  :src="`/api/files/files/${group.resourceId}/thumbnail`"
+                  :src="`/api/files/files/${group.resourceId}/thumbnail?width=64&height=64`"
                   width="32"
                   height="32"
                   loading="lazy"

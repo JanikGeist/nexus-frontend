@@ -6,7 +6,7 @@ const props = defineProps<{
   file: FileItem;
   deleting: boolean;
   readonly: boolean;
-  thumbnailUrlFetcher: (id: string) => Promise<string>;
+  thumbnailUrlFetcher: (id: string, size?: number) => Promise<string>;
   canRename?: boolean;
   canMove?: boolean;
   canDelete?: boolean;

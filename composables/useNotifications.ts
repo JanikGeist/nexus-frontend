@@ -33,6 +33,7 @@ let lastQuery: { filter: "all" | "unread"; page: number } = {
 };
 let stopWatching: (() => void) | null = null;
 let unsubscribe: (() => void) | null = null;
+let stopWatchingStream: (() => void) | null = null;
 
 /** The topic nexus-realtime lets only this user read. */
 const notificationsTopic = (sub: string) => `notifications:${sub}`;
@@ -40,7 +41,7 @@ const notificationsTopic = (sub: string) => `notifications:${sub}`;
 export function useNotifications() {
   const toast = useToast();
   const { user } = useAuth();
-  const { subscribe } = useRealtime();
+  const { subscribe, connected } = useRealtime();
 
   async function fetchInbox(filter: "all" | "unread" = "all", page = 1) {
     lastQuery = { filter, page };
@@ -103,6 +104,21 @@ export function useNotifications() {
    */
   function connectStream() {
     if (stopWatching) return;
+    // A hub that restarted keeps no replay buffer, so it cannot say what was
+    // missed: whenever the stream comes back after having been down, read the
+    // inbox again.
+    let dropped = false;
+    stopWatchingStream = watch(connected, (up) => {
+      if (!up) {
+        dropped = true;
+        return;
+      }
+      if (dropped)
+        void fetchInbox(lastQuery.filter, lastQuery.page).catch((err) =>
+          console.error("[notifications] resync failed:", err),
+        );
+      dropped = false;
+    });
     stopWatching = watch(
       () => user.value?.idpId,
       (sub) => {
@@ -121,6 +137,8 @@ export function useNotifications() {
   function disconnectStream() {
     stopWatching?.();
     stopWatching = null;
+    stopWatchingStream?.();
+    stopWatchingStream = null;
     unsubscribe?.();
     unsubscribe = null;
   }

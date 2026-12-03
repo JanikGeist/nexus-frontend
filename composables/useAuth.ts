@@ -29,6 +29,10 @@ const servicesLoading = ref(false);
 /** The last cards request failed (anything but a 401, which signs out). */
 const servicesFailed = ref(false);
 let redirecting = false;
+/** When /me was last requested (ms); see `refreshMeIfStale`. */
+let meRequestedAt = 0;
+/** oauth2-proxy re-issues the token (and so the roles) this often (COOKIE_REFRESH). */
+const ME_MAX_AGE_MS = 4 * 60_000;
 
 export function useAuth() {
   const isAuthenticated = computed(() => user.value !== null);
@@ -37,6 +41,7 @@ export function useAuth() {
   );
 
   async function fetchMe(): Promise<void> {
+    meRequestedAt = Date.now();
     loading.value = true;
     error.value = null;
 
@@ -84,6 +89,29 @@ export function useAuth() {
     } finally {
       servicesLoading.value = false;
     }
+  }
+
+  /**
+   * Re-reads the profile when the tab comes back after being away longer than
+   * the proxy's refresh interval, so a role changed meanwhile (an admin
+   * revoked, a service granted) shows without a reload. Quiet: no loading
+   * state, and a failure other than a 401 keeps what is shown. A 401 goes
+   * through the global handler like any other request. Returns whether the
+   * roles lost ROLE_ADMIN.
+   */
+  async function refreshMeIfStale(): Promise<{ lostAdmin: boolean }> {
+    if (!user.value || Date.now() - meRequestedAt < ME_MAX_AGE_MS) {
+      return { lostAdmin: false };
+    }
+    // Set first: returning to a tab fires both visibilitychange and focus.
+    meRequestedAt = Date.now();
+    const wasAdmin = isAdmin.value;
+    try {
+      user.value = await $fetch<UserProfile>("/api/user/me");
+    } catch {
+      return { lostAdmin: false };
+    }
+    return { lostAdmin: wasAdmin && !isAdmin.value };
   }
 
   /**
@@ -141,6 +169,7 @@ export function useAuth() {
     fetchMe,
     loadServices,
     ensureAuth,
+    refreshMeIfStale,
     redirectToLogin,
     invalidateAuth,
     logout,

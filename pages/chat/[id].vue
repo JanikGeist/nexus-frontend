@@ -4,8 +4,6 @@
 // this being a page: the route, the width, the viewport fit, and where you go
 // when the conversation ends.
 
-definePageMeta({ middleware: "auth" });
-
 const route = useRoute();
 const roomId = computed(() => route.params.id as string);
 

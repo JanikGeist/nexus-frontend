@@ -2,7 +2,11 @@
 import { resolveComponent } from "vue";
 import type { ServiceEntry } from "~/composables/useAuth";
 
-const { user, services, loading, error } = useAuth();
+const { user, services, servicesLoading, loading, error, loadServices } =
+  useAuth();
+
+// Started in setup, so the first render already shows the spinner.
+loadServices();
 
 const NuxtLinkComp = resolveComponent("NuxtLink");
 
@@ -99,7 +103,10 @@ function cardAttrs(service: ServiceEntry) {
         </NuxtLink>
       </div>
 
-      <div v-if="services.length === 0" class="text-gray-500 text-sm">
+      <div v-if="servicesLoading" class="flex justify-center py-4">
+        <UIcon name="i-lucide-loader-circle" class="animate-spin text-xl" />
+      </div>
+      <div v-else-if="services.length === 0" class="text-gray-500 text-sm">
         No services available.
       </div>
       <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

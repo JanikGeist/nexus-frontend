@@ -79,6 +79,17 @@ export default defineNuxtConfig({
     fallbackToApi: false,
   },
 
+  // SPA mode (TKT-151): pages load their data in onMounted, so server-rendering
+  // them produced empty shells at the cost of SSR memory and latency. Only the
+  // public share page renders on the server (its title and a link preview need
+  // no JavaScript). The server middleware that checked the session cookie
+  // (middleware/auth.ts) therefore can't run: the first /api/user/me answers
+  // 401 and the client redirects to /login (middleware/auth.global.ts).
+  routeRules: {
+    "/**": { ssr: false },
+    "/share/**": { ssr: true },
+  },
+
   // Precompressed .gz and .br copies of every built asset, served by Nitro
   // to clients that accept them. HTML and API responses are compressed by
   // Traefik's compress middleware (nexus-infra).

@@ -2,8 +2,6 @@
 import { apiErrorMessage } from "~/utils/apiError";
 import { roomLabel, useChat, type Room } from "~/composables/useChat";
 
-definePageMeta({ middleware: "auth" });
-
 const { fetchRooms, createGroup } = useChat();
 const toast = useToast();
 

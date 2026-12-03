@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { apiErrorMessage } from "~/utils/apiError";
 const route = useRoute();
-const { user, services, ensureAuth } = useAuth();
+const { user, services, loadServices } = useAuth();
 
-onMounted(() => ensureAuth());
+loadServices();
 
 const slug = computed(() => route.params.slug as string);
 const service = computed(

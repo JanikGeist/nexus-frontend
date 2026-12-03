@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Pages render in the browser instead of on the server, except the public share page: the server no longer builds an empty page shell for every visit
+- The session is checked once when the app opens, not on every click: moving between pages no longer waits for two requests to the user service. A session that has expired sends you to the sign-in page on the next request, and back to the page you were on afterwards
+- The dashboard cards load on the dashboard only
+- The public share page asks for the link's details and its access token at the same time, and shows an image as soon as it starts arriving instead of after the whole file was downloaded
+- "Shared with me" on the files page fetches the access tokens of all entries in one request, looks each owner up once, and fills in names a few at a time; names in "My shares" load a few at a time too
+- The small image previews on "My shares" load the thumbnail instead of the whole picture
+- The trip map updates only the pins that changed when a vote or proposal arrives, and re-frames the map only when a proposal was added or removed
+- Chat looks up names, quoted messages and read receipts once per change instead of once per message
+- The todo page loads labels and todos side by side; returning to the shopping list tab refreshes it once instead of twice
 - Pages load about a fifth of the JavaScript they did: the map library (about 1 MB) is loaded only on pages that show a trip map, not in the entry chunk every page downloads (entry chunk 1,274 KB → 249 KB)
 - Built assets are served precompressed (gzip and Brotli)
 - Icons ship with the app instead of being fetched from the icon API at runtime

@@ -79,26 +79,60 @@ const label = computed(() =>
 const typing = computed(() => composersIn(topic.value));
 const watching = computed(() => othersIn(topic.value));
 
+/** Member names by user id, built once per roster instead of searched per message. */
+const nameById = computed(
+  () => new Map(members.value.map((m) => [m.userId, m.username])),
+);
+
 function nameFor(userId: string): string {
   if (isSelf(userId)) return "You";
-  return members.value.find((m) => m.userId === userId)?.username ?? "Someone";
+  return nameById.value.get(userId) ?? "Someone";
 }
 
-/** Who has read at least this far, by name. Excludes the sender themselves. */
-function readersOf(message: Message): string[] {
-  return Object.entries(readSeq.value)
-    .filter(
-      ([userId, seq]) =>
-        !isSelf(userId) &&
-        userId !== message.senderId &&
-        BigInt(seq) >= BigInt(message.seq),
-    )
-    .map(([userId]) => nameFor(userId));
-}
+/** Messages by id, for the quoted message above a reply. */
+const messageIndex = computed(
+  () => new Map(messages.value.map((m) => [m.id, m])),
+);
 
 function messageById(id: string | null): Message | null {
-  return id ? (messages.value.find((m) => m.id === id) ?? null) : null;
+  return id ? (messageIndex.value.get(id) ?? null) : null;
 }
+
+const NO_READERS: string[] = [];
+/** Last answer per message, so an unchanged list keeps its array identity. */
+let previousReadBy = new Map<string, string[]>();
+
+/**
+ * Who has read at least as far as each message, by name (never the sender or
+ * the viewer). One pass over the messages per change of cursors or messages,
+ * and a message whose readers did not change keeps the same array, so its row
+ * is not re-rendered by every unrelated live event.
+ */
+const readByMessage = computed(() => {
+  const readers = Object.entries(readSeq.value)
+    .filter(([userId]) => !isSelf(userId))
+    .map(([userId, seq]) => ({
+      userId,
+      name: nameFor(userId),
+      seq: BigInt(seq),
+    }));
+  const next = new Map<string, string[]>();
+  for (const message of messages.value) {
+    const seq = BigInt(message.seq);
+    const names = readers
+      .filter((r) => r.userId !== message.senderId && r.seq >= seq)
+      .map((r) => r.name);
+    const before = previousReadBy.get(message.id);
+    const unchanged =
+      before?.length === names.length && before.every((n, i) => n === names[i]);
+    next.set(
+      message.id,
+      unchanged ? before! : names.length ? names : NO_READERS,
+    );
+  }
+  previousReadBy = next;
+  return next;
+});
 
 /**
  * Whether this message needs its sender's name above it.
@@ -512,7 +546,7 @@ onBeforeUnmount(() => {
           :reply-to="messageById(message.replyToId)"
           :sender-name="nameFor(message.senderId)"
           :show-sender="startsTurn(message, index)"
-          :read-by="readersOf(message)"
+          :read-by="readByMessage.get(message.id) ?? NO_READERS"
           @edit="startEdit"
           @remove="remove"
           @reply="startReply"

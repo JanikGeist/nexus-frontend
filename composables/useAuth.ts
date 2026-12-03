@@ -24,6 +24,9 @@ const services = ref<ServiceEntry[]>([]);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const authChecked = ref(false);
+const servicesLoaded = ref(false);
+const servicesLoading = ref(false);
+let redirecting = false;
 
 export function useAuth() {
   const isAuthenticated = computed(() => user.value !== null);
@@ -36,14 +39,7 @@ export function useAuth() {
     error.value = null;
 
     try {
-      // The profile and the dashboard cards are separate resources; both are
-      // needed for the first render, so they load side by side.
-      const [me, cards] = await Promise.all([
-        $fetch<UserProfile>("/api/user/me"),
-        $fetch<{ items: ServiceEntry[] }>("/api/user/me/services"),
-      ]);
-      user.value = me;
-      services.value = cards.items;
+      user.value = await $fetch<UserProfile>("/api/user/me");
     } catch (err: unknown) {
       const e = err as {
         status?: number;
@@ -55,6 +51,7 @@ export function useAuth() {
       if ([401, 403].includes(status ?? 0)) {
         user.value = null;
         services.value = [];
+        servicesLoaded.value = false;
         authChecked.value = false;
         return;
       }
@@ -64,6 +61,32 @@ export function useAuth() {
     }
   }
 
+  /**
+   * The dashboard cards. Only the dashboard (and a service page) show them, so
+   * they are fetched there and kept, instead of on every navigation.
+   */
+  async function loadServices(force = false): Promise<void> {
+    if (servicesLoaded.value && !force) return;
+    servicesLoading.value = true;
+    try {
+      const cards = await $fetch<{ items: ServiceEntry[] }>(
+        "/api/user/me/services",
+      );
+      services.value = cards.items;
+      servicesLoaded.value = true;
+    } catch {
+      // A 401 is handled globally; any other failure leaves the list empty
+      // and the dashboard says so.
+    } finally {
+      servicesLoading.value = false;
+    }
+  }
+
+  /**
+   * Checks the session once per page load, not per navigation: an expired
+   * session shows as a 401 on whatever request comes next, which the global
+   * handler (plugins/auth-redirect.client.ts) turns into the same redirect.
+   */
   async function ensureAuth(): Promise<void> {
     if (authChecked.value && user.value) return;
 
@@ -73,13 +96,18 @@ export function useAuth() {
 
     authChecked.value = true;
 
-    if (!user.value) {
-      // Come back to the page that was asked for (a deep link like /ai, or the
-      // link in a notification) instead of the dashboard.
-      window.location.replace(
-        `/login?rd=${encodeURIComponent(window.location.href)}`,
-      );
-    }
+    if (!user.value) redirectToLogin();
+  }
+
+  /** Back to the page that was asked for after signing in again. */
+  function redirectToLogin(): void {
+    if (redirecting || !import.meta.client) return;
+    redirecting = true;
+    // Come back to the page that was asked for (a deep link like /ai, or the
+    // link in a notification) instead of the dashboard.
+    window.location.replace(
+      `/login?rd=${encodeURIComponent(window.location.href)}`,
+    );
   }
 
   async function logout(): Promise<void> {
@@ -98,13 +126,16 @@ export function useAuth() {
   return {
     user: readonly(user),
     services: readonly(services),
+    servicesLoading: readonly(servicesLoading),
     isAuthenticated,
     isAdmin,
     loading: readonly(loading),
     error: readonly(error),
     authChecked: readonly(authChecked),
     fetchMe,
+    loadServices,
     ensureAuth,
+    redirectToLogin,
     invalidateAuth,
     logout,
   };

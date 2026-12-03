@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Pages load about a fifth of the JavaScript they did: the map library (about 1 MB) is loaded only on pages that show a trip map, not in the entry chunk every page downloads (entry chunk 1,274 KB → 249 KB)
+- Built assets are served precompressed (gzip and Brotli)
+- Icons ship with the app instead of being fetched from the icon API at runtime
+- The share dialogs on the files pages, with their rich-text editor, load on first open; the QR code encoder loads when a public link is created
+- The recipe cover image loads with high priority
+- The API reference viewer (about 3 MB) is no longer prefetched on every page, only loaded on the admin API documentation page
+
+### Removed
+
+- Unused dependencies `@tiptap/extension-color` and `@iconify-json/simple-icons`; `marked` aligned to the major version the Markdown editor uses
+
+### Fixed
+
+- The "Map unavailable" placeholder shows its icon again (the icon name no longer exists in Lucide)
+
 ## [1.11.3] - 2026-12-02
 
 ### Changed

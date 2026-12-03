@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-04
+
 ### Changed
 
 - Pages render in the browser instead of on the server, except the public share page: the server no longer builds an empty page shell for every visit
@@ -455,7 +457,8 @@ No user-facing changes recorded.
 
 - Switch to tag-triggered deploy with health check and concurrency guard
 
-[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.3...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.3...v1.12.0
 [1.11.3]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.2...v1.11.3
 [1.11.2]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.0...v1.11.1

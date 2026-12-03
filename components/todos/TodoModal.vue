@@ -22,6 +22,11 @@ const isEdit = computed(() => props.todo !== null);
 
 const title = ref("");
 const description = ref("");
+// List rows come without the description, so an existing todo's is read in
+// the background: "loading" until it arrives, "failed" if it could not be
+// read. Until it is "ready" the field is locked and a save leaves the stored
+// description alone (sending the empty placeholder would erase it).
+const descriptionState = ref<"ready" | "loading" | "failed">("ready");
 const dueDate = ref("");
 const priority = ref(2);
 const selectedLabelIds = ref<string[]>([]);
@@ -38,15 +43,19 @@ watch(
       title.value = props.todo.title;
       // List rows come without the description: read it from the todo itself.
       description.value = props.todo.description ?? "";
+      descriptionState.value = "ready";
       if (props.todo.description === undefined) {
         const id = props.todo.id;
+        descriptionState.value = "loading";
         getTodo(id)
           .then((full) => {
             if (props.todo?.id === id) {
               description.value = full.description ?? "";
+              descriptionState.value = "ready";
             }
           })
           .catch((err: unknown) => {
+            if (props.todo?.id === id) descriptionState.value = "failed";
             toast.add({
               title: "Could not load the description",
               description: apiErrorMessage(err),
@@ -60,6 +69,7 @@ watch(
     } else {
       title.value = "";
       description.value = "";
+      descriptionState.value = "ready";
       dueDate.value = props.defaultDate ?? "";
       priority.value = 2;
       selectedLabelIds.value = [];
@@ -84,7 +94,9 @@ async function save() {
     if (props.todo) {
       result = await updateTodo(props.todo.id, {
         title: title.value.trim(),
-        description: description.value.trim() || null,
+        ...(descriptionState.value === "ready"
+          ? { description: description.value.trim() || null }
+          : {}),
         dueDate: dueDate.value || null,
         priority: priority.value,
         labelIds: [...selectedLabelIds.value],
@@ -163,6 +175,7 @@ async function remove() {
         <UFormField label="Description">
           <UTextarea
             v-model="description"
+            :disabled="descriptionState !== 'ready'"
             :rows="3"
             placeholder="Optional details…"
             class="w-full"
@@ -247,7 +260,12 @@ async function remove() {
             @click="emit('update:open', false)"
             >Cancel</UButton
           >
-          <UButton icon="i-lucide-check" :loading="saving" @click="save">
+          <UButton
+            icon="i-lucide-check"
+            :loading="saving"
+            :disabled="descriptionState === 'loading'"
+            @click="save"
+          >
             {{ isEdit ? "Save" : "Create" }}
           </UButton>
         </div>

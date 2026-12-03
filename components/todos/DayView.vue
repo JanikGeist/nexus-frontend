@@ -32,8 +32,7 @@ async function load() {
   try {
     todos.value = await fetchTodos({ day: props.refDate });
     if (showBacklog.value) {
-      const open = await fetchTodos({ status: "OPEN" });
-      backlog.value = open.filter((t) => t.dueDate === null);
+      backlog.value = await fetchTodos({ status: "OPEN", undated: true });
     }
   } catch (err: unknown) {
     toast.add({

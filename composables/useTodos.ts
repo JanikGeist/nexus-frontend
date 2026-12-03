@@ -17,7 +17,8 @@ export interface Todo {
   id: string;
   ownerUserId: string;
   title: string;
-  description: string | null;
+  /** Absent in list rows; GET /api/todos/:id has it. */
+  description?: string | null;
   dueDate: string | null;
   priority: number;
   status: TodoStatus;
@@ -56,6 +57,8 @@ export interface TodoQuery {
   status?: TodoStatus;
   priority?: number;
   labelId?: string;
+  /** true: only todos without a due day (the backlog). */
+  undated?: boolean;
 }
 
 export interface CreateTodoDto {

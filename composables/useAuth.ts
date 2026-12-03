@@ -26,6 +26,8 @@ const error = ref<string | null>(null);
 const authChecked = ref(false);
 const servicesLoaded = ref(false);
 const servicesLoading = ref(false);
+/** The last cards request failed (anything but a 401, which signs out). */
+const servicesFailed = ref(false);
 let redirecting = false;
 
 export function useAuth() {
@@ -68,6 +70,7 @@ export function useAuth() {
   async function loadServices(force = false): Promise<void> {
     if (servicesLoaded.value && !force) return;
     servicesLoading.value = true;
+    servicesFailed.value = false;
     try {
       const cards = await $fetch<{ items: ServiceEntry[] }>(
         "/api/user/me/services",
@@ -75,8 +78,9 @@ export function useAuth() {
       services.value = cards.items;
       servicesLoaded.value = true;
     } catch {
-      // A 401 is handled globally; any other failure leaves the list empty
-      // and the dashboard says so.
+      // A 401 is handled globally; any other failure leaves the list as it
+      // was and is reported through `servicesFailed`, so a page can offer a retry.
+      servicesFailed.value = true;
     } finally {
       servicesLoading.value = false;
     }
@@ -127,6 +131,8 @@ export function useAuth() {
     user: readonly(user),
     services: readonly(services),
     servicesLoading: readonly(servicesLoading),
+    servicesLoaded: readonly(servicesLoaded),
+    servicesFailed: readonly(servicesFailed),
     isAuthenticated,
     isAdmin,
     loading: readonly(loading),

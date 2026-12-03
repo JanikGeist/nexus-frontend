@@ -77,6 +77,8 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
   let retries = 0;
   /** When the current stream said `ready`, or 0 while it is not up. */
   let readyAt = 0;
+  /** Declares the stream stable once it has stayed up for STABLE_MS. */
+  let stableTimer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
   /** The one pending reconnect, so there is never a second one racing it. */
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -132,6 +134,8 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
   function close() {
     stopHeartbeat();
     clearReconnectTimer();
+    if (stableTimer) clearTimeout(stableTimer);
+    stableTimer = null;
     source?.close();
     source = null;
     connectionId = null;
@@ -162,7 +166,12 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
 
   /** Counts an ended stream; a long-lived one starts the series over. */
   function noteFailure() {
-    if (readyAt && Date.now() - readyAt > STABLE_MS) retries = 0;
+    if (stableTimer) clearTimeout(stableTimer);
+    stableTimer = null;
+    if (readyAt && Date.now() - readyAt > STABLE_MS) {
+      retries = 0;
+      lost.value = false;
+    }
     readyAt = 0;
     retries++;
   }
@@ -212,7 +221,6 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
     }
     if (stopped) return;
     if (!source && !reconnectTimer) {
-      readyAt = Date.now();
       connect();
     } else if (connectionId) {
       stopHeartbeat();
@@ -235,8 +243,15 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
       connectionId = data.connectionId;
       heartbeatMs = data.heartbeatMs;
       connected.value = true;
-      lost.value = false;
-      retries = 0;
+      if (retries < LOST_AFTER) lost.value = false;
+      readyAt = Date.now();
+      // Stable for long enough: the series of failures is over.
+      if (stableTimer) clearTimeout(stableTimer);
+      stableTimer = setTimeout(() => {
+        stableTimer = null;
+        retries = 0;
+        lost.value = false;
+      }, STABLE_MS);
 
       // Announce the view this viewer already had before (re)connecting, so a
       // reconnect mid-thread does not silently demote them to "viewing trip".

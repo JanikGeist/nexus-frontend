@@ -54,6 +54,8 @@ let heartbeatMs = 20_000;
 let retries = 0;
 /** When the current stream said `ready`, or 0 while it is not up. */
 let readyAt = 0;
+/** Declares the stream stable once it has stayed up for STABLE_MS. */
+let stableTimer: ReturnType<typeof setTimeout> | null = null;
 /** The subscribe call in flight; heartbeats wait for it. */
 let subscribing: Promise<void> = Promise.resolve();
 let stopped = false;
@@ -94,6 +96,8 @@ export function useRealtime() {
   function close() {
     stopHeartbeat();
     clearReconnectTimer();
+    if (stableTimer) clearTimeout(stableTimer);
+    stableTimer = null;
     source?.close();
     source = null;
     connectionId = null;
@@ -131,7 +135,12 @@ export function useRealtime() {
 
   /** Counts an ended stream; a long-lived one starts the series over. */
   function noteFailure() {
-    if (readyAt && Date.now() - readyAt > STABLE_MS) retries = 0;
+    if (stableTimer) clearTimeout(stableTimer);
+    stableTimer = null;
+    if (readyAt && Date.now() - readyAt > STABLE_MS) {
+      retries = 0;
+      lost.value = false;
+    }
     readyAt = 0;
     retries++;
   }
@@ -235,7 +244,6 @@ export function useRealtime() {
     if (stopped || subscriptions.size === 0) return;
     if (!source && !reconnectTimer) {
       waitingForVisible = false;
-      readyAt = Date.now();
       connect();
     } else if (connectionId) {
       stopHeartbeat();
@@ -273,8 +281,15 @@ export function useRealtime() {
       connectionId = data.connectionId;
       heartbeatMs = data.heartbeatMs;
       connected.value = true;
-      lost.value = false;
-      retries = 0;
+      if (retries < LOST_AFTER) lost.value = false;
+      readyAt = Date.now();
+      // Stable for long enough: the series of failures is over.
+      if (stableTimer) clearTimeout(stableTimer);
+      stableTimer = setTimeout(() => {
+        stableTimer = null;
+        retries = 0;
+        lost.value = false;
+      }, STABLE_MS);
 
       void syncSubscriptions();
       stopHeartbeat();

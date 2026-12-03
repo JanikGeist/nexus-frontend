@@ -60,14 +60,6 @@ export interface UseTripLiveOptions {
   onDeleted?: (event: TripLiveEvent) => void;
 }
 
-/**
- * Consecutive stream failures tolerated before the channel gives up and asks
- * why. EventSource retries on its own — a redeploy or a dropped wifi frame
- * should not throw the viewer out of the page — so this is deliberately several
- * retries deep rather than one.
- */
-const MAX_RETRIES = 5;
-
 export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
   const { user } = useAuth();
 
@@ -83,7 +75,15 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
   let heartbeat: ReturnType<typeof setInterval> | null = null;
   let heartbeatMs = 20_000;
   let retries = 0;
+  /** When the current stream said `ready`, or 0 while it is not up. */
+  let readyAt = 0;
+  /** Declares the stream stable once it has stayed up for STABLE_MS. */
+  let stableTimer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
+  /** The one pending reconnect, so there is never a second one racing it. */
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Whether a stream has been up before, so a reopen can ask for a re-read. */
+  let hasConnected = false;
   const pingTimers = new Set<ReturnType<typeof setTimeout>>();
   let view: PresenceView = { kind: "trip" };
 
@@ -124,8 +124,18 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
     }
   }
 
+  const isHidden = () => typeof document !== "undefined" && document.hidden;
+
+  function clearReconnectTimer() {
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
   function close() {
     stopHeartbeat();
+    clearReconnectTimer();
+    if (stableTimer) clearTimeout(stableTimer);
+    stableTimer = null;
     source?.close();
     source = null;
     connectionId = null;
@@ -138,7 +148,9 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
    * restart), which is a reconnect rather than an error to show.
    */
   async function beat() {
-    if (!connectionId) return;
+    // A hidden tab is not watching the trip: no heartbeat, so the server drops
+    // it from the roster after its TTL instead of showing a viewer who is away.
+    if (!connectionId || isHidden()) return;
     try {
       await $fetch(`/api/vacations/${tripId}/presence`, {
         method: "POST",
@@ -152,20 +164,47 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
     }
   }
 
+  /** Counts an ended stream; a long-lived one starts the series over. */
+  function noteFailure() {
+    if (stableTimer) clearTimeout(stableTimer);
+    stableTimer = null;
+    if (readyAt && Date.now() - readyAt > STABLE_MS) {
+      retries = 0;
+      lost.value = false;
+    }
+    readyAt = 0;
+    retries++;
+  }
+
   function reconnect() {
     if (stopped) return;
+    noteFailure();
     close();
-    connect();
+    scheduleReconnect();
   }
 
   /**
-   * Retries are exhausted. An expired SSO session and a restarting service look
-   * identical from an EventSource, so ask an ordinary request which it was:
-   * a 401 is the session, and only that should send the viewer to /login.
+   * Opens the stream again after a delay that grows with every failure in a
+   * row. One timer, tracked, and cleared by close() — so an unmount never
+   * leaves a reconnect behind. A hidden tab waits until it is visible.
    */
-  async function giveUp() {
-    close();
-    lost.value = true;
+  function scheduleReconnect() {
+    if (stopped || reconnectTimer || source) return;
+    // Held until the tab is visible again (onVisibilityChange opens it).
+    if (isHidden()) return;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      if (!isHidden()) connect();
+    }, reconnectDelay(retries));
+  }
+
+  /**
+   * The stream keeps failing. An expired SSO session and a restarting service
+   * look identical from an EventSource, so ask an ordinary request which it
+   * was: a 401 is the session, and only that should send the viewer to /login.
+   * The reconnects carry on either way.
+   */
+  async function probeSession() {
     try {
       await $fetch(`/api/vacations/${tripId}`);
     } catch (err: unknown) {
@@ -174,8 +213,24 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
     }
   }
 
-  function connect() {
+  /** Hide: stop beating. Show: beat at once, and pick up a reconnect we held. */
+  function onVisibilityChange() {
+    if (isHidden()) {
+      stopHeartbeat();
+      return;
+    }
     if (stopped) return;
+    if (!source && !reconnectTimer) {
+      connect();
+    } else if (connectionId) {
+      stopHeartbeat();
+      void beat();
+      heartbeat = setInterval(() => void beat(), heartbeatMs);
+    }
+  }
+
+  function connect() {
+    if (stopped || source) return;
 
     const es = new EventSource(`/api/vacations/${tripId}/events`);
     source = es;
@@ -188,14 +243,30 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
       connectionId = data.connectionId;
       heartbeatMs = data.heartbeatMs;
       connected.value = true;
-      lost.value = false;
-      retries = 0;
+      if (retries < LOST_AFTER) lost.value = false;
+      readyAt = Date.now();
+      // Stable for long enough: the series of failures is over.
+      if (stableTimer) clearTimeout(stableTimer);
+      stableTimer = setTimeout(() => {
+        stableTimer = null;
+        retries = 0;
+        lost.value = false;
+      }, STABLE_MS);
 
       // Announce the view this viewer already had before (re)connecting, so a
       // reconnect mid-thread does not silently demote them to "viewing trip".
       stopHeartbeat();
-      void beat();
-      heartbeat = setInterval(() => void beat(), heartbeatMs);
+      if (!isHidden()) {
+        void beat();
+        heartbeat = setInterval(() => void beat(), heartbeatMs);
+      }
+
+      // This stream has no replay: whatever happened while it was down is only
+      // in the trip itself, so the page is told to read it again.
+      if (hasConnected) {
+        options.onEvent?.({ type: "resync", actorUserId: null });
+      }
+      hasConnected = true;
     });
 
     es.addEventListener("presence", (e) => {
@@ -253,13 +324,23 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
     es.onerror = () => {
       connected.value = false;
       stopHeartbeat();
-      if (stopped) return;
-      if (++retries >= MAX_RETRIES) {
-        void giveUp();
-        return;
+      if (stopped || source !== es) return;
+      noteFailure();
+      if (retries >= LOST_AFTER) {
+        lost.value = true;
+        if ((retries - LOST_AFTER) % 5 === 0) void probeSession();
       }
-      // Anything short of the cap is left to EventSource's own retry timer
-      // (the stream sends `retry: 3000`), which is already backing off for us.
+      if (es.readyState === EventSource.CLOSED) {
+        // A non-200 answer: the browser will not try again, so we do.
+        source = null;
+        scheduleReconnect();
+      } else if (isHidden()) {
+        // The server dropped a silent tab, or the link broke while hidden: the
+        // browser is about to retry on its own, a background tab waits instead.
+        es.close();
+        source = null;
+      }
+      // Otherwise the browser retries by itself (`retry: 3000`).
     };
   }
 
@@ -288,9 +369,13 @@ export function useTripLive(tripId: string, options: UseTripLiveOptions = {}) {
     void beat();
   }
 
-  onMounted(connect);
+  onMounted(() => {
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    connect();
+  });
   onBeforeUnmount(() => {
     stopped = true;
+    document.removeEventListener("visibilitychange", onVisibilityChange);
     close();
     for (const timer of pingTimers) clearTimeout(timer);
     pingTimers.clear();

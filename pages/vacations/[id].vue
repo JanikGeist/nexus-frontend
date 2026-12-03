@@ -14,7 +14,7 @@ import { useRealtime } from "~/composables/useRealtime";
 
 // The map is the whole point of this page, so it uses the full screen width
 // instead of the prose-width container every other page sits in.
-definePageMeta({ layout: "wide" });
+definePageMeta({ wide: true });
 
 const route = useRoute();
 const router = useRouter();

@@ -14,7 +14,8 @@ const emit = defineEmits<{
   manageLabels: [];
 }>();
 
-const { createTodo, updateTodo, deleteTodo, labels, ensureLabels } = useTodos();
+const { createTodo, getTodo, updateTodo, deleteTodo, labels, ensureLabels } =
+  useTodos();
 const toast = useToast();
 
 const isEdit = computed(() => props.todo !== null);
@@ -35,7 +36,24 @@ watch(
     confirmDelete.value = false;
     if (props.todo) {
       title.value = props.todo.title;
+      // List rows come without the description: read it from the todo itself.
       description.value = props.todo.description ?? "";
+      if (props.todo.description === undefined) {
+        const id = props.todo.id;
+        getTodo(id)
+          .then((full) => {
+            if (props.todo?.id === id) {
+              description.value = full.description ?? "";
+            }
+          })
+          .catch((err: unknown) => {
+            toast.add({
+              title: "Could not load the description",
+              description: apiErrorMessage(err),
+              color: "error",
+            });
+          });
+      }
       dueDate.value = props.todo.dueDate ? toDateStr(props.todo.dueDate) : "";
       priority.value = props.todo.priority;
       selectedLabelIds.value = props.todo.labels.map((l) => l.id);

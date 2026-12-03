@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- The Day view's backlog asks the server for undated todos instead of loading every open todo; the todo editor reads the description from the todo itself, since lists no longer carry it
+
 ## [1.11.3] - 2026-12-02
 
 ### Changed

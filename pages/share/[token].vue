@@ -36,7 +36,6 @@ const fileInfo = ref<{
   sizeBytes: string;
 } | null>(null);
 const fileDownloading = ref(false);
-const previewUrl = ref<string | null>(null);
 
 // Shared folder name for breadcrumb
 const sharedFolderName = ref<string | undefined>(undefined);
@@ -51,10 +50,29 @@ const videoSrc = computed(() => {
   return `/api/files/shared/public/files/${d.resourceId}/content?shareToken=${encodeURIComponent(d.accessToken)}`;
 });
 
+// Image preview: a plain <img> on the file's thumbnail (the access token
+// travels as the `shareToken` query param, as for the video above) instead of
+// downloading the original into a blob. The card shows it at most 512 x 256 px.
+// A file without a thumbnail (or one that failed to generate) answers 404 and
+// the card shows the file icon only.
+const previewFailed = ref(false);
+const previewSrc = computed(() => {
+  const d = accessData.value;
+  if (!d || d.resourceType !== "file" || previewFailed.value) return null;
+  if (!fileInfo.value?.contentType.startsWith("image/")) return null;
+  return `/api/files/shared/public/files/${d.resourceId}/thumbnail?width=512&height=256&shareToken=${encodeURIComponent(d.accessToken)}`;
+});
+
 onMounted(async () => {
   try {
-    linkMeta.value = await resolvePublicLink(token);
-    accessData.value = await getPublicLinkAccessToken(token);
+    // The link's own details and its access token are independent: ask for
+    // both at once, then the file or folder they point at.
+    const [meta, access] = await Promise.all([
+      resolvePublicLink(token),
+      getPublicLinkAccessToken(token),
+    ]);
+    linkMeta.value = meta;
+    accessData.value = access;
 
     if (accessData.value.resourceType === "file") {
       fileInfo.value = await $fetch(
@@ -63,38 +81,27 @@ onMounted(async () => {
           headers: { "X-Share-Access-Token": accessData.value.accessToken },
         },
       );
-      // Load image preview for image files
-      if (fileInfo.value?.contentType.startsWith("image/")) {
-        try {
-          const res = await fetch(
-            `/api/files/shared/public/files/${accessData.value.resourceId}/content`,
-            {
-              headers: { "X-Share-Access-Token": accessData.value.accessToken },
-            },
-          );
-          if (res.ok) {
-            previewUrl.value = URL.createObjectURL(await res.blob());
-          }
-        } catch {
-          // preview is best-effort — ignore failures
-        }
-      }
-    } else if (accessData.value.resourceType === "folder") {
-      // Fetch folder name for the breadcrumb root
-      try {
-        const folder = await $fetch<{ name: string }>(
-          `/api/files/shared/public/folders/${accessData.value.resourceId}`,
-          {
-            headers: { "X-Share-Access-Token": accessData.value.accessToken },
-          },
-        );
-        sharedFolderName.value = folder.name;
-      } catch {
-        // non-critical — breadcrumb will fall back to "Shared Folder"
-      }
     }
 
     status.value = "ready";
+
+    if (accessData.value.resourceType === "folder") {
+      // The breadcrumb's root name fills in once the page is up; it falls back
+      // to "Shared Folder" meanwhile.
+      const { resourceId, accessToken } = accessData.value;
+      $fetch<{ name: string }>(
+        `/api/files/shared/public/folders/${resourceId}`,
+        {
+          headers: { "X-Share-Access-Token": accessToken },
+        },
+      )
+        .then((folder) => {
+          sharedFolderName.value = folder.name;
+        })
+        .catch(() => {
+          // non-critical
+        });
+    }
   } catch (err: unknown) {
     const e = err as { status?: number };
     if (e?.status === 410) {
@@ -106,10 +113,6 @@ onMounted(async () => {
       errorDetail.value = apiErrorMessage(err, "Unknown error");
     }
   }
-});
-
-onUnmounted(() => {
-  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
 });
 
 async function downloadFile() {
@@ -260,13 +263,15 @@ function isExpired(expiresAt: string | null): boolean {
               </div>
               <!-- Image preview -->
               <div
-                v-else-if="previewUrl"
+                v-else-if="previewSrc"
                 class="mb-4 rounded overflow-hidden bg-gray-100 dark:bg-gray-800"
               >
                 <img
-                  :src="previewUrl"
+                  :src="previewSrc"
                   :alt="fileInfo.filename"
+                  decoding="async"
                   class="max-h-64 w-full object-contain"
+                  @error="previewFailed = true"
                 />
               </div>
               <div class="flex items-center gap-4">

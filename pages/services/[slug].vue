@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { apiErrorMessage } from "~/utils/apiError";
 const route = useRoute();
-const { user, services, ensureAuth } = useAuth();
+const { user, services, servicesLoaded, servicesFailed, loadServices } =
+  useAuth();
 
-onMounted(() => ensureAuth());
+loadServices();
 
 const slug = computed(() => route.params.slug as string);
 const service = computed(
@@ -30,9 +31,33 @@ async function sendPing() {
 
 <template>
   <div>
-    <div v-if="!user" class="flex justify-center py-12">
+    <!-- Access Denied only once the cards request has completed without this
+         service in it; until then (or if it failed) there is nothing to judge. -->
+    <div
+      v-if="!user || (!service && !servicesLoaded && !servicesFailed)"
+      class="flex justify-center py-12"
+    >
       <UIcon name="i-lucide-loader-circle" class="animate-spin text-2xl" />
     </div>
+
+    <template v-else-if="!service && !servicesLoaded">
+      <UCard class="max-w-md mx-auto mt-12">
+        <template #header>
+          <div class="flex items-center gap-2 text-red-500">
+            <UIcon name="i-lucide-triangle-alert" class="text-xl" />
+            <h1 class="font-semibold">Could not load your services</h1>
+          </div>
+        </template>
+        <p class="text-sm text-gray-500">
+          The list of services you have access to did not load. Try again.
+        </p>
+        <template #footer>
+          <UButton icon="i-lucide-refresh-cw" @click="loadServices(true)"
+            >Retry</UButton
+          >
+        </template>
+      </UCard>
+    </template>
 
     <template v-else-if="!service">
       <UCard class="max-w-md mx-auto mt-12">

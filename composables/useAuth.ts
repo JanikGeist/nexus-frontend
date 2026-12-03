@@ -24,6 +24,15 @@ const services = ref<ServiceEntry[]>([]);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const authChecked = ref(false);
+const servicesLoaded = ref(false);
+const servicesLoading = ref(false);
+/** The last cards request failed (anything but a 401, which signs out). */
+const servicesFailed = ref(false);
+let redirecting = false;
+/** When /me was last requested (ms); see `refreshMeIfStale`. */
+let meRequestedAt = 0;
+/** oauth2-proxy re-issues the token (and so the roles) this often (COOKIE_REFRESH). */
+const ME_MAX_AGE_MS = 4 * 60_000;
 
 export function useAuth() {
   const isAuthenticated = computed(() => user.value !== null);
@@ -32,18 +41,12 @@ export function useAuth() {
   );
 
   async function fetchMe(): Promise<void> {
+    meRequestedAt = Date.now();
     loading.value = true;
     error.value = null;
 
     try {
-      // The profile and the dashboard cards are separate resources; both are
-      // needed for the first render, so they load side by side.
-      const [me, cards] = await Promise.all([
-        $fetch<UserProfile>("/api/user/me"),
-        $fetch<{ items: ServiceEntry[] }>("/api/user/me/services"),
-      ]);
-      user.value = me;
-      services.value = cards.items;
+      user.value = await $fetch<UserProfile>("/api/user/me");
     } catch (err: unknown) {
       const e = err as {
         status?: number;
@@ -55,6 +58,7 @@ export function useAuth() {
       if ([401, 403].includes(status ?? 0)) {
         user.value = null;
         services.value = [];
+        servicesLoaded.value = false;
         authChecked.value = false;
         return;
       }
@@ -64,6 +68,57 @@ export function useAuth() {
     }
   }
 
+  /**
+   * The dashboard cards. Only the dashboard (and a service page) show them, so
+   * they are fetched there and kept, instead of on every navigation.
+   */
+  async function loadServices(force = false): Promise<void> {
+    if (servicesLoaded.value && !force) return;
+    servicesLoading.value = true;
+    servicesFailed.value = false;
+    try {
+      const cards = await $fetch<{ items: ServiceEntry[] }>(
+        "/api/user/me/services",
+      );
+      services.value = cards.items;
+      servicesLoaded.value = true;
+    } catch {
+      // A 401 is handled globally; any other failure leaves the list as it
+      // was and is reported through `servicesFailed`, so a page can offer a retry.
+      servicesFailed.value = true;
+    } finally {
+      servicesLoading.value = false;
+    }
+  }
+
+  /**
+   * Re-reads the profile when the tab comes back after being away longer than
+   * the proxy's refresh interval, so a role changed meanwhile (an admin
+   * revoked, a service granted) shows without a reload. Quiet: no loading
+   * state, and a failure other than a 401 keeps what is shown. A 401 goes
+   * through the global handler like any other request. Returns whether the
+   * roles lost ROLE_ADMIN.
+   */
+  async function refreshMeIfStale(): Promise<{ lostAdmin: boolean }> {
+    if (!user.value || Date.now() - meRequestedAt < ME_MAX_AGE_MS) {
+      return { lostAdmin: false };
+    }
+    // Set first: returning to a tab fires both visibilitychange and focus.
+    meRequestedAt = Date.now();
+    const wasAdmin = isAdmin.value;
+    try {
+      user.value = await $fetch<UserProfile>("/api/user/me");
+    } catch {
+      return { lostAdmin: false };
+    }
+    return { lostAdmin: wasAdmin && !isAdmin.value };
+  }
+
+  /**
+   * Checks the session once per page load, not per navigation: an expired
+   * session shows as a 401 on whatever request comes next, which the global
+   * handler (plugins/auth-redirect.client.ts) turns into the same redirect.
+   */
   async function ensureAuth(): Promise<void> {
     if (authChecked.value && user.value) return;
 
@@ -73,13 +128,18 @@ export function useAuth() {
 
     authChecked.value = true;
 
-    if (!user.value) {
-      // Come back to the page that was asked for (a deep link like /ai, or the
-      // link in a notification) instead of the dashboard.
-      window.location.replace(
-        `/login?rd=${encodeURIComponent(window.location.href)}`,
-      );
-    }
+    if (!user.value) redirectToLogin();
+  }
+
+  /** Back to the page that was asked for after signing in again. */
+  function redirectToLogin(): void {
+    if (redirecting || !import.meta.client) return;
+    redirecting = true;
+    // Come back to the page that was asked for (a deep link like /ai, or the
+    // link in a notification) instead of the dashboard.
+    window.location.replace(
+      `/login?rd=${encodeURIComponent(window.location.href)}`,
+    );
   }
 
   async function logout(): Promise<void> {
@@ -98,13 +158,19 @@ export function useAuth() {
   return {
     user: readonly(user),
     services: readonly(services),
+    servicesLoading: readonly(servicesLoading),
+    servicesLoaded: readonly(servicesLoaded),
+    servicesFailed: readonly(servicesFailed),
     isAuthenticated,
     isAdmin,
     loading: readonly(loading),
     error: readonly(error),
     authChecked: readonly(authChecked),
     fetchMe,
+    loadServices,
     ensureAuth,
+    refreshMeIfStale,
+    redirectToLogin,
     invalidateAuth,
     logout,
   };

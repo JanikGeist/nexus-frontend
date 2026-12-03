@@ -5,11 +5,13 @@ import {
   listOwnedShares,
   listOwnedLinks,
   getShareAccessToken,
+  getShareAccessTokens,
   revokeShare,
   updateLink,
   revokeLink,
 } from "~/composables/useSharing";
 import type {
+  AccessTokenResponse,
   Share,
   PublicLink,
   SharePermissions,
@@ -34,6 +36,9 @@ interface GrantEntry {
 
 const grantEntries = ref<GrantEntry[]>([]);
 
+/** Requests in flight at once while a list fills in its names. */
+const NAME_LOOKUPS = 4;
+
 async function loadGrants() {
   grantsLoading.value = true;
   try {
@@ -44,67 +49,89 @@ async function loadGrants() {
       nameLoading: true,
       ownerUsername: null,
     }));
-    for (let i = 0; i < grantEntries.value.length; i++) {
-      loadGrantName(i);
-    }
   } catch (err: unknown) {
     toast.add({
       title: "Failed to load shared items",
       description: apiErrorMessage(err),
       color: "error",
     });
+    return;
   } finally {
     grantsLoading.value = false;
   }
+  await loadGrantNames();
 }
 
-async function loadGrantName(index: number) {
-  const entry = grantEntries.value[index];
-  if (!entry) return;
+// The names come from nexus-files (one request per entry, with that entry's
+// access token, which one batch request to nexus-sharing hands out for all of
+// them) and the owners from nexus-user (one request per distinct owner, not
+// per entry).
+async function loadGrantNames() {
+  const entries = grantEntries.value;
+  // Only files and folders have a name here and a token to read it with; a
+  // room or trip share is listed without one.
+  const named = (e: GrantEntry) =>
+    e.share.resourceType === "file" || e.share.resourceType === "folder";
+  let tokens = new Map<string, AccessTokenResponse>();
   try {
-    const tokenResp = await getShareAccessToken(
-      entry.share.resourceType,
-      entry.share.resourceId,
+    tokens = await getShareAccessTokens(
+      entries.filter(named).map((e) => ({
+        resourceType: e.share.resourceType,
+        resourceId: e.share.resourceId,
+      })),
     );
-    const headers = { "X-Share-Access-Token": tokenResp.accessToken };
+  } catch {
+    /* every entry then shows without a name */
+  }
+
+  const owners = new Map<string, Promise<string | null>>();
+  function ownerName(userId: string): Promise<string | null> {
+    let name = owners.get(userId);
+    if (!name) {
+      // Best-effort, uses the session JWT.
+      name = $fetch<{ username: string }>(`/api/user/users/${userId}`)
+        .then((o) => o.username)
+        .catch(() => null);
+      owners.set(userId, name);
+    }
+    return name;
+  }
+
+  await mapLimit(entries, NAME_LOOKUPS, async (entry, index) => {
+    const token = tokens.get(
+      `${entry.share.resourceType}:${entry.share.resourceId}`,
+    );
     let name: string | null = null;
-    if (entry.share.resourceType === "file") {
-      const file = await $fetch<{ filename: string }>(
-        `/api/files/shared/user/files/${entry.share.resourceId}`,
-        { headers },
-      );
-      name = file.filename;
-    } else {
-      const folder = await $fetch<{ name: string }>(
-        `/api/files/shared/user/folders/${entry.share.resourceId}`,
-        { headers },
-      );
-      name = folder.name;
+    if (token) {
+      const headers = { "X-Share-Access-Token": token.accessToken };
+      try {
+        if (entry.share.resourceType === "file") {
+          const file = await $fetch<{ filename: string }>(
+            `/api/files/shared/user/files/${entry.share.resourceId}`,
+            { headers },
+          );
+          name = file.filename;
+        } else {
+          const folder = await $fetch<{ name: string }>(
+            `/api/files/shared/user/folders/${entry.share.resourceId}`,
+            { headers },
+          );
+          name = folder.name;
+        }
+      } catch {
+        /* shown without a name */
+      }
     }
-    // Fetch owner username (best-effort, uses session JWT)
-    let ownerUsername: string | null = null;
-    try {
-      const owner = await $fetch<{ username: string }>(
-        `/api/user/users/${entry.share.ownerUserId}`,
-      );
-      ownerUsername = owner.username;
-    } catch {
-      /* non-critical */
-    }
+    const ownerUsername = name
+      ? await ownerName(entry.share.ownerUserId)
+      : null;
     grantEntries.value[index] = {
       ...entry,
       name,
       nameLoading: false,
       ownerUsername,
     };
-  } catch {
-    grantEntries.value[index] = {
-      ...entry,
-      name: null,
-      nameLoading: false,
-      ownerUsername: null,
-    };
-  }
+  });
 }
 
 watch(activeTab, (tab) => {
@@ -237,6 +264,8 @@ interface ResourceGroup {
   name: string | null;
   nameLoading: boolean;
   contentType?: string;
+  /** The thumbnail 404'd (no thumbnail for this file): show the icon. */
+  thumbFailed?: boolean;
   shares: Share[];
   links: PublicLink[];
 }
@@ -287,10 +316,10 @@ async function loadOwnedShares() {
 
     resourceGroups.value = [...groupMap.values()];
 
-    // Fetch resource name once per group
-    for (let i = 0; i < resourceGroups.value.length; i++) {
-      fetchGroupName(i);
-    }
+    // Fetch resource name once per group, a few at a time
+    void mapLimit(resourceGroups.value, NAME_LOOKUPS, (_, i) =>
+      fetchGroupName(i),
+    );
   } catch (err: unknown) {
     toast.add({
       title: "Failed to load shares",
@@ -762,12 +791,16 @@ function isExpired(expiresAt: string | null): boolean {
                 <img
                   v-if="
                     group.contentType?.startsWith('image/') &&
-                    !group.nameLoading
+                    !group.nameLoading &&
+                    !group.thumbFailed
                   "
-                  :src="`/api/files/files/${group.resourceId}/content`"
+                  :src="`/api/files/files/${group.resourceId}/thumbnail?width=64&height=64`"
+                  width="32"
+                  height="32"
                   loading="lazy"
                   class="w-full h-full object-cover rounded"
                   :alt="group.name ?? ''"
+                  @error="group.thumbFailed = true"
                 />
                 <UIcon
                   v-else

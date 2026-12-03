@@ -50,10 +50,8 @@ const greeting = computed(() => {
   return "Good evening";
 });
 
-onMounted(async () => {
-  await ensureLabels();
-  await loadToday();
-});
+// Labels and todos don't depend on each other, so they load side by side.
+onMounted(() => Promise.all([ensureLabels(), loadToday()]));
 
 // ── Modal orchestration ───────────────────────────────────────────────────────
 const modalOpen = ref(false);

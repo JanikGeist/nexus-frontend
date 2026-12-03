@@ -12,7 +12,7 @@ const props = defineProps<{
   skeleton: boolean;
   canMoveUp: boolean;
   selected: boolean;
-  thumbnailUrlFetcher: (id: string) => Promise<string>;
+  thumbnailUrlFetcher: (id: string, size?: number) => Promise<string>;
   /** Fine-grained permission overrides — each defaults to !readonly when omitted */
   canRename?: boolean;
   canMove?: boolean;
@@ -108,7 +108,13 @@ const {
   el: itemEl,
   thumbnailUrl,
   loading: thumbLoading,
-} = useLazyThumbnail(fileId, hasThumbnail, props.thumbnailUrlFetcher);
+} = useLazyThumbnail(
+  fileId,
+  hasThumbnail,
+  props.thumbnailUrlFetcher,
+  // 32 px (list) or 64 px (grid) icons, at twice the density.
+  () => (props.view === "list" ? 64 : 128),
+);
 
 // ── Rename ────────────────────────────────────────────────────────────────────
 
@@ -395,6 +401,7 @@ function handleThumbnailClick(e: MouseEvent) {
         :src="thumbnailUrl"
         :alt="displayName"
         class="object-cover w-full h-full rounded"
+        @error="thumbnailUrl = null"
       />
       <div
         v-else-if="hasThumbnail && thumbLoading"

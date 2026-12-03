@@ -5,7 +5,10 @@ export function useLazyThumbnail(
   fileId: Ref<string>,
   // Whether this item has a server-side thumbnail (images and videos do).
   enabled: Ref<boolean>,
-  fetcher: (id: string) => Promise<string>,
+  fetcher: (id: string, size?: number) => Promise<string>,
+  // The edge, in CSS pixels x2, the thumbnail is shown at; the server rounds
+  // it up to one of its sizes. Omitted: the full-size thumbnail.
+  size?: () => number | undefined,
 ) {
   const el = ref<HTMLElement | null>(null);
   const thumbnailUrl = ref<string | null>(null);
@@ -27,7 +30,7 @@ export function useLazyThumbnail(
 
         loading.value = true;
         try {
-          thumbnailUrl.value = await fetcher(fileId.value);
+          thumbnailUrl.value = await fetcher(fileId.value, size?.());
         } catch {
           // silently fall back to icon — thumbnail is best-effort
         } finally {

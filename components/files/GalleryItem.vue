@@ -6,7 +6,7 @@ const props = defineProps<{
   file: FileItem;
   deleting: boolean;
   readonly: boolean;
-  thumbnailUrlFetcher: (id: string) => Promise<string>;
+  thumbnailUrlFetcher: (id: string, size?: number) => Promise<string>;
   canRename?: boolean;
   canMove?: boolean;
   canDelete?: boolean;
@@ -137,6 +137,7 @@ const hasDropdownActions = computed(() => dropdownItems.value[0]!.length > 0);
       :src="thumbnailUrl"
       :alt="file.filename"
       class="w-full h-full object-cover"
+      @error="thumbnailUrl = null"
     />
     <!-- Loading pulse -->
     <div

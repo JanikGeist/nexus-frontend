@@ -36,10 +36,17 @@ async function load() {
 }
 
 // Back in the tab (e.g. the phone woke up in the shop): fetch the latest list.
+// Returning to a tab fires both `visibilitychange` and `focus`, so a refresh
+// that just ran (or is still running) answers the second event too.
+let lastRefresh = 0;
 function onVisible() {
-  if (document.visibilityState === "visible") load();
+  if (document.visibilityState !== "visible") return;
+  if (Date.now() - lastRefresh < 2000) return;
+  lastRefresh = Date.now();
+  load();
 }
 onMounted(() => {
+  lastRefresh = Date.now();
   load();
   ensureUnits().catch(() => {});
   document.addEventListener("visibilitychange", onVisible);

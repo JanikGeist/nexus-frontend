@@ -378,8 +378,9 @@ export function useFileBrowser(config: FileBrowserConfig) {
 
   // Thumbnails are cookie-authed same-origin URLs, so <img> can load them
   // directly — no blob round-trip, and the browser caches them natively.
-  function getThumbnailUrl(id: string): Promise<string> {
-    return Promise.resolve(urls.thumbnail(id));
+  function getThumbnailUrl(id: string, size?: number): Promise<string> {
+    const query = size ? `?width=${size}&height=${size}` : "";
+    return Promise.resolve(urls.thumbnail(id) + query);
   }
 
   // ── Delete ─────────────────────────────────────────────────────────────────

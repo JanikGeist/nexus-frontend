@@ -88,6 +88,26 @@ export async function getShareAccessToken(
   });
 }
 
+/**
+ * Access tokens for many shared resources in one request (up to 200). A
+ * resource not shared with the caller is missing from the answer.
+ */
+export async function getShareAccessTokens(
+  resources: { resourceType: string; resourceId: string }[],
+): Promise<Map<string, AccessTokenResponse>> {
+  const tokens = new Map<string, AccessTokenResponse>();
+  for (let i = 0; i < resources.length; i += 200) {
+    const page = await $fetch<{ items: AccessTokenResponse[] }>(
+      "/api/sharing/shares/access-tokens",
+      { method: "POST", body: { resources: resources.slice(i, i + 200) } },
+    );
+    for (const t of page.items) {
+      tokens.set(`${t.resourceType}:${t.resourceId}`, t);
+    }
+  }
+  return tokens;
+}
+
 // ── Public links ─────────────────────────────────────────────────────────────
 
 export interface LinkPage {

@@ -207,15 +207,48 @@ function clearMarkers() {
   markers = new Map();
 }
 
-function renderMarkers() {
-  if (!map) return;
-  clearMarkers();
-  for (const proposal of props.proposals) {
-    const marker = new Marker({ element: buildMarkerEl(proposal) })
-      .setLngLat([proposal.lng, proposal.lat])
-      .addTo(map);
-    markers.set(proposal.id, marker);
+/**
+ * Brings the markers in line with the proposals by id: new ones are added,
+ * gone ones removed, the rest moved and restyled in place. A live event
+ * (a vote, a comment) used to remove and rebuild every marker; now it touches
+ * only what changed. Returns whether the set of ids changed, the only case in
+ * which the camera should reframe.
+ */
+function syncMarkers(): boolean {
+  if (!map) return false;
+  let idsChanged = false;
+
+  const present = new Set(props.proposals.map((p) => p.id));
+  for (const [id, marker] of markers) {
+    if (present.has(id)) continue;
+    marker.remove();
+    markers.delete(id);
+    idsChanged = true;
   }
+
+  for (const proposal of props.proposals) {
+    const existing = markers.get(proposal.id);
+    if (!existing) {
+      const marker = new Marker({ element: buildMarkerEl(proposal) })
+        .setLngLat([proposal.lng, proposal.lat])
+        .addTo(map);
+      markers.set(proposal.id, marker);
+      idsChanged = true;
+      continue;
+    }
+    const at = existing.getLngLat();
+    if (at.lng !== proposal.lng || at.lat !== proposal.lat) {
+      existing.setLngLat([proposal.lng, proposal.lat]);
+    }
+    const el = existing.getElement();
+    const title = proposalTitle(proposal);
+    const pin = el.querySelector<HTMLElement>("button");
+    if (pin && pin.title !== title) pin.title = title;
+    const label = el.querySelector<HTMLElement>("[data-label]");
+    if (label && label.textContent !== title) label.textContent = title;
+    applyMarkerStyle(el, proposal);
+  }
+  return idsChanged;
 }
 
 // ── Pings ─────────────────────────────────────────────────────────────────────
@@ -577,7 +610,7 @@ onMounted(() => {
   // constructed — they never needed the style at all. Waiting on 'load' made
   // the pins depend on the tile host: if that event is slow or never arrives,
   // the basemap paints but the map stays permanently empty.
-  renderMarkers();
+  syncMarkers();
   fitToProposals();
   syncPings();
   if (props.draft) setDraft(props.draft);
@@ -679,8 +712,7 @@ watch(
   () => props.proposals,
   () => {
     if (!map) return;
-    renderMarkers();
-    fitToProposals();
+    if (syncMarkers()) fitToProposals();
   },
   { deep: true },
 );

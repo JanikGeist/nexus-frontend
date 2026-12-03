@@ -137,6 +137,7 @@ const hasDropdownActions = computed(() => dropdownItems.value[0]!.length > 0);
       :src="thumbnailUrl"
       :alt="file.filename"
       class="w-full h-full object-cover"
+      @error="thumbnailUrl = null"
     />
     <!-- Loading pulse -->
     <div

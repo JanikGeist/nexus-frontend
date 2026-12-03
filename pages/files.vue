@@ -264,6 +264,8 @@ interface ResourceGroup {
   name: string | null;
   nameLoading: boolean;
   contentType?: string;
+  /** The thumbnail 404'd (no thumbnail for this file): show the icon. */
+  thumbFailed?: boolean;
   shares: Share[];
   links: PublicLink[];
 }
@@ -789,7 +791,8 @@ function isExpired(expiresAt: string | null): boolean {
                 <img
                   v-if="
                     group.contentType?.startsWith('image/') &&
-                    !group.nameLoading
+                    !group.nameLoading &&
+                    !group.thumbFailed
                   "
                   :src="`/api/files/files/${group.resourceId}/thumbnail?width=64&height=64`"
                   width="32"
@@ -797,6 +800,7 @@ function isExpired(expiresAt: string | null): boolean {
                   loading="lazy"
                   class="w-full h-full object-cover rounded"
                   :alt="group.name ?? ''"
+                  @error="group.thumbFailed = true"
                 />
                 <UIcon
                   v-else

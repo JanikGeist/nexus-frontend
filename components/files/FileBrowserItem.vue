@@ -401,6 +401,7 @@ function handleThumbnailClick(e: MouseEvent) {
         :src="thumbnailUrl"
         :alt="displayName"
         class="object-cover w-full h-full rounded"
+        @error="thumbnailUrl = null"
       />
       <div
         v-else-if="hasThumbnail && thumbLoading"

@@ -1,3 +1,5 @@
+import type { RealtimeEvent } from "~/composables/useRealtime";
+
 interface Notification {
   id: string;
   recipientId: string;
@@ -24,12 +26,40 @@ const unreadCount = computed(
   () => state.notifications.filter((n) => !n.readAt).length,
 );
 
-let eventSource: EventSource | null = null;
+/** What the inbox was last loaded with, so a resync re-reads the same view. */
+let lastQuery: { filter: "all" | "unread"; page: number } = {
+  filter: "all",
+  page: 1,
+};
+let stopWatching: (() => void) | null = null;
+let unsubscribe: (() => void) | null = null;
+let stopWatchingStream: (() => void) | null = null;
+
+/**
+ * Drops notifications from the list and lowers the total by what was really
+ * removed. A delete reaches this tab twice (the HTTP answer and the hub's
+ * event, in either order); the second one finds nothing left and changes
+ * nothing, so the total never drops twice.
+ */
+function removeFromInbox(ids: string[]) {
+  const before = state.notifications.length;
+  state.notifications = state.notifications.filter((n) => !ids.includes(n.id));
+  state.total = Math.max(
+    0,
+    state.total - (before - state.notifications.length),
+  );
+}
+
+/** The topic nexus-realtime lets only this user read. */
+const notificationsTopic = (sub: string) => `notifications:${sub}`;
 
 export function useNotifications() {
   const toast = useToast();
+  const { user } = useAuth();
+  const { subscribe, connected } = useRealtime();
 
   async function fetchInbox(filter: "all" | "unread" = "all", page = 1) {
+    lastQuery = { filter, page };
     const data = await $fetch<{ notifications: Notification[]; total: number }>(
       "/api/notifications",
       { query: { filter, page, limit: 20 } },
@@ -38,50 +68,86 @@ export function useNotifications() {
     state.total = data.total;
   }
 
-  async function connectStream() {
-    if (eventSource) return;
-
-    $fetch<{ notifications: Notification[]; total: number }>(
-      "/api/notifications",
-      {
-        query: { filter: "unread", limit: 20 },
-      },
-    )
-      .then((data) => {
-        data.notifications.forEach((n) => {
-          if (!state.notifications.find((s) => s.id === n.id))
-            state.notifications.unshift(n);
-        });
-      })
-      .catch((err) =>
-        console.error("[notifications] initial fetch failed:", err),
-      );
-
-    eventSource = new EventSource("/api/notifications/stream");
-
-    eventSource.onmessage = (event: MessageEvent) => {
-      const notification = JSON.parse(event.data as string) as Notification;
-      if (!state.notifications.find((n) => n.id === notification.id)) {
+  /** Applies one event the hub pushed for this user's inbox. */
+  function onEvent(event: RealtimeEvent) {
+    switch (event.type) {
+      case "notification.created": {
+        const notification = event["notification"] as Notification;
+        if (state.notifications.find((n) => n.id === notification.id)) return;
         state.notifications.unshift(notification);
         state.total++;
+        toast.add({
+          title: notification.title,
+          description: notification.body,
+          color: "info",
+        });
+        return;
       }
-      toast.add({
-        title: notification.title,
-        description: notification.body,
-        color: "info",
-      });
-    };
+      case "notification.read": {
+        const ids = event["ids"] as string[] | null;
+        const readAt = event["readAt"] as string | null;
+        state.notifications.forEach((n) => {
+          if (ids === null || ids.includes(n.id)) n.readAt = readAt;
+        });
+        return;
+      }
+      case "notification.deleted": {
+        removeFromInbox(event["ids"] as string[]);
+        return;
+      }
+      case "resync":
+        // The stream was away and the hub could not replay what it missed.
+        void fetchInbox(lastQuery.filter, lastQuery.page).catch((err) =>
+          console.error("[notifications] resync failed:", err),
+        );
+        return;
+    }
+  }
 
-    eventSource.onerror = () => {
-      eventSource?.close();
-      eventSource = null;
-      setTimeout(connectStream, 5000);
-    };
+  /**
+   * Loads the unread notifications and follows the user's inbox live over the
+   * app's one realtime stream (nothing of its own to reconnect). Safe to call
+   * from several components: only the first call subscribes.
+   */
+  function connectStream() {
+    if (stopWatching) return;
+    // A hub that restarted keeps no replay buffer, so it cannot say what was
+    // missed: whenever the stream comes back after having been down, read the
+    // inbox again.
+    let dropped = false;
+    stopWatchingStream = watch(connected, (up) => {
+      if (!up) {
+        dropped = true;
+        return;
+      }
+      if (dropped)
+        void fetchInbox(lastQuery.filter, lastQuery.page).catch((err) =>
+          console.error("[notifications] resync failed:", err),
+        );
+      dropped = false;
+    });
+    stopWatching = watch(
+      () => user.value?.idpId,
+      (sub) => {
+        unsubscribe?.();
+        unsubscribe = null;
+        if (!sub) return;
+        void fetchInbox(lastQuery.filter, lastQuery.page).catch((err) =>
+          console.error("[notifications] initial fetch failed:", err),
+        );
+        unsubscribe = subscribe(notificationsTopic(sub), onEvent);
+      },
+      { immediate: true },
+    );
   }
 
   function disconnectStream() {
-    eventSource?.close();
-    eventSource = null;
+    stopWatching?.();
+    stopWatching = null;
+    stopWatchingStream?.();
+    stopWatchingStream = null;
+    unsubscribe?.();
+    unsubscribe = null;
   }
 
   async function markRead(id: string) {
@@ -135,16 +201,12 @@ export function useNotifications() {
       method: "POST",
       body: { ids },
     });
-    state.notifications = state.notifications.filter(
-      (n) => !ids.includes(n.id),
-    );
-    state.total -= ids.length;
+    removeFromInbox(ids);
   }
 
   async function deleteNotification(id: string) {
     await $fetch(`/api/notifications/${id}`, { method: "DELETE" });
-    state.notifications = state.notifications.filter((n) => n.id !== id);
-    state.total--;
+    removeFromInbox([id]);
   }
 
   return {

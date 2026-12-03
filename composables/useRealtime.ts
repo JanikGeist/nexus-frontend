@@ -56,8 +56,6 @@ let retries = 0;
 let readyAt = 0;
 /** Whether a stream has been up before, so a reopen knows it may have missed something. */
 let hasConnected = false;
-/** Whether the stream being opened carries a cursor the hub can replay from. */
-let openedWithCursor = false;
 /** Declares the stream stable once it has stayed up for STABLE_MS. */
 let stableTimer: ReturnType<typeof setTimeout> | null = null;
 /** The subscribe call in flight; heartbeats wait for it. */
@@ -271,7 +269,6 @@ export function useRealtime() {
     const topics = [...subscriptions.keys()].join(",");
     if (topics) params.set("topics", topics);
     if (lastEventId) params.set("lastEventId", lastEventId);
-    openedWithCursor = !!lastEventId;
     const query = params.toString();
     const es = new EventSource(
       query ? `/api/realtime/stream?${query}` : "/api/realtime/stream",
@@ -296,10 +293,11 @@ export function useRealtime() {
         lost.value = false;
       }, STABLE_MS);
 
-      // Reopened with no cursor (no event had arrived yet, e.g. a quiet room):
+      // Reopened with no cursor (no framed event had arrived yet, so neither the
+      // browser's own retry nor ours could send one):
       // the hub cannot replay or even say it missed anything, so every topic
       // is told to re-read. With a cursor the hub answers `missed` itself.
-      if (hasConnected && !openedWithCursor) {
+      if (hasConnected && !lastEventId) {
         for (const [topic, sub] of subscriptions) {
           for (const listener of sub.listeners) {
             listener({ type: "resync", topic, actorUserId: null });

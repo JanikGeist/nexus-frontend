@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format is based on
 - The session is checked once when the app opens, not on every click: moving between pages no longer waits for two requests to the user service. A session that has expired sends you to the sign-in page on the next request, and back to the page you were on afterwards
 - The dashboard cards load on the dashboard only
 - Live updates (chat, trips) reconnect on their own after a restart or a server error, waiting longer after each failed attempt, and a chat catches up on what it missed, also in a room where nothing had been posted yet
+- The notification bell updates live over the same stream as chat and the AI approvals: a tab holds one stream instead of two, a new notification, or one read or deleted in another tab, shows at once, and after a lost connection the inbox is read again
 - Moving between a normal and a full-width page (the trip map) keeps the live streams open instead of closing and reopening them
 - A hidden browser tab stops sending presence heartbeats and picks them up again as soon as it is shown
 - The public share page asks for the link's details and its access token at the same time, and shows an image preview from a small thumbnail instead of downloading the whole file into the browser first

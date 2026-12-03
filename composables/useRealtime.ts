@@ -467,6 +467,9 @@ const HUB_EVENTS = [
   "approval.created",
   "approval.decided",
   "approval.used",
+  "notification.created",
+  "notification.read",
+  "notification.deleted",
 ];
 
 /** "Ana", "Ana and Bo", "Ana and 3 others" — for a presence label. */

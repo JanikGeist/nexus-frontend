@@ -1,3 +1,5 @@
+import type { RealtimeEvent } from "~/composables/useRealtime";
+
 interface Notification {
   id: string;
   recipientId: string;
@@ -24,12 +26,24 @@ const unreadCount = computed(
   () => state.notifications.filter((n) => !n.readAt).length,
 );
 
-let eventSource: EventSource | null = null;
+/** What the inbox was last loaded with, so a resync re-reads the same view. */
+let lastQuery: { filter: "all" | "unread"; page: number } = {
+  filter: "all",
+  page: 1,
+};
+let stopWatching: (() => void) | null = null;
+let unsubscribe: (() => void) | null = null;
+
+/** The topic nexus-realtime lets only this user read. */
+const notificationsTopic = (sub: string) => `notifications:${sub}`;
 
 export function useNotifications() {
   const toast = useToast();
+  const { user } = useAuth();
+  const { subscribe } = useRealtime();
 
   async function fetchInbox(filter: "all" | "unread" = "all", page = 1) {
+    lastQuery = { filter, page };
     const data = await $fetch<{ notifications: Notification[]; total: number }>(
       "/api/notifications",
       { query: { filter, page, limit: 20 } },
@@ -38,50 +52,77 @@ export function useNotifications() {
     state.total = data.total;
   }
 
-  async function connectStream() {
-    if (eventSource) return;
-
-    $fetch<{ notifications: Notification[]; total: number }>(
-      "/api/notifications",
-      {
-        query: { filter: "unread", limit: 20 },
-      },
-    )
-      .then((data) => {
-        data.notifications.forEach((n) => {
-          if (!state.notifications.find((s) => s.id === n.id))
-            state.notifications.unshift(n);
-        });
-      })
-      .catch((err) =>
-        console.error("[notifications] initial fetch failed:", err),
-      );
-
-    eventSource = new EventSource("/api/notifications/stream");
-
-    eventSource.onmessage = (event: MessageEvent) => {
-      const notification = JSON.parse(event.data as string) as Notification;
-      if (!state.notifications.find((n) => n.id === notification.id)) {
+  /** Applies one event the hub pushed for this user's inbox. */
+  function onEvent(event: RealtimeEvent) {
+    switch (event.type) {
+      case "notification.created": {
+        const notification = event["notification"] as Notification;
+        if (state.notifications.find((n) => n.id === notification.id)) return;
         state.notifications.unshift(notification);
         state.total++;
+        toast.add({
+          title: notification.title,
+          description: notification.body,
+          color: "info",
+        });
+        return;
       }
-      toast.add({
-        title: notification.title,
-        description: notification.body,
-        color: "info",
-      });
-    };
+      case "notification.read": {
+        const ids = event["ids"] as string[] | null;
+        const readAt = event["readAt"] as string | null;
+        state.notifications.forEach((n) => {
+          if (ids === null || ids.includes(n.id)) n.readAt = readAt;
+        });
+        return;
+      }
+      case "notification.deleted": {
+        const ids = event["ids"] as string[];
+        const before = state.notifications.length;
+        state.notifications = state.notifications.filter(
+          (n) => !ids.includes(n.id),
+        );
+        state.total = Math.max(
+          0,
+          state.total - (before - state.notifications.length),
+        );
+        return;
+      }
+      case "resync":
+        // The stream was away and the hub could not replay what it missed.
+        void fetchInbox(lastQuery.filter, lastQuery.page).catch((err) =>
+          console.error("[notifications] resync failed:", err),
+        );
+        return;
+    }
+  }
 
-    eventSource.onerror = () => {
-      eventSource?.close();
-      eventSource = null;
-      setTimeout(connectStream, 5000);
-    };
+  /**
+   * Loads the unread notifications and follows the user's inbox live over the
+   * app's one realtime stream (nothing of its own to reconnect). Safe to call
+   * from several components: only the first call subscribes.
+   */
+  function connectStream() {
+    if (stopWatching) return;
+    stopWatching = watch(
+      () => user.value?.idpId,
+      (sub) => {
+        unsubscribe?.();
+        unsubscribe = null;
+        if (!sub) return;
+        void fetchInbox(lastQuery.filter, lastQuery.page).catch((err) =>
+          console.error("[notifications] initial fetch failed:", err),
+        );
+        unsubscribe = subscribe(notificationsTopic(sub), onEvent);
+      },
+      { immediate: true },
+    );
   }
 
   function disconnectStream() {
-    eventSource?.close();
-    eventSource = null;
+    stopWatching?.();
+    stopWatching = null;
+    unsubscribe?.();
+    unsubscribe = null;
   }
 
   async function markRead(id: string) {

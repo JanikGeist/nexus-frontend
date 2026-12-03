@@ -35,6 +35,21 @@ let stopWatching: (() => void) | null = null;
 let unsubscribe: (() => void) | null = null;
 let stopWatchingStream: (() => void) | null = null;
 
+/**
+ * Drops notifications from the list and lowers the total by what was really
+ * removed. A delete reaches this tab twice (the HTTP answer and the hub's
+ * event, in either order); the second one finds nothing left and changes
+ * nothing, so the total never drops twice.
+ */
+function removeFromInbox(ids: string[]) {
+  const before = state.notifications.length;
+  state.notifications = state.notifications.filter((n) => !ids.includes(n.id));
+  state.total = Math.max(
+    0,
+    state.total - (before - state.notifications.length),
+  );
+}
+
 /** The topic nexus-realtime lets only this user read. */
 const notificationsTopic = (sub: string) => `notifications:${sub}`;
 
@@ -77,15 +92,7 @@ export function useNotifications() {
         return;
       }
       case "notification.deleted": {
-        const ids = event["ids"] as string[];
-        const before = state.notifications.length;
-        state.notifications = state.notifications.filter(
-          (n) => !ids.includes(n.id),
-        );
-        state.total = Math.max(
-          0,
-          state.total - (before - state.notifications.length),
-        );
+        removeFromInbox(event["ids"] as string[]);
         return;
       }
       case "resync":
@@ -194,16 +201,12 @@ export function useNotifications() {
       method: "POST",
       body: { ids },
     });
-    state.notifications = state.notifications.filter(
-      (n) => !ids.includes(n.id),
-    );
-    state.total -= ids.length;
+    removeFromInbox(ids);
   }
 
   async function deleteNotification(id: string) {
     await $fetch(`/api/notifications/${id}`, { method: "DELETE" });
-    state.notifications = state.notifications.filter((n) => n.id !== id);
-    state.total--;
+    removeFromInbox([id]);
   }
 
   return {

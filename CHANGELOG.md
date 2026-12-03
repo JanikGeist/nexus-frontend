@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format is based on
 - Pages render in the browser instead of on the server, except the public share page: the server no longer builds an empty page shell for every visit
 - The session is checked once when the app opens, not on every click: moving between pages no longer waits for two requests to the user service. A session that has expired sends you to the sign-in page on the next request, and back to the page you were on afterwards
 - The dashboard cards load on the dashboard only
+- Live updates (chat, trips) reconnect on their own after a restart or a server error, waiting longer after each failed attempt, and a chat catches up on what it missed
+- Moving between a normal and a full-width page (the trip map) keeps the live streams open instead of closing and reopening them
+- A hidden browser tab stops sending presence heartbeats and picks them up again as soon as it is shown
 - The public share page asks for the link's details and its access token at the same time, and shows an image preview from a small thumbnail instead of downloading the whole file into the browser first
 - "Shared with me" on the files page fetches the access tokens of all entries in one request, looks each owner up once, and fills in names a few at a time; names in "My shares" load a few at a time too
 - Small image previews (the icons in file lists and on "My shares") load a thumbnail sized to the icon instead of the whole picture or a 400 px thumbnail

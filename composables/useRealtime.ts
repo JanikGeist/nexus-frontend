@@ -36,14 +36,6 @@ export interface RealtimeEvent {
 
 export type TopicListener = (event: RealtimeEvent) => void;
 
-/**
- * Consecutive stream failures tolerated before the channel gives up and asks
- * why. EventSource retries on its own — a redeploy or a dropped wifi frame
- * should not throw the viewer out of the page — so this is deliberately several
- * retries deep rather than one.
- */
-const MAX_RETRIES = 5;
-
 interface Subscription {
   listeners: Set<TopicListener>;
   view: PresenceKind;
@@ -60,7 +52,22 @@ let connectionId: string | null = null;
 let heartbeat: ReturnType<typeof setInterval> | null = null;
 let heartbeatMs = 20_000;
 let retries = 0;
+/** When the current stream said `ready`, or 0 while it is not up. */
+let readyAt = 0;
+/** The subscribe call in flight; heartbeats wait for it. */
+let subscribing: Promise<void> = Promise.resolve();
 let stopped = false;
+/** The one pending reconnect, so there is never a second one racing it. */
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+/** A reconnect was due while the tab was hidden; it happens on return. */
+let waitingForVisible = false;
+/**
+ * The id of the last frame seen. A browser resumes with it by itself only when
+ * its own EventSource reconnects; a new EventSource starts empty, so it travels
+ * as `lastEventId` on the URL.
+ */
+let lastEventId: string | null = null;
+let visibilityBound = false;
 const subscriptions = new Map<string, Subscription>();
 const presenceByTopic = ref<Record<string, PresenceMember[]>>({});
 const connected = ref(false);
@@ -77,8 +84,16 @@ export function useRealtime() {
     heartbeat = null;
   }
 
+  const isHidden = () => typeof document !== "undefined" && document.hidden;
+
+  function clearReconnectTimer() {
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
   function close() {
     stopHeartbeat();
+    clearReconnectTimer();
     source?.close();
     source = null;
     connectionId = null;
@@ -91,6 +106,10 @@ export function useRealtime() {
    * sweep, or a restart), which is a reconnect rather than an error to show.
    */
   async function beat() {
+    // A hidden tab is not watching anything: no heartbeat, so the hub drops it
+    // from the roster after its TTL instead of showing a viewer who is away.
+    if (!connectionId || isHidden()) return;
+    await subscribing;
     if (!connectionId) return;
     for (const [topic, sub] of subscriptions) {
       try {
@@ -110,20 +129,46 @@ export function useRealtime() {
     }
   }
 
+  /** Counts an ended stream; a long-lived one starts the series over. */
+  function noteFailure() {
+    if (readyAt && Date.now() - readyAt > STABLE_MS) retries = 0;
+    readyAt = 0;
+    retries++;
+  }
+
   function reconnect() {
     if (stopped) return;
+    noteFailure();
     close();
-    connect();
+    scheduleReconnect();
   }
 
   /**
-   * Retries are exhausted. An expired SSO session and a restarting service look
-   * identical from an EventSource, so ask an ordinary request which it was:
-   * a 401 is the session, and only that should send the viewer to /login.
+   * Opens the stream again after a delay that grows with every failure in a
+   * row. One timer, tracked, and cleared by close() — so an unmount, the last
+   * unsubscribe or a logout never leaves a reconnect behind. A hidden tab waits
+   * until it is visible instead of polling in the background.
    */
-  async function giveUp() {
-    close();
-    lost.value = true;
+  function scheduleReconnect() {
+    if (stopped || reconnectTimer || source) return;
+    if (isHidden()) {
+      waitingForVisible = true;
+      return;
+    }
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      if (isHidden()) waitingForVisible = true;
+      else connect();
+    }, reconnectDelay(retries));
+  }
+
+  /**
+   * The stream keeps failing. An expired SSO session and a restarting service
+   * look identical from an EventSource, so ask an ordinary request which it
+   * was: a 401 is the session, and only that should send the viewer to /login.
+   * The reconnects carry on either way.
+   */
+  async function probeSession() {
     try {
       await $fetch("/api/chat/rooms");
     } catch (err: unknown) {
@@ -133,17 +178,26 @@ export function useRealtime() {
   }
 
   /** Tells the hub about topics this tab holds but the connection does not. */
-  async function syncSubscriptions() {
-    if (!connectionId || subscriptions.size === 0) return;
-    try {
-      await $fetch("/api/realtime/subscribe", {
-        method: "POST",
-        body: { connectionId, topics: [...subscriptions.keys()] },
+  function syncSubscriptions(): Promise<void> {
+    if (!connectionId || subscriptions.size === 0) return Promise.resolve();
+    const done = $fetch("/api/realtime/subscribe", {
+      method: "POST",
+      body: { connectionId, topics: [...subscriptions.keys()] },
+    })
+      .then(() => undefined)
+      .catch(() => {
+        // The stream is what matters; a failed subscribe is retried on the next
+        // reconnect rather than escalated here.
       });
-    } catch {
-      // The stream is what matters; a failed subscribe is retried on the next
-      // reconnect rather than escalated here.
-    }
+    // A heartbeat for a topic the hub has not subscribed yet is answered 410
+    // ("unknown connection") and would tear the stream down, so beats wait.
+    subscribing = subscribing.then(() => done);
+    return done;
+  }
+
+  /** Keeps the newest frame id, so a stream opened later can resume from it. */
+  function remember(e: MessageEvent<string>) {
+    if (e.lastEventId) lastEventId = e.lastEventId;
   }
 
   function dispatch(raw: string) {
@@ -172,16 +226,42 @@ export function useRealtime() {
     }
   }
 
+  /** Hide: stop beating. Show: beat at once, and pick up a reconnect we held. */
+  function onVisibilityChange() {
+    if (isHidden()) {
+      stopHeartbeat();
+      return;
+    }
+    if (stopped || subscriptions.size === 0) return;
+    if (!source && !reconnectTimer) {
+      waitingForVisible = false;
+      readyAt = Date.now();
+      connect();
+    } else if (connectionId) {
+      stopHeartbeat();
+      void beat();
+      heartbeat = setInterval(() => void beat(), heartbeatMs);
+    }
+  }
+
   function connect() {
     if (stopped || source) return;
+    if (!visibilityBound && typeof document !== "undefined") {
+      visibilityBound = true;
+      document.addEventListener("visibilitychange", onVisibilityChange);
+    }
+    waitingForVisible = false;
 
     // Topics ride along on the GET so a reconnect is subscribed again in one
-    // round trip rather than three.
+    // round trip rather than three; the cursor lets the hub replay what was
+    // missed (or say it cannot).
+    const params = new URLSearchParams();
     const topics = [...subscriptions.keys()].join(",");
+    if (topics) params.set("topics", topics);
+    if (lastEventId) params.set("lastEventId", lastEventId);
+    const query = params.toString();
     const es = new EventSource(
-      topics
-        ? `/api/realtime/stream?topics=${encodeURIComponent(topics)}`
-        : "/api/realtime/stream",
+      query ? `/api/realtime/stream?${query}` : "/api/realtime/stream",
     );
     source = es;
 
@@ -198,8 +278,10 @@ export function useRealtime() {
 
       void syncSubscriptions();
       stopHeartbeat();
-      void beat();
-      heartbeat = setInterval(() => void beat(), heartbeatMs);
+      if (!isHidden()) {
+        void beat();
+        heartbeat = setInterval(() => void beat(), heartbeatMs);
+      }
     });
 
     // The hub could not replay everything missed while this tab was away, so
@@ -229,22 +311,36 @@ export function useRealtime() {
     });
 
     for (const type of HUB_EVENTS) {
-      es.addEventListener(type, (e) =>
-        dispatch((e as MessageEvent<string>).data),
-      );
+      es.addEventListener(type, (e) => {
+        remember(e as MessageEvent<string>);
+        dispatch((e as MessageEvent<string>).data);
+      });
     }
-    es.onmessage = (e: MessageEvent<string>) => dispatch(e.data);
+    es.onmessage = (e: MessageEvent<string>) => {
+      remember(e);
+      dispatch(e.data);
+    };
 
     es.onerror = () => {
       connected.value = false;
       stopHeartbeat();
-      if (stopped) return;
-      if (++retries >= MAX_RETRIES) {
-        void giveUp();
-        return;
+      if (stopped || source !== es) return;
+      noteFailure();
+      if (retries >= LOST_AFTER) {
+        lost.value = true;
+        if ((retries - LOST_AFTER) % 5 === 0) void probeSession();
       }
-      // Anything short of the cap is left to EventSource's own retry timer
-      // (the stream sends `retry: 3000`), which is already backing off for us.
+      if (es.readyState === EventSource.CLOSED) {
+        // A non-200 answer: the browser will not try again, so we do.
+        source = null;
+        scheduleReconnect();
+      } else if (isHidden()) {
+        // The browser is about to retry on its own; a background tab waits.
+        es.close();
+        source = null;
+        waitingForVisible = true;
+      }
+      // Otherwise the browser retries by itself (`retry: 3000`), cursor included.
     };
   }
 
@@ -263,7 +359,7 @@ export function useRealtime() {
     }
     sub.listeners.add(listener);
 
-    if (!source) connect();
+    if (!source && !reconnectTimer && !waitingForVisible) connect();
     else void syncSubscriptions();
 
     return () => {
@@ -283,6 +379,7 @@ export function useRealtime() {
       }
       if (subscriptions.size === 0) {
         stopped = true;
+        lastEventId = null;
         close();
       }
     };

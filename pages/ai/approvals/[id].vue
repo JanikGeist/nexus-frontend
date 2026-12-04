@@ -48,6 +48,10 @@ const ACTIONS: Record<string, (n: number) => string> = {
   meals_recipe_replace_content: () =>
     "replace the ingredients, steps or description of this recipe",
   todos_clear_description: () => "clear the description of this todo",
+  todos_label_delete: () => "delete this label (its todos keep existing)",
+  todos_recurring_pause: () =>
+    "pause this repeating todo and remove its upcoming todos",
+  todos_recurring_delete: () => "delete this repeating todo",
 };
 const action = computed(() => {
   const a = approval.value;

@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- The Connected AI pages show the AI tools by their new names (`todos_list` instead of `todos.list`); activity and approvals stored under the old names are shown the same way
+
 ### Added
 
 - The AI approval page shows approvals for replacing a recipe's content, clearing a todo's description and for an AI client that keeps making changes (more than 10 within 2 minutes), with the tools it used

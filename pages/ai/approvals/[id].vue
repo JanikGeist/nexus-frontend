@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { apiErrorMessage } from "~/utils/apiError";
-import { bulkCount, bulkSummary, isBulkApproval } from "~/utils/aiApproval";
+import {
+  bulkCount,
+  bulkSummary,
+  isBulkApproval,
+  toolName,
+} from "~/utils/aiApproval";
 import type { AiApproval, ApprovalStatus } from "~/composables/useConnectedAi";
 
 // The page an AI approval link opens (notification, banner, or the agent's own
@@ -37,12 +42,12 @@ const now = ref(Date.now());
 
 /** A few known tools get a sentence (n = number of items); any other shows its name. */
 const ACTIONS: Record<string, (n: number) => string> = {
-  "todos.delete": () => "delete this todo",
-  "todos.delete_many": (n) => `delete these ${n} todos`,
-  "meals.recipe_delete": () => "delete this recipe",
-  "meals.recipe_replace_content": () =>
+  todos_delete: () => "delete this todo",
+  todos_delete_many: (n) => `delete these ${n} todos`,
+  meals_recipe_delete: () => "delete this recipe",
+  meals_recipe_replace_content: () =>
     "replace the ingredients, steps or description of this recipe",
-  "todos.clear_description": () => "clear the description of this todo",
+  todos_clear_description: () => "clear the description of this todo",
 };
 const action = computed(() => {
   const a = approval.value;
@@ -51,8 +56,8 @@ const action = computed(() => {
     return `keep making changes (it already made ${bulkCount(a.args)} in the last 2 minutes)`;
   const n = a.preview.urls.length;
   return (
-    ACTIONS[a.tool]?.(n) ??
-    `run ${a.tool} on ${n > 1 ? `these ${n} items` : "this item"}`
+    ACTIONS[toolName(a.tool)]?.(n) ??
+    `run ${toolName(a.tool)} on ${n > 1 ? `these ${n} items` : "this item"}`
   );
 });
 
@@ -387,7 +392,7 @@ function show(value: unknown): string {
             </p>
             <pre
               class="text-xs whitespace-pre-wrap break-all rounded-md bg-gray-100 dark:bg-gray-800 p-3"
-              >{{ approval.tool }} {{
+              >{{ toolName(approval.tool) }} {{
                 JSON.stringify(approval.args, null, 2)
               }}</pre>
           </div>

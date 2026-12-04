@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isBulkApproval } from "~/utils/aiApproval";
 // What waits for the user's OK. The list itself is kept current by the parent
 // (polling plus the realtime topic), so this page only renders it.
 const { approvals } = useConnectedAiState();
@@ -35,8 +36,13 @@ const { approvals } = useConnectedAiState();
           <div class="flex-1 min-w-0">
             <p class="text-sm">
               <span class="font-medium">{{ aiClientLabel(approval) }}</span>
-              wants to run
-              <span class="font-mono text-xs">{{ approval.tool }}</span>
+              <template v-if="isBulkApproval(approval)">
+                wants to keep making changes
+              </template>
+              <template v-else>
+                wants to run
+                <span class="font-mono text-xs">{{ approval.tool }}</span>
+              </template>
             </p>
             <p class="text-xs text-gray-500 dark:text-gray-400">
               Asked {{ formatAiDate(approval.createdAt) }}

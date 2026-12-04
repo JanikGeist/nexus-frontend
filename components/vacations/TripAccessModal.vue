@@ -202,6 +202,17 @@ async function revoke(member: TripMember) {
             </li>
           </ul>
         </div>
+
+        <p
+          class="flex gap-2 text-xs text-gray-500 dark:text-gray-400"
+          data-testid="trip-ai-notice"
+        >
+          <UIcon name="i-lucide-bot" class="mt-0.5 shrink-0" />
+          <span>
+            Members who connect an AI assistant can let it read this trip,
+            including your proposals and comments.
+          </span>
+        </p>
       </div>
     </template>
   </UModal>

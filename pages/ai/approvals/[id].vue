@@ -45,6 +45,11 @@ const ACTIONS: Record<string, (n: number) => string> = {
   todos_delete: () => "delete this todo",
   todos_delete_many: (n) => `delete these ${n} todos`,
   meals_recipe_delete: () => "delete this recipe",
+  meals_plan_remove: () => "remove this planned meal",
+  meals_plan_clear: () => "clear everything planned on this day",
+  meals_shopping_remove: () => "remove this shopping list line",
+  meals_shopping_remove_ticked: () =>
+    "remove all ticked lines from the shopping list",
   meals_recipe_replace_content: () =>
     "replace the ingredients, steps or description of this recipe",
   todos_clear_description: () => "clear the description of this todo",

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { apiErrorMessage } from "~/utils/apiError";
+import { bulkCount, bulkSummary, isBulkApproval } from "~/utils/aiApproval";
 import type { AiApproval, ApprovalStatus } from "~/composables/useConnectedAi";
 
 // The page an AI approval link opens (notification, banner, or the agent's own
@@ -24,6 +25,10 @@ const items = ref<PreviewItem[]>([]);
 const item = computed(() => items.value[0]?.data ?? null);
 const itemState = computed(() => items.value[0]?.state ?? "loading");
 const isBatch = computed(() => (approval.value?.preview.urls.length ?? 0) > 1);
+/** The bulk-write guard's approval: no item, the tools the AI used instead. */
+const isBulk = computed(
+  () => !!approval.value && isBulkApproval(approval.value),
+);
 /** The side effect the service reports (e.g. plan entries that become one-offs), read like the item. */
 const consequence = ref<string | null>(null);
 const loadError = ref<string | null>(null);
@@ -35,10 +40,15 @@ const ACTIONS: Record<string, (n: number) => string> = {
   "todos.delete": () => "delete this todo",
   "todos.delete_many": (n) => `delete these ${n} todos`,
   "meals.recipe_delete": () => "delete this recipe",
+  "meals.recipe_replace_content": () =>
+    "replace the ingredients, steps or description of this recipe",
+  "todos.clear_description": () => "clear the description of this todo",
 };
 const action = computed(() => {
   const a = approval.value;
   if (!a) return "";
+  if (isBulkApproval(a))
+    return `keep making changes (it already made ${bulkCount(a.args)} in the last 2 minutes)`;
   const n = a.preview.urls.length;
   return (
     ACTIONS[a.tool]?.(n) ??
@@ -57,6 +67,7 @@ async function load() {
         : apiErrorMessage(err);
     return;
   }
+  if (isBulk.value) return;
   if (items.value.length === 0 || items.value.some((i) => i.state === "error"))
     await loadItems();
   if (consequence.value === null) await loadConsequence();
@@ -246,7 +257,26 @@ function show(value: unknown): string {
           </div>
 
           <div
-            v-if="isBatch"
+            v-if="isBulk"
+            class="rounded-lg border border-gray-200 dark:border-gray-800 p-4"
+          >
+            <p
+              class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2"
+            >
+              What it changed in the last 2 minutes
+            </p>
+            <p class="text-sm break-words">
+              {{ bulkSummary(approval.args) }}
+            </p>
+            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+              Approving lets it keep changing things for the next 2 minutes.
+              Check your todos, recipes and shopping list if this looks
+              unexpected.
+            </p>
+          </div>
+
+          <div
+            v-else-if="isBatch"
             class="rounded-lg border border-gray-200 dark:border-gray-800 p-4"
           >
             <p
@@ -349,7 +379,7 @@ function show(value: unknown): string {
             :title="consequence"
           />
 
-          <div>
+          <div v-if="!isBulk">
             <p
               class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2"
             >

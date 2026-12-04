@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isBulkApproval } from "~/utils/aiApproval";
+import { isBulkApproval, toolName } from "~/utils/aiApproval";
 // What waits for the user's OK. The list itself is kept current by the parent
 // (polling plus the realtime topic), so this page only renders it.
 const { approvals } = useConnectedAiState();
@@ -41,7 +41,9 @@ const { approvals } = useConnectedAiState();
               </template>
               <template v-else>
                 wants to run
-                <span class="font-mono text-xs">{{ approval.tool }}</span>
+                <span class="font-mono text-xs">{{
+                  toolName(approval.tool)
+                }}</span>
               </template>
             </p>
             <p class="text-xs text-gray-500 dark:text-gray-400">

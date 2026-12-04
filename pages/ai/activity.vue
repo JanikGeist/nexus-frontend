@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toolName } from "~/utils/aiApproval";
 import { apiErrorMessage } from "~/utils/apiError";
 import type { ActivityOutcome, AiActivity } from "~/composables/useConnectedAi";
 
@@ -157,7 +158,9 @@ const OUTCOME: Record<
           <div
             class="flex items-center gap-3 min-w-0 basis-full sm:basis-0 sm:flex-1"
           >
-            <span class="font-mono text-xs truncate">{{ item.tool }}</span>
+            <span class="font-mono text-xs truncate">{{
+              toolName(item.tool)
+            }}</span>
             <span
               class="text-xs text-gray-500 dark:text-gray-400 truncate ml-auto"
               >{{ aiClientLabel(item) }}</span

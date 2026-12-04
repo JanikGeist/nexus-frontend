@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-04
+
 ### Changed
 
 - The Connected AI pages show the AI tools by their new names (`todos_list` instead of `todos.list`); activity and approvals stored under the old names are shown the same way
@@ -466,7 +468,8 @@ No user-facing changes recorded.
 
 - Switch to tag-triggered deploy with health check and concurrency guard
 
-[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.3...v1.12.0
 [1.11.3]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.2...v1.11.3
 [1.11.2]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.1...v1.11.2

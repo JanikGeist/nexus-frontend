@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format is based on
 ### Added
 
 - The AI approval page words the approvals for removing a planned meal, clearing a planned day, removing a shopping list line and removing all ticked lines
+- The trip's "Who has access" dialog tells members that someone who connects an AI assistant can let it read the trip, including proposals and comments
+- The AI approval page words the approvals for deleting a label, and for pausing or deleting a repeating todo
 - The AI approval page shows approvals for replacing a recipe's content, clearing a todo's description and for an AI client that keeps making changes (more than 10 within 2 minutes), with the tools it used
 
 ## [1.12.0] - 2026-12-04

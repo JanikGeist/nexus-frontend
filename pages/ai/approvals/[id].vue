@@ -41,7 +41,10 @@ const deciding = ref<"APPROVED" | "DENIED" | null>(null);
 const now = ref(Date.now());
 
 /** A few known tools get a sentence (n = number of items); any other shows its name. */
-const ACTIONS: Record<string, (n: number) => string> = {
+const ACTIONS: Record<
+  string,
+  (n: number, args: Record<string, unknown>) => string
+> = {
   todos_delete: () => "delete this todo",
   todos_delete_many: (n) => `delete these ${n} todos`,
   meals_recipe_delete: () => "delete this recipe",
@@ -53,6 +56,13 @@ const ACTIONS: Record<string, (n: number) => string> = {
   meals_recipe_replace_content: () =>
     "replace the ingredients, steps or description of this recipe",
   todos_clear_description: () => "clear the description of this todo",
+  todos_label_delete: () => "delete this label (its todos keep existing)",
+  todos_recurring_pause: () =>
+    "pause this repeating todo and remove its open todos from today on",
+  todos_recurring_delete: (_n, args) =>
+    args["purgeFuture"] === true || args["purgeFuture"] === "true"
+      ? "delete this repeating todo and remove its open todos from today on"
+      : "delete this repeating todo",
 };
 const action = computed(() => {
   const a = approval.value;
@@ -61,7 +71,7 @@ const action = computed(() => {
     return `keep making changes (it already made ${bulkCount(a.args)} in the last 2 minutes)`;
   const n = a.preview.urls.length;
   return (
-    ACTIONS[toolName(a.tool)]?.(n) ??
+    ACTIONS[toolName(a.tool)]?.(n, a.args) ??
     `run ${toolName(a.tool)} on ${n > 1 ? `these ${n} items` : "this item"}`
   );
 });

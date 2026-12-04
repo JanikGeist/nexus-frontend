@@ -6,12 +6,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-04
+
 ### Changed
 
 - The Connected AI pages show the AI tools by their new names (`todos_list` instead of `todos.list`); activity and approvals stored under the old names are shown the same way
 
 ### Added
 
+- The AI approval page words the approvals for removing a planned meal, clearing a planned day, removing a shopping list line and removing all ticked lines
 - The trip's "Who has access" dialog tells members that someone who connects an AI assistant can let it read the trip, including proposals and comments
 - The AI approval page words the approvals for deleting a label, and for pausing or deleting a repeating todo
 - The AI approval page shows approvals for replacing a recipe's content, clearing a todo's description and for an AI client that keeps making changes (more than 10 within 2 minutes), with the tools it used
@@ -467,7 +470,8 @@ No user-facing changes recorded.
 
 - Switch to tag-triggered deploy with health check and concurrency guard
 
-[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.3...v1.12.0
 [1.11.3]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.2...v1.11.3
 [1.11.2]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.1...v1.11.2

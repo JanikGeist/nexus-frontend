@@ -1,4 +1,4 @@
-import { prettier, sharedRules } from "@janikgeist/nexus-config/eslint";
+import { prettier, sharedRules } from "@nexusofconstructs/config/eslint";
 import withNuxt from "./.nuxt/eslint.config.mjs";
 
 // Nuxt's config plus the rules every Nexus TypeScript repo shares; Prettier last,

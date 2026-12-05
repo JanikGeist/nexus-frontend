@@ -41,7 +41,7 @@ Start [nexus-infra](https://github.com/JanikGeist/nexus-infra) first (see its
 README) and the services whose pages you want to use. Then:
 
 ```bash
-docker compose up -d --build   # dev server with hot reload, needs ~/.npm-token (see below)
+docker compose up -d --build   # dev server with hot reload
 ```
 
 Open http://nexus.localhost and sign in with a Keycloak dev user
@@ -50,10 +50,8 @@ Open http://nexus.localhost and sign in with a Keycloak dev user
 Without Docker: `npm ci && npm run dev` serves the app on http://localhost:3000,
 but signing in and the APIs only work through Traefik.
 
-The shared ESLint preset (`@janikgeist/nexus-config`) is installed from GitHub
-Packages, which needs a token even for reading: a classic personal access token
-with only `read:packages`, in `~/.npm-token` for the Docker build and in
-`NODE_AUTH_TOKEN` for `npm ci`.
+The shared ESLint and Prettier preset (`@nexusofconstructs/config`) comes from the
+public npm registry, so installing needs no token.
 
 ## Checks
 

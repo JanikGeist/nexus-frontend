@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Updated Scalar (the API docs page has a new look), DOMPurify, MapLibre, the Lucide icons and Prettier
+
+### Changed
+
 - Runs and builds on Node 24 (npm 11), which `nuxt-security` requires
 
 ### Fixed

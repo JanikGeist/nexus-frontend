@@ -29,8 +29,8 @@ const byDay = computed(() => {
     const d = toDateStr(t.dueDate);
     (map[d] ??= []).push(t);
   }
-  for (const d of Object.keys(map))
-    map[d].sort((a, b) => b.priority - a.priority);
+  for (const day of Object.values(map))
+    day.sort((a, b) => b.priority - a.priority);
   return map;
 });
 
@@ -155,7 +155,7 @@ async function reschedule(e: DragEvent, date: string) {
             class="text-[10px] text-gray-400 hover:text-gray-600 pl-1.5"
             @click="emit('openDay', d)"
           >
-            +{{ byDay[d].length - 3 }} more
+            +{{ (byDay[d]?.length ?? 0) - 3 }} more
           </button>
         </div>
       </div>

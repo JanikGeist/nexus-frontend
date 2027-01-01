@@ -24,7 +24,7 @@ export function todayStr(): string {
 }
 
 function parse(str: string): Date {
-  const [y, m, d] = str.split("-").map(Number);
+  const [y, m, d] = str.split("-").map(Number) as [number, number, number];
   return new Date(Date.UTC(y, m - 1, d));
 }
 

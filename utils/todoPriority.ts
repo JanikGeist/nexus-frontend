@@ -50,7 +50,7 @@ export const PRIORITIES: PriorityMeta[] = [
   },
 ];
 
-const DEFAULT = PRIORITIES[1]; // Medium
+const DEFAULT = PRIORITIES[1]!; // Medium
 
 export function priorityMeta(value: number | null | undefined): PriorityMeta {
   return PRIORITIES.find((p) => p.value === value) ?? DEFAULT;

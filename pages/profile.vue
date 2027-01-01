@@ -148,7 +148,7 @@ async function onAvatarSelected(event: Event) {
         </UFormField>
 
         <UFormField label="Age">
-          <UInput v-model="form.age" type="number" min="0" />
+          <UInput v-model.number="form.age" type="number" min="0" />
         </UFormField>
 
         <div class="pt-1">

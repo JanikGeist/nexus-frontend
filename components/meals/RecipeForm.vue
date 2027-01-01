@@ -130,7 +130,7 @@ const err = (key: string) => errors.value[key];
           :data-field-error="err('basePortions') ? '' : undefined"
         >
           <UInput
-            v-model="draft.basePortions"
+            v-model.number="draft.basePortions"
             type="number"
             min="1"
             inputmode="numeric"
@@ -144,7 +144,7 @@ const err = (key: string) => errors.value[key];
           :data-field-error="err('kcalPerPortion') ? '' : undefined"
         >
           <UInput
-            v-model="draft.kcalPerPortion"
+            v-model.number="draft.kcalPerPortion"
             type="number"
             min="0"
             max="5000"
@@ -158,7 +158,7 @@ const err = (key: string) => errors.value[key];
           :data-field-error="err('timeMinutes') ? '' : undefined"
         >
           <UInput
-            v-model="draft.timeMinutes"
+            v-model.number="draft.timeMinutes"
             type="number"
             min="0"
             inputmode="numeric"

@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Runs and builds on Node 24 (npm 11), which `nuxt-security` requires
+
+### Fixed
+
+- Dependabot's update PRs pass `npm ci`: npm 10 refused their lockfiles over optional peer packages
+
 ## [1.14.0] - 2027-01-01
 
 ### Changed

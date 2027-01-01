@@ -1,4 +1,4 @@
-FROM node:22-alpine AS dev
+FROM node:24-alpine AS dev
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -7,7 +7,7 @@ ENV NUXT_PORT=3000
 EXPOSE 3000
 CMD ["npm", "run", "dev"]
 
-FROM node:22-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -15,7 +15,7 @@ COPY . .
 ENV NODE_OPTIONS=--max-old-space-size=4096
 RUN npm run build
 
-FROM node:22-alpine AS final
+FROM node:24-alpine AS final
 # tini is PID 1: it forwards SIGTERM to node and reaps child processes.
 RUN apk add --no-cache tini
 ENV NODE_ENV=production

@@ -20,7 +20,7 @@ jobs:
       contents: read
       packages: read
     with:
-      node-version: "22"
+      node-version: "24"
       typecheck: true
       audit-blocking: true
 

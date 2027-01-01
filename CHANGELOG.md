@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.14.0] - 2027-01-01
+
 ### Changed
 
 - Runs on Nuxt 4 and Nuxt UI 4 (before: Nuxt 3 and Nuxt UI 3). Pages look and work as before, except that a focused field has a softer ring and select boxes use 16px text on phones
@@ -500,7 +502,8 @@ No user-facing changes recorded.
 
 - Switch to tag-triggered deploy with health check and concurrency guard
 
-[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.13.2...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.13.2...v1.14.0
 [1.13.2]: https://github.com/JanikGeist/nexus-frontend/compare/v1.13.1...v1.13.2
 [1.13.1]: https://github.com/JanikGeist/nexus-frontend/compare/v1.13.0...v1.13.1
 [1.13.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.12.0...v1.13.0

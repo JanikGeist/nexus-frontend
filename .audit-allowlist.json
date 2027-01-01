@@ -1,40 +1,16 @@
 {
   "advisories": [
     {
-      "id": "GHSA-vfj7-8cjw-p6xm",
-      "package": "braces",
-      "reason": "Build tooling only (nitropack > globby > micromatch), never in .output; matches our own glob patterns, no untrusted input. No fixed release.",
-      "until": "2027-01-12"
+      "id": "GHSA-42h4-gpjh-8xhf",
+      "package": "domutils",
+      "reason": "Build tooling only (cssnano > postcss-svgo > svgo > css-select), never in .output; reads our own SVGs, no untrusted input. Fixed in domutils 4, which svgo 4.1.0 can't use yet.",
+      "until": "2027-04-01"
     },
     {
-      "id": "GHSA-86w9-cpqp-85rv",
-      "package": "node-forge",
-      "reason": "Only listhen (@nuxt/cli) uses it, for the dev server's self-signed certificate; never in .output. No fixed release.",
-      "until": "2027-01-12"
-    },
-    {
-      "id": "GHSA-x6jw-m9v5-85vh",
-      "package": "simple-git",
-      "reason": "Only @nuxt/devtools uses it, in `nuxt dev`; never in .output. Fixed in simple-git 4, which @nuxt/devtools 3.4.2 can't load yet.",
-      "until": "2027-01-12"
-    },
-    {
-      "id": "GHSA-g4wm-2vf7-vfgr",
-      "package": "simple-git",
-      "reason": "Only @nuxt/devtools uses it, in `nuxt dev`; never in .output. Fixed in simple-git 4, which @nuxt/devtools 3.4.2 can't load yet.",
-      "until": "2027-01-12"
-    },
-    {
-      "id": "GHSA-858h-whjf-mvg5",
-      "package": "simple-git",
-      "reason": "Only @nuxt/devtools uses it, in `nuxt dev`; never in .output. Fixed in simple-git 4, which @nuxt/devtools 3.4.2 can't load yet.",
-      "until": "2027-01-12"
-    },
-    {
-      "id": "GHSA-v5rq-49vh-5v5c",
-      "package": "@simple-git/argv-parser",
-      "reason": "Dependency of simple-git, used only by @nuxt/devtools in `nuxt dev`; never in .output. Fixed with simple-git 4, which @nuxt/devtools 3.4.2 can't load yet.",
-      "until": "2027-01-12"
+      "id": "GHSA-67qx-9g9r-35qr",
+      "package": "domutils",
+      "reason": "Build tooling only (cssnano > postcss-svgo > svgo > css-select), never in .output; reads our own SVGs, no untrusted input. Fixed in domutils 4, which svgo 4.1.0 can't use yet.",
+      "until": "2027-04-01"
     }
   ]
 }

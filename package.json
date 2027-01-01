@@ -50,7 +50,7 @@
     "@nuxt/schema": "$nuxt",
     "undici": "^7.30.2",
     "@mapbox/node-pre-gyp": {
-      "tar": "^8.0.5"
+      "tar": "^8.2.1"
     }
   }
 }

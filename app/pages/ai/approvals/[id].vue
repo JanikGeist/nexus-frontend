@@ -264,8 +264,7 @@ function show(value: unknown): string {
             <div class="min-w-0">
               <p>
                 <span class="font-semibold">{{ aiClientLabel(approval) }}</span>
-                wants to <span class="font-semibold">{{ action }}</span
-                >.
+                wants to <span class="font-semibold">{{ action }}</span>.
               </p>
               <p
                 class="text-xs text-gray-500 dark:text-gray-400 truncate"

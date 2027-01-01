@@ -848,8 +848,7 @@ function isExpired(expiresAt: string | null): boolean {
                   Remove access for
                   <strong>{{
                     share.granteeUsername || share.granteeUserId
-                  }}</strong
-                  >?
+                  }}</strong>?
                 </p>
                 <div class="flex gap-2 flex-shrink-0">
                   <UButton

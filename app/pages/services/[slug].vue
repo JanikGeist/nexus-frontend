@@ -68,8 +68,8 @@ async function sendPing() {
           </div>
         </template>
         <p class="text-sm text-gray-500">
-          You do not have access to <code class="font-mono">{{ slug }}</code
-          >. Ask an admin to assign you the required role.
+          You do not have access to <code class="font-mono">{{ slug }}</code>.
+          Ask an admin to assign you the required role.
         </p>
         <template #footer>
           <NuxtLink to="/">

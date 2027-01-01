@@ -11,6 +11,10 @@ All notable changes to this project are documented here. The format is based on
 - The shared config preset comes from npmjs.com as `@nexusofconstructs/config` 1.0.1 instead of `@janikgeist/nexus-config` on GitHub Packages: `npm ci` and the Docker build need no token, so `.npmrc`, the `npm_token` build secret and the Dependabot registry token are gone (TKT-138)
 - The shared workflows are pinned to nexus-packages v1.0.1
 
+### Security
+
+- Patched versions of the packages behind open high and critical advisories (vite, ws, js-yaml, parse5, tar, node-forge); `domutils`, used only by the build's SVG minifier, is accepted until 2027-04-01 because svgo has no release with the fix
+
 ## [1.13.0] - 2026-12-04
 
 ### Changed

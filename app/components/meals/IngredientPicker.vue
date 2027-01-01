@@ -53,11 +53,10 @@ watch(searchTerm, (term) => {
 });
 onBeforeUnmount(() => clearTimeout(debounce));
 
-type Item =
-  | (PickedIngredient & { label: string; suffix?: string })
-  | { type: "label"; label: string };
+type IngredientItem = PickedIngredient & { label: string; suffix?: string };
+type Item = IngredientItem | { type: "label"; label: string };
 
-const toItem = (h: IngredientHit | PickedIngredient): Item => ({
+const toItem = (h: IngredientHit | PickedIngredient): IngredientItem => ({
   id: h.id,
   name: h.name,
   scope: h.scope,
@@ -90,7 +89,7 @@ const selected = computed({
   get: () => (props.modelValue ? toItem(props.modelValue) : undefined),
   set: (item) => {
     open.value = false;
-    if (!item || "type" in item) return emit("update:modelValue", null);
+    if (!item) return emit("update:modelValue", null);
     const { id, name, scope, defaultUnit } = item;
     emit("update:modelValue", { id, name, scope, defaultUnit });
   },

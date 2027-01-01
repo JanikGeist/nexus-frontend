@@ -3,7 +3,7 @@
 The web app of [Nexus of Constructs](https://nexusofconstructs.de): the
 dashboard and every user-facing page (files, sharing, notifications, todos,
 chat, trip planning, meals, the Connected AI page) plus the admin area.
-Nuxt 3 + Nuxt UI, served behind Traefik at `/`.
+Nuxt 4 + Nuxt UI 4, served behind Traefik at `/`.
 
 ## How it fits the platform
 

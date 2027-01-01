@@ -19,7 +19,7 @@ const dropDate = ref<string | null>(null);
 
 const days = computed(() => weekDays(props.refDate));
 const rangeLabel = computed(
-  () => `${formatShort(days.value[0])} – ${formatShort(days.value[6])}`,
+  () => `${formatShort(days.value[0]!)} – ${formatShort(days.value[6]!)}`,
 );
 
 const byDay = computed(() => {
@@ -30,7 +30,8 @@ const byDay = computed(() => {
     const d = toDateStr(t.dueDate);
     if (map[d]) map[d].push(t);
   }
-  for (const d of days.value) map[d].sort((a, b) => b.priority - a.priority);
+  for (const day of Object.values(map))
+    day.sort((a, b) => b.priority - a.priority);
   return map;
 });
 

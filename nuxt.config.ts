@@ -9,8 +9,10 @@ const MAP_TILE_HOSTS = [
 // Icons Nuxt UI's own components render (appConfig.ui.icons defaults): the
 // client-bundle scan only sees names written in this repo's source.
 const NUXT_UI_ICONS = [
+  "arrow-down",
   "arrow-left",
   "arrow-right",
+  "arrow-up",
   "arrow-up-right",
   "check",
   "chevron-down",
@@ -19,14 +21,38 @@ const NUXT_UI_ICONS = [
   "chevron-up",
   "chevrons-left",
   "chevrons-right",
+  "circle-alert",
+  "circle-check",
+  "circle-x",
+  "copy",
+  "copy-check",
   "ellipsis",
+  "eye",
+  "eye-off",
   "file",
   "folder",
   "folder-open",
+  "grip-vertical",
+  "hash",
+  "info",
+  "lightbulb",
   "loader-circle",
+  "menu",
   "minus",
+  "monitor",
+  "moon",
+  "panel-left-close",
+  "panel-left-open",
+  "pencil",
   "plus",
+  "rotate-ccw",
   "search",
+  "square",
+  "star",
+  "sun",
+  "terminal",
+  "trash",
+  "triangle-alert",
   "upload",
   "x",
 ].map((name) => `lucide:${name}`);
@@ -66,12 +92,12 @@ export default defineNuxtConfig({
     clientBundle: {
       scan: {
         globInclude: [
-          "components/**/*.vue",
-          "pages/**/*.vue",
-          "layouts/**/*.vue",
-          "app.vue",
-          "composables/**/*.ts",
-          "utils/**/*.ts",
+          "app/components/**/*.vue",
+          "app/pages/**/*.vue",
+          "app/layouts/**/*.vue",
+          "app/app.vue",
+          "app/composables/**/*.ts",
+          "app/utils/**/*.ts",
         ],
       },
       icons: NUXT_UI_ICONS,
@@ -84,7 +110,7 @@ export default defineNuxtConfig({
   // public share page renders on the server (its title and a link preview need
   // no JavaScript). The server middleware that checked the session cookie
   // (middleware/auth.ts) therefore can't run: the first /api/user/me answers
-  // 401 and the client redirects to /login (middleware/auth.global.ts).
+  // 401 and the client redirects to /login (app/middleware/auth.global.ts).
   routeRules: {
     "/**": { ssr: false },
     "/share/**": { ssr: true },

@@ -97,7 +97,7 @@ async function confirm() {
           @click="chosenId = proposal.id"
         >
           <URadioGroup
-            :model-value="chosenId"
+            :model-value="chosenId ?? ''"
             :items="[{ value: proposal.id }]"
             class="pointer-events-none"
           />

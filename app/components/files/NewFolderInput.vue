@@ -9,10 +9,10 @@ const emit = defineEmits<{
 }>();
 
 const name = ref("");
-const inputRef = ref<HTMLInputElement | null>(null);
+const field = useTemplateRef("field");
 
 onMounted(() => {
-  nextTick(() => inputRef.value?.focus());
+  nextTick(() => field.value?.inputRef?.focus());
 });
 
 function submit() {
@@ -31,7 +31,7 @@ function cancel() {
   <UCard class="mb-4">
     <form class="flex gap-2" @submit.prevent="submit">
       <UInput
-        ref="inputRef"
+        ref="field"
         v-model="name"
         placeholder="Folder name"
         class="flex-1"

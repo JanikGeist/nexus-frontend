@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format is based on
 
 - Updated Scalar (the API docs page has a new look), DOMPurify, MapLibre, the Lucide icons and Prettier
 
+## [1.14.1] - 2027-01-01
+
 ### Changed
 
 - Runs and builds on Node 24 (npm 11), which `nuxt-security` requires
@@ -514,7 +516,8 @@ No user-facing changes recorded.
 
 - Switch to tag-triggered deploy with health check and concurrency guard
 
-[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.14.0...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.14.1...HEAD
+[1.14.1]: https://github.com/JanikGeist/nexus-frontend/compare/v1.14.0...v1.14.1
 [1.14.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.13.2...v1.14.0
 [1.13.2]: https://github.com/JanikGeist/nexus-frontend/compare/v1.13.1...v1.13.2
 [1.13.1]: https://github.com/JanikGeist/nexus-frontend/compare/v1.13.0...v1.13.1

@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.13.1] - 2027-01-01
+
 ### Changed
 
 - The shared config preset comes from npmjs.com as `@nexusofconstructs/config` 1.0.1 instead of `@janikgeist/nexus-config` on GitHub Packages: `npm ci` and the Docker build need no token, so `.npmrc`, the `npm_token` build secret and the Dependabot registry token are gone (TKT-138)
@@ -479,7 +481,8 @@ No user-facing changes recorded.
 
 - Switch to tag-triggered deploy with health check and concurrency guard
 
-[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.13.0...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-frontend/compare/v1.13.1...HEAD
+[1.13.1]: https://github.com/JanikGeist/nexus-frontend/compare/v1.13.0...v1.13.1
 [1.13.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.3...v1.12.0
 [1.11.3]: https://github.com/JanikGeist/nexus-frontend/compare/v1.11.2...v1.11.3

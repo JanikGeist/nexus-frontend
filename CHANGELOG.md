@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Updated Scalar (the API docs page has a new look), DOMPurify, MapLibre, the Lucide icons and Prettier
+
 ## [1.14.1] - 2027-01-01
 
 ### Changed

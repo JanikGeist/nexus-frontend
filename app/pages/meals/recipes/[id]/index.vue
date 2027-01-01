@@ -316,8 +316,9 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [
                   }}</template>
                 </span>
                 <span class="min-w-0">
-                  <span>{{ line.name }}</span
-                  ><span v-if="line.note" class="text-sm text-gray-500"
+                  <span>{{ line.name }}</span><span
+                    v-if="line.note"
+                    class="text-sm text-gray-500"
                     >, {{ line.note }}</span
                   >
                   <UIcon

@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Runs on Nuxt 4 and Nuxt UI 4 (before: Nuxt 3 and Nuxt UI 3). Pages look and work as before, except that a focused field has a softer ring and select boxes use 16px text on phones
+- The app code lives in `app/`; `server/`, `public/` and the config files stay in the root
+
+### Fixed
+
+- "New folder" puts the cursor into the name field
+
+### Security
+
+- The Nuxt and Nuxt UI versions behind open advisories are gone, and so is `domutils`; its exceptions in `.audit-allowlist.json` are removed
+
 ## [1.13.2] - 2027-01-01
 
 ### Security

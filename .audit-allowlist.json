@@ -1,16 +1,3 @@
 {
-  "advisories": [
-    {
-      "id": "GHSA-42h4-gpjh-8xhf",
-      "package": "domutils",
-      "reason": "Build tooling only (cssnano > postcss-svgo > svgo > css-select), never in .output; reads our own SVGs, no untrusted input. Fixed in domutils 4, which svgo 4.1.0 can't use yet.",
-      "until": "2027-04-01"
-    },
-    {
-      "id": "GHSA-67qx-9g9r-35qr",
-      "package": "domutils",
-      "reason": "Build tooling only (cssnano > postcss-svgo > svgo > css-select), never in .output; reads our own SVGs, no untrusted input. Fixed in domutils 4, which svgo 4.1.0 can't use yet.",
-      "until": "2027-04-01"
-    }
-  ]
+  "advisories": []
 }

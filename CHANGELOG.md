@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Security
+
+- Patched versions of `seroval`, `serialize-javascript`, `semver`, `glob`, `postcss-selector-parser` and `terser`
+
 ## [1.13.1] - 2027-01-01
 
 ### Changed
